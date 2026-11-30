@@ -42,6 +42,10 @@ const CF_MENU = [
         group: 'ops', label: 'หน้างาน', icon: 'listChecks',
         items: [
             { section: 'ปฏิบัติการวันนี้' },
+            { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks',
+              roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'pos.html',     label: 'POS แคชเชียร์', icon: 'monitor',
+              roles: 'ADMIN MANAGER CASHIER' },
             { href: 'orders.html',  label: 'จัดการออเดอร์', icon: 'receipt' },
             { href: 'cashier.html', label: 'แคชเชียร์',     icon: 'banknote',
               roles: 'ADMIN MANAGER CASHIER', badge: { text: 'Live', type: 'live' } },

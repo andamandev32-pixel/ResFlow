@@ -1,0 +1,139 @@
+/**
+ * ResFlow — เมนูบนโต๊ะ (มือถือลูกค้าผ่าน QR / แท็บเล็ตประจำโต๊ะ)
+ * ------------------------------------------------------------
+ * QR:      /api/t/:token  (+ /menu /rounds /request-bill) — token คือสิทธิ์ทั้งหมด ใช้ได้เฉพาะมื้อนี้
+ * แท็บเล็ต: /api/tables/mine (+ /menu /request-bill) · สั่งผ่าน /api/orders/:id/rounds
+ * ลูกค้าไม่มี SSE (ไม่ได้ล็อกอิน) → ดึงสถานะบิลซ้ำทุก 10 วินาที
+ */
+const TablePage = {
+    token: new URLSearchParams(location.search).get('t'),
+    info: null,            // { table, tab, shop }
+    menu: null,
+    panel: null,
+    uuid: null,            // ผูกกับการกดส่งครั้งนี้ — ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม
+    showTab: false,
+
+    async api(method, path, body) {
+        const r = await fetch(path, {
+            method, credentials: 'same-origin',
+            headers: body ? { 'content-type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        let j = null;
+        try { j = await r.json(); } catch { /* ไม่มี body */ }
+        if (!r.ok) { const e = new Error((j && j.error) || 'เชื่อมต่อร้านไม่ได้ ลองใหม่อีกครั้ง'); e.status = r.status; throw e; }
+        return j;
+    },
+    base() { return this.token ? '/api/t/' + encodeURIComponent(this.token) : '/api/tables/mine'; },
+
+    esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g,
+            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+    money(n) { return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); },
+
+    /** หน้าบอกปัญหา — ลูกค้าต้องรู้ว่าทำอะไรต่อ ไม่ใช่เห็นหน้าว่าง */
+    fail(msg) {
+        document.getElementById('tpMain').innerHTML = `<div class="rf-tp-msg"><b>สั่งอาหารผ่านหน้านี้ไม่ได้</b><p>${this.esc(msg)}</p></div>`;
+        document.getElementById('tpBillBtn').hidden = true;
+        document.getElementById('tpTab').hidden = true;
+    },
+
+    async loadInfo() {
+        this.info = await this.api('GET', this.base());
+        const { table, tab, shop } = this.info;
+        document.getElementById('tpShop').textContent = (shop && shop.name) || '';
+        document.getElementById('tpTable').textContent = 'โต๊ะ ' + table.label;
+        if (shop && shop.logo) document.getElementById('tpLogo').src = shop.logo;
+        document.title = 'โต๊ะ ' + table.label + ' — ' + ((shop && shop.name) || 'ResFlow');
+        this.renderTab();
+    },
+
+    /** แถบ "สั่งแล้ว" + ปุ่มเรียกเก็บเงิน ตามสถานะบิล */
+    renderTab() {
+        const tab = this.info && this.info.tab;
+        const el = document.getElementById('tpTab');
+        const btn = document.getElementById('tpBillBtn');
+        if (!tab) {
+            el.hidden = false;
+            el.innerHTML = '<div class="rf-tp-banner">โต๊ะนี้ยังไม่เปิด — แจ้งพนักงานให้เปิดโต๊ะก่อนสั่ง</div>';
+            btn.hidden = true;
+            return;
+        }
+        const billed = tab.status !== 'OPEN_TAB';
+        const n = tab.items.reduce((s, i) => s + i.qty, 0);
+        btn.hidden = billed || !tab.items.length;
+        el.hidden = false;
+        el.innerHTML = `
+            ${billed ? '<div class="rf-tp-banner is-bill">เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ (สั่งเพิ่มต้องแจ้งพนักงาน)</div>' : ''}
+            <button type="button" class="rf-tp-tabbar" onclick="TablePage.toggleTab()" aria-expanded="${this.showTab}">
+                <span>สั่งแล้ว ${n} รายการ</span><b>฿${this.money(tab.total)}</b>
+                <span class="rf-tp-caret">${this.showTab ? 'ซ่อน' : 'ดูรายการ'}</span>
+            </button>
+            ${this.showTab ? `<div class="rf-tp-list">${tab.items.length ? tab.items.map((i) => `
+                <div class="rf-tp-line"><span>${i.qty} × ${this.esc(i.name)}
+                    ${i.mods && i.mods.length ? `<small>${this.esc(i.mods.join(' · '))}</small>` : ''}</span>
+                    <span class="rf-tp-st">${i.status === 'READY' ? 'เสร็จแล้ว' : 'กำลังทำ'}</span></div>`).join('')
+                : '<div class="rf-tp-line">ยังไม่มีรายการ</div>'}</div>` : ''}`;
+    },
+    toggleTab() { this.showTab = !this.showTab; this.renderTab(); },
+
+    async requestBill() {
+        if (!window.confirm('เรียกพนักงานมาเก็บเงินเลยไหม? หลังจากนี้จะสั่งเพิ่มจากหน้านี้ไม่ได้')) return;
+        try {
+            await this.api('POST', this.base() + '/request-bill', {});
+            await this.loadInfo();
+        } catch (err) { alert(err.message); }
+    },
+
+    async submit(cart, total) {
+        const tab = this.info && this.info.tab;
+        if (!tab) throw new Error('โต๊ะนี้ยังไม่เปิด');
+        this.uuid = this.uuid || (crypto.randomUUID ? crypto.randomUUID()
+            : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+        const body = {
+            clientUuid: this.uuid, expectTotal: total,
+            cart: cart.map((l) => ({ productId: l.productId, serveType: l.serveType, qty: l.qty,
+                mods: l.mods.map((m) => ({ optionId: m.optionId })) })),
+        };
+        const out = this.token
+            ? await this.api('POST', this.base() + '/rounds', body)
+            : await this.api('POST', '/api/orders/' + encodeURIComponent(tab.orderId) + '/rounds', body);
+        this.uuid = null;
+        await this.loadInfo();
+        this.panel.setMessage('');
+        this.flash(`ส่งรอบ ${out.roundNo} เข้าครัวแล้ว`);
+        return true;
+    },
+
+    flash(text) {
+        const d = document.createElement('div');
+        d.className = 'rf-tp-flash'; d.setAttribute('role', 'status'); d.textContent = text;
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), 3000);
+    },
+
+    async boot() {
+        try {
+            await this.loadInfo();
+            this.menu = await this.api('GET', this.base() + '/menu');
+        } catch (err) { this.fail(err.message); return; }
+
+        this.panel = RFOrderPanel.create({
+            host: document.getElementById('tpMain'),
+            data: () => this.menu,
+            submitLabel: 'สั่งเลย · ส่งเข้าครัว',
+            onSubmit: (cart, total) => this.submit(cart, total),
+        });
+        this.panel.render();
+
+        // สถานะบิลเปลี่ยนจากฝั่งร้าน (ครัวทำเสร็จ / เรียกเก็บเงิน / ปิดโต๊ะ) — ดึงซ้ำเป็นระยะ
+        setInterval(async () => {
+            try { await this.loadInfo(); }
+            catch (err) { if (err.status === 404 || err.status === 409) this.fail(err.message); }
+        }, 10000);
+    },
+};
+
+window.TablePage = TablePage;
+TablePage.boot();

@@ -1,0 +1,126 @@
+/**
+ * ResFlow — POS แคชเชียร์ (P2)
+ * ------------------------------------------------------------
+ * ลูกค้ามาสั่งที่เคาน์เตอร์ → แคชเชียร์คีย์ → รับเงินสด (จ่ายแล้วเข้าครัวทันที)
+ * หรือให้ลูกค้าสแกน QR พร้อมเพย์ (บิลไปรอชำระ — จ่ายแล้วเข้าครัวเอง)
+ * บิลแบบจ่ายก่อนเหมือนคีออสก์ ช่องทาง = POS · ใช้ได้เฉพาะโหมด api
+ */
+const PosPage = {
+    panel: null,
+    dining: 'DINE_IN',
+    tableLabel: '',
+    pending: null,          // { cart, total, uuid } ระหว่างเปิดหน้ารับเงิน — กดซ้ำได้บิลเดิม
+
+    extraHtml() {
+        const tag = (CFStore.settings().tableTagMode || 'OFF') !== 'OFF';
+        return `<div class="rf-pos-extra">
+            <div class="ds-segbar" role="group" aria-label="รูปแบบการรับ">
+                <button type="button" class="ds-seg ${this.dining === 'DINE_IN' ? 'active' : ''}" onclick="PosPage.setDining('DINE_IN')">กินที่ร้าน</button>
+                <button type="button" class="ds-seg ${this.dining === 'TAKE_AWAY' ? 'active' : ''}" onclick="PosPage.setDining('TAKE_AWAY')">กลับบ้าน</button>
+            </div>
+            ${tag && this.dining === 'DINE_IN' ? `<input class="sip-input" id="posTag" inputmode="numeric" maxlength="4"
+                placeholder="เลขโต๊ะ/ป้าย (ถ้ามี)" value="${CFApp.esc(this.tableLabel)}" oninput="PosPage.tableLabel=this.value">` : ''}
+        </div>`;
+    },
+    setDining(v) { this.dining = v; this.panel.render(); },
+
+    /** กด "รับเงิน" ที่แผง → เปิดหน้าต่างเลือกวิธีรับเงิน (ยังไม่สร้างบิล) */
+    onSubmit(cart, total) {
+        this.pending = { cart, total, uuid: crypto.randomUUID() };
+        Drawer.open({
+            title: 'รับเงิน · ฿' + CFApp.money(total),
+            width: '460px',
+            contentHtml: `
+                <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(total)}</b></div>
+                <div class="sip-field">
+                    <label class="sip-label" for="posRecv">รับเงินสดมา (บาท)</label>
+                    <input class="sip-input" id="posRecv" type="number" min="${total}" step="1"
+                           value="${Math.ceil(total / 100) * 100}" oninput="PosPage.change()">
+                </div>
+                <div class="rf-tab-total"><span>เงินทอน</span><b id="posChange">฿${CFApp.money(Math.ceil(total / 100) * 100 - total)}</b></div>
+                <div class="ds-note" style="margin-top:12px">ลูกค้าจะโอนจ่าย: กด "QR พร้อมเพย์" ระบบออก QR ตามยอดให้ลูกค้าสแกน จ่ายแล้วบิลเข้าครัวเอง</div>`,
+            footerHtml: `
+                <button class="btn btn-outline" onclick="PosPage.payQr()"><i data-lucide="qr-code" class="icon-sm"></i> QR พร้อมเพย์</button>
+                <button class="btn btn-primary" onclick="PosPage.payCash()"><i data-lucide="banknote" class="icon-sm"></i> รับเงินสด</button>`,
+            onOpen: () => refreshIcons(),
+            onClose: () => { this.pending = null; },
+        });
+        return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
+    },
+    change() {
+        const v = Number(document.getElementById('posRecv').value) || 0;
+        document.getElementById('posChange').textContent = '฿' + CFApp.money(Math.max(0, v - this.pending.total));
+    },
+
+    /** สร้างบิลจ่ายก่อน (ช่องทาง POS) ส่งไปรอชำระในคำขอเดียว — กดซ้ำด้วย uuid เดิมได้บิลเดิม */
+    async createBill(submitAs) {
+        const p = this.pending;
+        return CFStore.cmd('post', '/api/orders', {
+            clientUuid: p.uuid, channel: 'POS', submitAs, expectTotal: p.total,
+            paymentMethod: submitAs === 'WAITING_CASH' ? 'CASH' : 'QR',
+            diningOption: this.dining,
+            tableLabel: this.dining === 'DINE_IN' && this.tableLabel.trim() ? this.tableLabel.trim() : undefined,
+            cart: p.cart.map((l) => ({ productId: l.productId, serveType: l.serveType, qty: l.qty,
+                mods: l.mods.map((m) => ({ optionId: m.optionId })) })),
+        });
+    },
+
+    async payCash() {
+        const p = this.pending;
+        const recv = Number(document.getElementById('posRecv').value);
+        if (!(recv >= p.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
+        try {
+            const bill = await this.createBill('WAITING_CASH');
+            const ok = await CFOrders.transition(bill.orderId, 'PAID', { received: recv, method: 'CASH' });
+            if (ok === false) return;        // บิลยังอยู่ที่คิวรอชำระของแคชเชียร์ — ไม่หาย
+            this.done(`บิล ${bill.orderNo} ส่งเข้าครัวแล้ว · ทอน ฿${CFApp.money(recv - p.total)}`);
+        } catch (err) { showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000); }
+    },
+
+    async payQr() {
+        try {
+            const bill = await this.createBill('WAITING_PAYMENT');
+            const qr = await CFApi.post('/api/orders/' + encodeURIComponent(bill.orderId) + '/qr', {});
+            this.pending = null;
+            this.panel.reset();
+            Drawer.setTitle('ให้ลูกค้าสแกนจ่าย · บิล ' + CFApp.esc(bill.orderNo));
+            Drawer.setContent(`<div style="text-align:center">
+                <div class="rf-pos-qr">${qr.svg}</div>
+                <div class="rf-tab-total" style="justify-content:center;gap:12px"><span>ยอด</span><b>฿${CFApp.money(qr.amount)}</b></div>
+                <div class="ds-note">จ่ายแล้วบิลเข้าครัวเอง · ตรวจสลิปหรือยืนยันแทนได้ที่หน้าแคชเชียร์</div></div>`);
+            Drawer.setFooter('<button class="btn btn-primary" onclick="Drawer.close()">เสร็จ</button>');
+        } catch (err) { showToast(err.message || 'ออก QR ไม่สำเร็จ', 'error', 5000); }
+    },
+
+    done(msg) {
+        this.pending = null;
+        this.tableLabel = '';
+        Drawer.close();
+        this.panel.reset();
+        showToast(msg, 'success', 5000);
+    },
+
+    boot() {
+        CFApp.boot({ page: 'pos' });
+        const host = document.getElementById('posHost');
+        if (CFStore.mode !== 'api') {
+            host.innerHTML = `<div class="ds-empty-state"><div class="ds-empty-state-title">POS ต้องต่อเครื่องแม่ข่ายของสาขา</div>
+                <div class="ds-empty-state-desc">โหมดเดโมบนเบราว์เซอร์ใช้คีออสก์แทนได้</div></div>`;
+            return;
+        }
+        document.getElementById('posSub').textContent = 'คีย์ออเดอร์แทนลูกค้า · จ่ายก่อนแล้วเข้าครัว';
+        this.panel = RFOrderPanel.create({
+            host,
+            data: () => CFStore.db,
+            submitLabel: 'รับเงิน',
+            extraHtml: () => this.extraHtml(),
+            onSubmit: (cart, total) => this.onSubmit(cart, total),
+        });
+        this.panel.render();
+        // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่
+        CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); });
+    },
+};
+
+window.PosPage = PosPage;
+CFBoot.ready(() => PosPage.boot());

@@ -204,6 +204,8 @@ const CFKiosk = {
 
     start() {
         this.state.stack = [];
+        this.state.tableLabel = null;      // เลขโต๊ะ/ป้ายเป็นของลูกค้าคนนี้เท่านั้น
+        this.state.tagInput = '';
         const m = this.diningMode();
         // ร้านที่รับแบบเดียว ไม่ต้องถาม — ข้ามไปเมนูเลย ลดจาก 5 แตะเหลือ 4
         if (m === 'ASK') { this.go('dining'); return; }
@@ -637,7 +639,7 @@ const CFKiosk = {
         if (this.cfg().kioskUpsell !== false && !this.state.upsellShown && this.upsellPicks().length) {
             this.state.upsellShown = true;
             this.go('upsell');
-        } else this.go('pay');
+        } else this.toPay();
     },
 
     upsellPicks() {
@@ -678,8 +680,8 @@ const CFKiosk = {
                 }).join('')}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('pay')">ไม่ ขอบคุณ</button>
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.go('pay')">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.toPay()">ไม่ ขอบคุณ</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toPay()">
                     ชำระเงิน ฿${CFApp.money(this.cartTotal())}
                 </button>
             </div>
@@ -702,6 +704,55 @@ const CFKiosk = {
     /* ══════════════════════════════════════════════════════
        หน้า 7 — ชำระเงิน
        ══════════════════════════════════════════════════════ */
+    /* ══════════════════════════════════════════════════════
+       หน้า 6.5 — เลขโต๊ะ / เลขป้ายตั้งโต๊ะ (ค่าตั้ง tableTagMode)
+       จ่ายก่อนแล้วนั่งรอ: พนักงานต้องรู้ว่าจะยกจานไปที่ไหน · กลับบ้านไม่ต้องถาม
+       ══════════════════════════════════════════════════════ */
+    tagMode() {
+        const m = this.cfg().tableTagMode;
+        return (m === 'TABLE_NO' || m === 'TAG_NO') && this.state.dining !== 'TAKE_AWAY' ? m : null;
+    },
+    toPay() {
+        if (this.tagMode()) { this.state.tagInput = this.state.tableLabel || ''; this.go('tag'); }
+        else this.go('pay');
+    },
+
+    screen_tag() {
+        const isTable = this.tagMode() === 'TABLE_NO';
+        const v = this.state.tagInput || '';
+        const key = (k, label, cls) =>
+            `<button class="cfk-key ${cls || ''}" onclick="CFKiosk.tagKey('${k}')">${label}</button>`;
+        return `
+        ${this.topHtml({ title: isTable ? 'นั่งโต๊ะไหน?' : 'เลขป้ายตั้งโต๊ะ',
+                         sub: isTable ? 'ดูเลขที่ป้ายบนโต๊ะ พนักงานจะยกอาหารไปให้'
+                                      : 'หยิบป้ายตั้งโต๊ะที่เคาน์เตอร์ แล้วกรอกเลขบนป้าย',
+                         back: 'cart' })}
+        <div class="cfk-tagpad">
+            <div class="cfk-tag-display ${v ? '' : 'is-empty'}" aria-live="polite">${v ? CFApp.esc(v) : (isTable ? 'เลขโต๊ะ' : 'เลขป้าย')}</div>
+            <div class="cfk-keypad">
+                ${['1','2','3','4','5','6','7','8','9'].map((k) => key(k, k)).join('')}
+                ${key('CLR', 'ล้าง', 'is-fn')}${key('0', '0')}${key('DEL', 'ลบ', 'is-fn')}
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.tagDone(true)">ข้าม · รับที่เคาน์เตอร์</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" ${v ? '' : 'disabled'}
+                        onclick="CFKiosk.tagDone(false)">ต่อไป · เลือกวิธีชำระ</button>
+            </div>
+        </div>`;
+    },
+    tagKey(k) {
+        let v = this.state.tagInput || '';
+        if (k === 'DEL') v = v.slice(0, -1);
+        else if (k === 'CLR') v = '';
+        else if (v.length < 4) v += k;            // โต๊ะ/ป้ายในร้านไม่เกิน 4 หลัก
+        this.state.tagInput = v;
+        this.render();
+    },
+    tagDone(skip) {
+        this.state.tableLabel = skip ? null : (this.state.tagInput || null);
+        this.go('pay');
+    },
+
     screen_pay() {
         const tile = (key, tint) =>
             `<span class="cfk-media" style="--t1:${tint[0]};--t2:${tint[1]};--art-a:${tint[2]}">

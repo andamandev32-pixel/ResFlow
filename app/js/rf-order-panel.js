@@ -1,0 +1,238 @@
+/**
+ * ResFlow — แผงสั่งอาหาร (ใช้ร่วม: POS แคชเชียร์ · พนักงานสั่งให้โต๊ะ · เมนูบนโต๊ะ/QR)
+ * ------------------------------------------------------------
+ * เลือกเมนู → เลือกตัวเลือก (น้ำ/แห้ง เส้น ความเผ็ด …) → ตะกร้า → ส่ง
+ * กติกาตัวเลือกและราคามาจาก shared/ (CFRulesCore, CFPricing) ตัวเดียวกับเซิร์ฟเวอร์
+ * เซิร์ฟเวอร์คิดราคาใหม่ทุกครั้งอยู่แล้ว — ยอดที่นี่ใช้แสดงและส่งเป็น expectTotal
+ *
+ * ไม่พึ่ง Drawer / showToast ของ design system → ใช้ได้ทั้งหน้าหลังบ้านและหน้าลูกค้า
+ *
+ *   const p = RFOrderPanel.create({
+ *       host, data: () => ({ categories, products, modifierGroups, modifierOptions, modifierRules }),
+ *       submitLabel: 'ส่งเข้าครัว',
+ *       onSubmit: async (cart, total) => true,   // คืน true = ล้างตะกร้า
+ *   });
+ *   p.render();
+ */
+(function (root) {
+    'use strict';
+
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const SERVE = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น', STD: '' };
+
+    let seq = 0;
+
+    function create(opts) {
+        const id = 'rfop' + (++seq);
+        const st = { cat: null, q: '', cart: [], sheet: null, busy: false, msg: '' };
+        const D = () => opts.data() || {};
+        const products = () => (D().products || []).filter((p) => p.active !== false);
+        const prod = (pid) => (D().products || []).find((p) => p.id === pid);
+
+        const lineTotal = (l) => CFPricing.lineTotal(prod(l.productId), l.serveType, l.mods, l.qty);
+        const total = () => st.cart.reduce((s, l) => s + lineTotal(l), 0);
+
+        /* ── วาด ── */
+        function render() {
+            const cats = (D().categories || []).filter((c) => c.active !== false);
+            if (!st.cat && cats.length) st.cat = cats[0].id;
+            const list = products().filter((p) => (st.q
+                ? (p.nameTh + ' ' + (p.nameEn || '')).toLowerCase().includes(st.q.toLowerCase())
+                : p.categoryId === st.cat));
+
+            opts.host.innerHTML = `
+            <div class="rf-op ${opts.compact ? 'is-compact' : ''}" id="${id}">
+                <section class="rf-op-menu">
+                    <div class="rf-op-cats">
+                        ${cats.map((c) => `<button type="button" class="rf-op-cat ${c.id === st.cat && !st.q ? 'is-on' : ''}"
+                            data-act="cat" data-id="${esc(c.id)}">${esc(c.nameTh)}</button>`).join('')}
+                    </div>
+                    <input class="rf-op-search" type="search" placeholder="ค้นหาเมนู" value="${esc(st.q)}" data-act="q">
+                    <div class="rf-op-grid">
+                        ${list.length ? list.map((p) => {
+                            const out = p.soldOut;
+                            return `<button type="button" class="rf-op-item" data-act="pick" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
+                                <span class="rf-op-item-name">${esc(p.nameTh)}</span>
+                                <span class="rf-op-item-sub">${out ? 'หมด' : '฿' + money(CFPricing.minPriceOf(p))}</span>
+                            </button>`;
+                        }).join('') : '<div class="rf-op-empty">ไม่พบเมนู</div>'}
+                    </div>
+                </section>
+                <aside class="rf-op-cart">
+                    <div class="rf-op-cart-head">รายการที่จะสั่ง <span>${st.cart.reduce((s, l) => s + l.qty, 0)} ชิ้น</span></div>
+                    <div class="rf-op-lines">
+                        ${st.cart.length ? st.cart.map((l, i) => {
+                            const p = prod(l.productId) || {};
+                            const mods = l.mods.map((m) => m.shortLabel || m.label).join(' · ');
+                            return `<div class="rf-op-line">
+                                <div class="rf-op-line-main">
+                                    <b>${esc(p.nameTh)}${SERVE[l.serveType] ? ' (' + SERVE[l.serveType] + ')' : ''}</b>
+                                    ${mods ? `<small>${esc(mods)}</small>` : ''}
+                                </div>
+                                <div class="rf-op-qty">
+                                    <button type="button" data-act="dec" data-i="${i}" aria-label="ลดจำนวน">−</button>
+                                    <span>${l.qty}</span>
+                                    <button type="button" data-act="inc" data-i="${i}" aria-label="เพิ่มจำนวน">+</button>
+                                </div>
+                                <div class="rf-op-line-price">฿${money(lineTotal(l))}</div>
+                            </div>`;
+                        }).join('') : '<div class="rf-op-empty">ยังไม่มีรายการ — แตะเมนูเพื่อเพิ่ม</div>'}
+                    </div>
+                    ${opts.extraHtml ? `<div class="rf-op-extra">${opts.extraHtml()}</div>` : ''}
+                    ${st.msg ? `<div class="rf-op-msg" role="alert">${esc(st.msg)}</div>` : ''}
+                    <div class="rf-op-foot">
+                        <div class="rf-op-total"><span>รวม</span><b>฿${money(total())}</b></div>
+                        <button type="button" class="rf-op-submit" data-act="submit"
+                                ${!st.cart.length || st.busy ? 'disabled' : ''}>
+                            ${st.busy ? 'กำลังส่ง…' : esc(opts.submitLabel || 'ส่งรายการ')}
+                        </button>
+                    </div>
+                </aside>
+                ${st.sheet ? sheetHtml() : ''}
+            </div>`;
+            if (opts.onRender) opts.onRender();
+        }
+
+        /* ── หน้าต่างเลือกตัวเลือก ── */
+        function openSheet(pid) {
+            const p = prod(pid);
+            if (!p || p.soldOut) return;
+            const serve = CFPricing.serveTypesOf(p)[0];
+            st.sheet = { productId: pid, serveType: serve, qty: 1, mods: CFRulesCore.defaultsFor(serve, p.categoryId, D()) };
+            st.msg = '';
+            render();
+        }
+        function sheetHtml() {
+            const s = st.sheet, p = prod(s.productId);
+            const groups = CFRulesCore.groupsFor(s.serveType, p.categoryId, D());
+            const serves = CFPricing.serveTypesOf(p);
+            const price = (CFPricing.unitPriceOf(p, s.serveType, s.mods) || 0) * s.qty;
+            const problems = CFRulesCore.validate(s.serveType, p.categoryId, s.mods, D());
+            return `
+            <div class="rf-op-sheet" role="dialog" aria-modal="true" aria-label="${esc(p.nameTh)}">
+                <div class="rf-op-sheet-card">
+                    <div class="rf-op-sheet-head">
+                        <div><b>${esc(p.nameTh)}</b>${p.nameEn ? `<small>${esc(p.nameEn)}</small>` : ''}</div>
+                        <button type="button" class="rf-op-x" data-act="close" aria-label="ปิด">ปิด</button>
+                    </div>
+                    <div class="rf-op-sheet-body">
+                        ${serves.length > 1 ? `<div class="rf-op-group"><div class="rf-op-group-name">แบบ</div>
+                            <div class="rf-op-opts">${serves.map((k) => `<button type="button"
+                                class="rf-op-opt ${k === s.serveType ? 'is-on' : ''}" data-act="serve" data-id="${k}">
+                                ${SERVE[k] || 'ปกติ'} · ฿${money(CFPricing.priceOf(p, k))}</button>`).join('')}</div></div>` : ''}
+                        ${groups.map((g) => `<div class="rf-op-group">
+                            <div class="rf-op-group-name">${esc(g.nameTh)}
+                                ${g.required ? '<span class="rf-op-req">ต้องเลือก</span>' : ''}
+                                ${g.type === 'MULTI' ? '<span class="rf-op-tag">เลือกได้หลายอย่าง</span>' : ''}</div>
+                            <div class="rf-op-opts">${CFRulesCore.optionsOf(g.id, D()).map((o) => {
+                                const on = s.mods.some((m) => m.optionId === o.id);
+                                return `<button type="button" class="rf-op-opt ${on ? 'is-on' : ''}"
+                                    data-act="opt" data-g="${esc(g.id)}" data-id="${esc(o.id)}" data-multi="${g.type === 'MULTI' ? 1 : 0}">
+                                    ${esc(o.nameTh)}${o.priceDelta ? ` +฿${money(o.priceDelta)}` : ''}</button>`;
+                            }).join('')}</div></div>`).join('')}
+                        <div class="rf-op-group rf-op-group-qty"><div class="rf-op-group-name">จำนวน</div>
+                            <div class="rf-op-qty is-big">
+                                <button type="button" data-act="sdec" aria-label="ลดจำนวน">−</button><span>${s.qty}</span>
+                                <button type="button" data-act="sinc" aria-label="เพิ่มจำนวน">+</button></div></div>
+                    </div>
+                    <div class="rf-op-sheet-foot">
+                        ${problems.length ? `<div class="rf-op-msg">${esc(problems[0])}</div>` : ''}
+                        <button type="button" class="rf-op-submit" data-act="add" ${problems.length ? 'disabled' : ''}>
+                            เพิ่มลงรายการ · ฿${money(price)}</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+        function toggleOpt(groupId, optionId, multi) {
+            const s = st.sheet;
+            const o = (D().modifierOptions || []).find((x) => x.id === optionId);
+            if (!o) return;
+            const has = s.mods.some((m) => m.optionId === optionId);
+            if (multi) {
+                s.mods = has ? s.mods.filter((m) => m.optionId !== optionId) : s.mods.concat([modOf(o)]);
+            } else {
+                s.mods = s.mods.filter((m) => m.groupId !== groupId).concat([modOf(o)]);
+            }
+            // เรียงตามลำดับกลุ่มเหมือนสลิปครัว (แบบ → เส้น → น้ำจิ้ม …) ไม่ใช่ลำดับที่แตะ
+            const p = prod(s.productId);
+            const order = CFRulesCore.groupsFor(s.serveType, p.categoryId, D()).map((g) => g.id);
+            const optSort = (m) => ((D().modifierOptions || []).find((x) => x.id === m.optionId) || {}).sort || 0;
+            s.mods.sort((a, b) => (order.indexOf(a.groupId) - order.indexOf(b.groupId)) || (optSort(a) - optSort(b)));
+            render();
+        }
+        const modOf = (o) => ({ groupId: o.groupId, optionId: o.id, label: o.nameTh, shortLabel: o.shortLabel, priceDelta: o.priceDelta });
+
+        function addFromSheet() {
+            const s = st.sheet;
+            // บรรทัดที่สินค้า แบบ และตัวเลือกเหมือนกันทุกอย่าง → รวมจำนวน
+            const key = (l) => l.productId + '|' + l.serveType + '|' + l.mods.map((m) => m.optionId).sort().join(',');
+            const k = key(s);
+            const same = st.cart.find((l) => key(l) === k);
+            if (same) same.qty += s.qty;
+            else st.cart.push({ productId: s.productId, serveType: s.serveType, qty: s.qty, mods: s.mods.slice() });
+            st.sheet = null;
+            render();
+        }
+
+        async function submit() {
+            if (!st.cart.length || st.busy) return;
+            st.busy = true; st.msg = ''; render();
+            try {
+                const ok = await opts.onSubmit(st.cart.map((l) => Object.assign({}, l, { mods: l.mods.slice() })), total());
+                if (ok) st.cart = [];
+            } catch (err) {
+                st.msg = (err && err.message) || 'ส่งรายการไม่สำเร็จ';
+            } finally {
+                st.busy = false; render();
+            }
+        }
+
+        /* ── รับการแตะ (event delegation ที่ host เดียว) ── */
+        opts.host.addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-act]');
+            if (!b || !opts.host.contains(b) || b.disabled) return;
+            const a = b.dataset.act;
+            if (a === 'cat') { st.cat = b.dataset.id; st.q = ''; render(); }
+            else if (a === 'pick') openSheet(b.dataset.id);
+            else if (a === 'close') { st.sheet = null; render(); }
+            else if (a === 'serve') {
+                const p = prod(st.sheet.productId);
+                st.sheet.serveType = b.dataset.id;
+                st.sheet.mods = CFRulesCore.defaultsFor(b.dataset.id, p.categoryId, D());
+                render();
+            }
+            else if (a === 'opt') toggleOpt(b.dataset.g, b.dataset.id, b.dataset.multi === '1');
+            else if (a === 'sinc') { st.sheet.qty = Math.min(99, st.sheet.qty + 1); render(); }
+            else if (a === 'sdec') { st.sheet.qty = Math.max(1, st.sheet.qty - 1); render(); }
+            else if (a === 'add') addFromSheet();
+            else if (a === 'inc') { st.cart[+b.dataset.i].qty += 1; render(); }
+            else if (a === 'dec') {
+                const l = st.cart[+b.dataset.i];
+                l.qty -= 1;
+                if (l.qty <= 0) st.cart.splice(+b.dataset.i, 1);
+                render();
+            }
+            else if (a === 'submit') submit();
+        });
+        opts.host.addEventListener('input', (ev) => {
+            if (ev.target.dataset.act !== 'q') return;
+            st.q = ev.target.value;
+            const pos = ev.target.selectionStart;
+            render();
+            const el = opts.host.querySelector('.rf-op-search');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+
+        return {
+            render,
+            reset() { st.cart = []; st.sheet = null; st.msg = ''; render(); },
+            setMessage(m) { st.msg = m || ''; render(); },
+            get cart() { return st.cart; },
+            total,
+        };
+    }
+
+    root.RFOrderPanel = { create };
+})(typeof self !== 'undefined' ? self : this);

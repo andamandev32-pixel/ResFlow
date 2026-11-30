@@ -198,7 +198,7 @@ const DashPage = {
 
     kioskSettingsHtml() {
         const d = this._kd;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode/.test(k));
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag/.test(k));
         const lockNote = locked.length ? `
             <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
                 <i data-lucide="lock" class="icon-sm"></i>
@@ -261,6 +261,19 @@ const DashPage = {
                 <div class="ds-note" style="margin-top:6px">
                     ร้านที่ขายกลับบ้านอย่างเดียวเลือก "กลับบ้านอย่างเดียว" ได้เลย —
                     คีออสก์จะข้ามหน้าคำถามไปที่เมนูทันที และบันทึกทุกออเดอร์เป็นกลับบ้านให้เอง
+                </div>
+            </div>
+
+            <div class="sip-field">
+                <label class="sip-label">ถามว่านั่งที่ไหน (กินที่ร้าน)</label>
+                <div class="ds-segbar" id="kTag">
+                    ${this.TAG_MODES.map((m) => `<button type="button"
+                        class="ds-seg ${(d.tableTagMode || 'OFF') === m.v ? 'active' : ''}"
+                        onclick="DashPage.kTag('${m.v}')">${m.label}</button>`).join('')}
+                </div>
+                <div class="ds-note" style="margin-top:6px">
+                    จ่ายก่อนแล้วนั่งรอ: ลูกค้ากรอกเลขโต๊ะหรือเลขป้ายตั้งโต๊ะก่อนชำระ
+                    เลขจะขึ้นบนสลิปครัวและจอครัว ให้พนักงานยกอาหารไปถูกที่
                 </div>
             </div>
 
@@ -327,6 +340,18 @@ const DashPage = {
             b.classList.toggle('active', CF_SLIP_MODES[i].v === v);
         });
     },
+    TAG_MODES: [
+        { v: 'OFF',      label: 'ไม่ถาม (รับที่เคาน์เตอร์)' },
+        { v: 'TABLE_NO', label: 'เลขโต๊ะ' },
+        { v: 'TAG_NO',   label: 'เลขป้ายตั้งโต๊ะ' },
+    ],
+    kTag(v) {
+        this._kd.tableTagMode = v;
+        document.querySelectorAll('#kTag .ds-seg').forEach((b, i) => {
+            b.classList.toggle('active', this.TAG_MODES[i].v === v);
+        });
+    },
+
     kDine(v) {
         this._kd.kioskDiningMode = v;
         delete this._kd.kioskDiningStep;    // คีย์รุ่นก่อน ปล่อยค้างไว้จะขัดกับค่าใหม่
@@ -361,7 +386,7 @@ const DashPage = {
             // ส่งเฉพาะคีย์ของคีออสก์ ไม่เหวี่ยง settings ทั้งก้อนกลับไป
             // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
-                .concat(['kioskDiningMode', 'qrTimeoutSec', 'promptpayId', 'slipMode']);
+                .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode']);
             const locked = new Set(this.lockedKeys());
             const patch = {};
             // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา

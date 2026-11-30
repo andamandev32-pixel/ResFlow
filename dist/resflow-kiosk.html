@@ -1336,6 +1336,27 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 /* ══════════════════════════════════════════════════════════
    7. ชำระเงิน / QR / เสร็จสิ้น
    ══════════════════════════════════════════════════════════ */
+/* ── เลขโต๊ะ / ป้ายตั้งโต๊ะ ── ปุ่มใหญ่ 7u (~75px ที่จอ 21") กดง่ายจากระยะยืน */
+.cfk-tagpad { display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); padding: var(--pad); min-height: 0; }
+.cfk-tag-display {
+    justify-self: center; min-width: calc(var(--u) * 24); padding: calc(var(--u) * 1.6) calc(var(--u) * 3);
+    border: 0.8px solid var(--brand-border); border-radius: var(--r); background: #fff; text-align: center;
+    font-size: calc(var(--u) * 5.2); font-weight: 700; color: #111; font-variant-numeric: tabular-nums;
+    letter-spacing: .08em;
+}
+.cfk-tag-display.is-empty { color: var(--text-light); font-size: calc(var(--u) * 2.6); font-weight: 500; letter-spacing: 0; }
+.cfk-keypad {
+    align-self: end; justify-self: center; display: grid; grid-template-columns: repeat(3, calc(var(--u) * 10));
+    gap: calc(var(--u) * 1.2);
+}
+.cfk-key {
+    height: calc(var(--u) * 7.6); border: 0.8px solid var(--brand-border); border-radius: var(--r);
+    background: #fff; color: #111; font-family: inherit; font-size: calc(var(--u) * 3.4); font-weight: 700;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cfk-key:active { background: var(--primary-bg); border-color: var(--primary); }
+.cfk-key.is-fn { font-size: calc(var(--u) * 2); color: var(--text-secondary); }
+
 .cfk-paytotal {
     display: flex; align-items: baseline; justify-content: space-between;
     margin: var(--pad); padding: calc(var(--u) * 2);
@@ -2873,9 +2894,9 @@ function _fail(err) {
 const CFOrders = {
 
     /** สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง */
-    nextStates(order) { return CFFlow.nextStates(order.status); },
+    nextStates(order) { return CFFlow.nextStates(order.status, order.serviceMode); },
 
-    canGo(order, to) { return CFFlow.canGo(order.status, to); },
+    canGo(order, to) { return CFFlow.canGo(order.status, to, order.serviceMode); },
 
     /**
      * เปลี่ยนสถานะออเดอร์
@@ -2888,7 +2909,7 @@ const CFOrders = {
             // เซิร์ฟเวอร์ตรวจผัง เหตุผล และสิทธิ์ซ้ำอีกชั้นเสมอ — ที่ตรวจตรงนี้เพื่อ
             // ไม่ให้ยิงไปทั้งที่รู้อยู่แล้วว่าไม่ผ่าน และให้ข้อความทันทีโดยไม่ต้องรอ network
             const order = CFStore.byId('orders', orderId);
-            if (order && !CFFlow.canGo(order.status, newStatus)) {
+            if (order && !CFFlow.canGo(order.status, newStatus, order.serviceMode)) {
                 showToast('เปลี่ยนสถานะจาก "' + CFApp.statusLabel(order.status) +
                           '" ไปเป็น "' + CFApp.statusLabel(newStatus) + '" ไม่ได้', 'error', 4000);
                 return Promise.resolve(false);
@@ -3012,11 +3033,12 @@ const CFOrders = {
      * §21 — สถานีหนึ่งทำเสร็จ
      * ออเดอร์จะเป็น READY ก็ต่อเมื่อ "ทุกสถานี" พร้อม ไม่ใช่สถานีแรกที่กด
      */
-    setStationReady(orderId, station, byId) {
+    setStationReady(orderId, station, byId, roundNo) {
         if (_api()) {
             return CFStore.cmd('post',
                 '/api/orders/' + encodeURIComponent(orderId) +
-                '/stations/' + encodeURIComponent(station) + '/ready', {})
+                '/stations/' + encodeURIComponent(station) + '/ready',
+                roundNo != null ? { roundNo } : {})
                 .then(() => true).catch(_fail);
         }
 
@@ -3146,6 +3168,9 @@ const CFOrders = {
                 stationStatus, reprintCount: 0,
                 ts: { createdAt: nowIso },
                 cancelReason: null,
+                // ให้รูปทรงตรงกับที่เซิร์ฟเวอร์ส่ง (serialize/snapshot.js toOrder)
+                channel: 'KIOSK', serviceMode: 'PAY_FIRST', rounds: [],
+                tableLabel: opts.tableLabel || null,
             });
 
             this._audit(db, orderId, 'ORDER_CREATED', 'DRAFT', 'ORDER_CONFIRMED',
@@ -3822,6 +3847,8 @@ const CFKiosk = {
 
     start() {
         this.state.stack = [];
+        this.state.tableLabel = null;      // เลขโต๊ะ/ป้ายเป็นของลูกค้าคนนี้เท่านั้น
+        this.state.tagInput = '';
         const m = this.diningMode();
         // ร้านที่รับแบบเดียว ไม่ต้องถาม — ข้ามไปเมนูเลย ลดจาก 5 แตะเหลือ 4
         if (m === 'ASK') { this.go('dining'); return; }
@@ -4255,7 +4282,7 @@ const CFKiosk = {
         if (this.cfg().kioskUpsell !== false && !this.state.upsellShown && this.upsellPicks().length) {
             this.state.upsellShown = true;
             this.go('upsell');
-        } else this.go('pay');
+        } else this.toPay();
     },
 
     upsellPicks() {
@@ -4296,8 +4323,8 @@ const CFKiosk = {
                 }).join('')}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('pay')">ไม่ ขอบคุณ</button>
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.go('pay')">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.toPay()">ไม่ ขอบคุณ</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toPay()">
                     ชำระเงิน ฿${CFApp.money(this.cartTotal())}
                 </button>
             </div>
@@ -4320,6 +4347,55 @@ const CFKiosk = {
     /* ══════════════════════════════════════════════════════
        หน้า 7 — ชำระเงิน
        ══════════════════════════════════════════════════════ */
+    /* ══════════════════════════════════════════════════════
+       หน้า 6.5 — เลขโต๊ะ / เลขป้ายตั้งโต๊ะ (ค่าตั้ง tableTagMode)
+       จ่ายก่อนแล้วนั่งรอ: พนักงานต้องรู้ว่าจะยกจานไปที่ไหน · กลับบ้านไม่ต้องถาม
+       ══════════════════════════════════════════════════════ */
+    tagMode() {
+        const m = this.cfg().tableTagMode;
+        return (m === 'TABLE_NO' || m === 'TAG_NO') && this.state.dining !== 'TAKE_AWAY' ? m : null;
+    },
+    toPay() {
+        if (this.tagMode()) { this.state.tagInput = this.state.tableLabel || ''; this.go('tag'); }
+        else this.go('pay');
+    },
+
+    screen_tag() {
+        const isTable = this.tagMode() === 'TABLE_NO';
+        const v = this.state.tagInput || '';
+        const key = (k, label, cls) =>
+            `<button class="cfk-key ${cls || ''}" onclick="CFKiosk.tagKey('${k}')">${label}</button>`;
+        return `
+        ${this.topHtml({ title: isTable ? 'นั่งโต๊ะไหน?' : 'เลขป้ายตั้งโต๊ะ',
+                         sub: isTable ? 'ดูเลขที่ป้ายบนโต๊ะ พนักงานจะยกอาหารไปให้'
+                                      : 'หยิบป้ายตั้งโต๊ะที่เคาน์เตอร์ แล้วกรอกเลขบนป้าย',
+                         back: 'cart' })}
+        <div class="cfk-tagpad">
+            <div class="cfk-tag-display ${v ? '' : 'is-empty'}" aria-live="polite">${v ? CFApp.esc(v) : (isTable ? 'เลขโต๊ะ' : 'เลขป้าย')}</div>
+            <div class="cfk-keypad">
+                ${['1','2','3','4','5','6','7','8','9'].map((k) => key(k, k)).join('')}
+                ${key('CLR', 'ล้าง', 'is-fn')}${key('0', '0')}${key('DEL', 'ลบ', 'is-fn')}
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.tagDone(true)">ข้าม · รับที่เคาน์เตอร์</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" ${v ? '' : 'disabled'}
+                        onclick="CFKiosk.tagDone(false)">ต่อไป · เลือกวิธีชำระ</button>
+            </div>
+        </div>`;
+    },
+    tagKey(k) {
+        let v = this.state.tagInput || '';
+        if (k === 'DEL') v = v.slice(0, -1);
+        else if (k === 'CLR') v = '';
+        else if (v.length < 4) v += k;            // โต๊ะ/ป้ายในร้านไม่เกิน 4 หลัก
+        this.state.tagInput = v;
+        this.render();
+    },
+    tagDone(skip) {
+        this.state.tableLabel = skip ? null : (this.state.tagInput || null);
+        this.go('pay');
+    },
+
     screen_pay() {
         const tile = (key, tint) =>
             `<span class="cfk-media" style="--t1:${tint[0]};--t2:${tint[1]};--art-a:${tint[2]}">

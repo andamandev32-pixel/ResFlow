@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+  ResFlow — โต๊ะ (P2) · ใช้ได้ทั้งจอคอมแคชเชียร์และมือถือพนักงาน
+  เปิดโต๊ะ · ดูรอบที่สั่ง · สั่งเพิ่มแทนลูกค้า · พิมพ์ QR ของมื้อ · เรียกเก็บเงิน · รับเงินสด
+  ========================================================================= -->
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResFlow — โต๊ะ</title>
+
+    <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-navbar.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-layout.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-components.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-overlays.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-print.css">
+    <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-order.css">
+
+    <script src="js/cf-config.js"></script>
+    <script src="../shared/cf-consts.js"></script>
+    <script src="../shared/rf-settings.js"></script>
+    <script src="../shared/cf-flow.js"></script>
+    <script src="../shared/cf-pricing.js"></script>
+    <script src="../shared/cf-rules.js"></script>
+    <script src="../shared/cf-perms.js"></script>
+    <script src="js/cf-data.js"></script>
+    <script src="js/cf-store.js"></script>
+    <script src="js/cf-auth.js"></script>
+    <script src="js/cf-api.js"></script>
+    <script src="js/cf-boot.js"></script>
+    <script>CFBoot.gate('PAY_RECEIVE');</script>
+</head>
+<body data-page="tables">
+
+<nav id="appNavbar"></nav>
+
+<div class="page-container">
+    <div class="page-header">
+        <div>
+            <div class="page-title">
+                <i data-lucide="layout-grid" class="mi"></i>
+                <span>โต๊ะ</span>
+            </div>
+            <div class="page-subtitle" id="tablesSub">—</div>
+        </div>
+        <div class="section-actions">
+            <button class="btn btn-outline" data-role-gate="ADMIN MANAGER" onclick="TablesPage.editTable(null)">
+                <i data-lucide="plus" class="icon-sm"></i> เพิ่มโต๊ะ
+            </button>
+        </div>
+    </div>
+
+    <div id="tablesBody"></div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+<div id="dsPrintStage"></div>
+
+<script src="../design-system-2/js/ds-icons.js"></script>
+<script src="../design-system-2/js/ds-navbar.js"></script>
+<script src="../design-system-2/js/ds-drawer.js"></script>
+<script src="../design-system-2/js/ds-toast.js"></script>
+<script src="js/cf-orders.js"></script>
+<script src="js/cf-kpi.js"></script>
+<script src="js/cf-print.js"></script>
+<script src="js/cf-docs.js"></script>
+<script src="js/cf-export.js"></script>
+<script src="js/cf-nav.js"></script>
+<script src="js/cf-app.js"></script>
+<script src="js/rf-order-panel.js"></script>
+<script src="js/page-tables.js"></script>
+</body>
+</html>

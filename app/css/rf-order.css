@@ -1,0 +1,166 @@
+/* ============================================================
+   ResFlow — แผงสั่งอาหาร (rf-order-panel.js)
+   ใช้ทั้งหน้าพนักงาน (AndamanTech) และหน้าลูกค้า (สีร้านจาก rf-brand.css)
+   ไม่มีเงา · เส้น 0.8px · ปุ่มกดได้อย่างน้อย 44px · hover เปลี่ยนแค่สี
+   ============================================================ */
+.rf-op {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    gap: 12px; min-height: 0; height: 100%; font-family: var(--font-main);
+}
+.rf-op-menu, .rf-op-cart {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #fff;
+    border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px;
+}
+.rf-op-menu { padding: 12px; gap: 10px; }
+.rf-op-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.rf-op-cat {
+    flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; color: #111;
+    font: 600 14px var(--font-main); transition: background .15s, border-color .15s;
+}
+.rf-op-cat:hover { background: var(--brand-bg, #F5F5F5); }
+.rf-op-cat.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.rf-op-search {
+    min-height: 40px; padding: 0 12px; border-radius: 8px; font: 14px var(--font-main);
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; color: #111;
+}
+.rf-op-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px;
+    overflow-y: auto; min-height: 0; align-content: start;
+}
+.rf-op-item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+    min-height: 72px; padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; color: #111;
+    font-family: var(--font-main); transition: background .15s, border-color .15s;
+}
+.rf-op-item:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-bg); }
+.rf-op-item:disabled { opacity: .5; cursor: not-allowed; }
+.rf-op-item-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.rf-op-item-sub { font-size: 14px; color: var(--primary-dark); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rf-op-empty { padding: 16px; color: var(--text-muted, #666); font-size: 14px; text-align: center; }
+
+.rf-op-cart-head {
+    display: flex; justify-content: space-between; padding: 12px 14px;
+    border-bottom: 0.8px solid var(--brand-border, #DFDFDF); font-weight: 700; color: #111;
+}
+.rf-op-cart-head span { color: var(--text-muted, #666); font-weight: 500; }
+.rf-op-lines { flex: 1; overflow-y: auto; min-height: 0; }
+.rf-op-line {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main price" "qty qty";
+    gap: 6px 10px; padding: 10px 14px; border-bottom: 0.8px solid var(--border-light, #E8E8E8);
+}
+.rf-op-line-main { grid-area: main; display: flex; flex-direction: column; gap: 2px; }
+.rf-op-line-main b { font-size: 14px; color: #111; }
+.rf-op-line-main small { font-size: 13px; color: var(--text-secondary, #444); }
+.rf-op-line-price { grid-area: price; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rf-op-line .rf-op-qty { grid-area: qty; }
+.rf-op-qty { display: inline-flex; align-items: center; gap: 10px; }
+.rf-op-qty button {
+    width: 36px; height: 36px; border-radius: 8px; cursor: pointer; font-size: 18px; line-height: 1;
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; color: #111;
+}
+.rf-op-qty button:hover { background: var(--brand-bg, #F5F5F5); }
+.rf-op-qty span { min-width: 22px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rf-op-qty.is-big button { width: 44px; height: 44px; }
+.rf-op-extra { padding: 10px 14px; border-top: 0.8px solid var(--brand-border, #DFDFDF); }
+.rf-op-msg {
+    margin: 8px 14px 0; padding: 8px 10px; border-radius: 8px; font-size: 14px;
+    background: #FDEEEC; color: #A8190A; border: 0.8px solid #F4C6BF;
+}
+.rf-op-foot { padding: 12px 14px; border-top: 0.8px solid var(--brand-border, #DFDFDF); display: grid; gap: 10px; }
+.rf-op-total { display: flex; justify-content: space-between; align-items: baseline; }
+.rf-op-total span { color: var(--text-muted, #666); }
+.rf-op-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rf-op-submit {
+    min-height: 48px; border-radius: 8px; border: 0; cursor: pointer;
+    background: var(--primary); color: #fff; font: 700 16px var(--font-main); transition: background .15s;
+}
+.rf-op-submit:hover:not(:disabled) { background: var(--primary-dark); }
+.rf-op-submit:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── หน้าต่างตัวเลือก ── */
+/* ลอยเต็มจอ ไม่ผูกกับกรอบแผง — แผงอยู่ใน drawer ที่เลื่อนได้ ถ้าผูกกรอบแผง ปุ่มเพิ่มจะตกขอบ */
+.rf-op-sheet {
+    position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 12px;
+    background: rgba(17, 17, 17, .35);
+}
+.rf-op-sheet-card {
+    width: min(560px, 100%); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; min-height: 0;
+    background: #fff; border-radius: 12px; border: 0.8px solid var(--brand-border, #DFDFDF);
+}
+.rf-op-sheet-head {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; border-bottom: 0.8px solid var(--brand-border, #DFDFDF);
+}
+.rf-op-sheet-head b { display: block; font-size: 18px; color: #111; }
+.rf-op-sheet-head small { color: var(--text-muted, #666); }
+.rf-op-x {
+    min-height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; font: 600 14px var(--font-main);
+}
+.rf-op-sheet-body { padding: 12px 16px; overflow-y: auto; display: grid; gap: 14px; min-height: 0; flex: 1; }
+.rf-op-group-name { font-weight: 700; color: #111; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+.rf-op-req, .rf-op-tag {
+    font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 0.8px solid;
+}
+.rf-op-req { color: #8A6400; background: #FFF8E1; border-color: #F0C040; }
+.rf-op-tag { color: var(--text-secondary, #444); background: var(--brand-bg, #F5F5F5); border-color: var(--brand-border, #DFDFDF); }
+.rf-op-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rf-op-opt {
+    min-height: 44px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+    border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; color: #111;
+    font: 500 14px var(--font-main); transition: background .15s, border-color .15s;
+}
+.rf-op-opt:hover { background: var(--brand-bg, #F5F5F5); }
+.rf-op-opt.is-on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-dark); font-weight: 700; }
+.rf-op-sheet-foot { padding: 12px 16px; border-top: 0.8px solid var(--brand-border, #DFDFDF); display: grid; gap: 8px; }
+.rf-op-sheet-foot .rf-op-msg { margin: 0; }
+
+/* จอแคบ (มือถือพนักงาน / มือถือลูกค้า) — ตะกร้าลงไปอยู่ใต้เมนู */
+@media (max-width: 760px) {
+    .rf-op { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    .rf-op-cart { max-height: 46vh; }
+    .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ============================================================
+   หน้าโต๊ะ (tables.html)
+   ============================================================ */
+.rf-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.rf-table {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px;
+    padding: 12px 14px; text-align: left; cursor: pointer; font-family: var(--font-main);
+    background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px;
+    transition: background .15s, border-color .15s;
+}
+.rf-table:hover { border-color: var(--primary); }
+.rf-table-label { font-size: 24px; font-weight: 700; color: #111; font-variant-numeric: tabular-nums; }
+.rf-table-state { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; }
+.rf-table-meta { font-size: 13px; color: var(--text-secondary, #444); font-variant-numeric: tabular-nums; }
+.rf-table.is-free  .rf-table-state { color: var(--text-muted, #666); }
+.rf-table.is-open  { border-color: var(--status-info, #3579EA); }
+.rf-table.is-open  .rf-table-state { color: var(--status-info-strong, #1E5BC6); }
+.rf-table.is-bill  { border-color: #F0C040; background: #FFFBEA; }
+.rf-table.is-bill  .rf-table-state { color: #8A6400; }
+.rf-table.is-pay   { border-color: var(--status-success, #06C755); }
+.rf-table.is-pay   .rf-table-state { color: var(--status-success-strong, #058739); }
+
+.rf-tab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.rf-muted { color: var(--text-muted, #666); font-size: 14px; }
+.rf-round { border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.rf-round-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.rf-round-st { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.rf-round-line { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rf-round-line small { display: block; color: var(--text-secondary, #444); font-size: 13px; }
+.rf-tab-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 0.8px solid var(--brand-border, #DFDFDF); }
+.rf-tab-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rf-drawer-order { height: calc(100vh - 170px); min-height: 420px; }
+
+/* ============================================================
+   POS (pos.html)
+   ============================================================ */
+.rf-pos-host { height: calc(100vh - 190px); min-height: 520px; }
+.rf-pos-extra { display: grid; gap: 8px; }
+.rf-pos-extra .ds-segbar { width: 100%; }
+.rf-pos-qr svg { width: min(280px, 80vw); height: auto; }

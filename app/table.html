@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+  ResFlow — เมนูบนโต๊ะ (P2)
+  มือถือลูกค้า: เปิดจาก QR ของมื้อ (?t=<token>) · แท็บเล็ตประจำโต๊ะ: เครื่องที่จับคู่แล้ว (ไม่มี ?t)
+  สั่งได้หลายรอบ แต่ละรอบเข้าครัวทันที · กดเรียกเก็บเงินได้เมื่ออิ่มแล้ว
+  หน้านี้ลูกค้าเห็น → ใช้สีร้าน (rf-brand.css) · ไม่ต้องล็อกอิน
+  ========================================================================= -->
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ResFlow — สั่งอาหาร</title>
+
+    <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
+    <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-order.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
+    <link rel="stylesheet" href="css/rf-table.css">
+
+    <script src="../shared/cf-consts.js"></script>
+    <script src="../shared/cf-pricing.js"></script>
+    <script src="../shared/cf-rules.js"></script>
+    <script src="js/rf-order-panel.js"></script>
+</head>
+<body class="rf-tp">
+
+<header class="rf-tp-head">
+    <img class="rf-tp-logo" id="tpLogo" src="img/brand/logo.png" alt="" onerror="this.style.display='none'">
+    <div class="rf-tp-title">
+        <b id="tpShop">กำลังโหลด…</b>
+        <span id="tpTable"></span>
+    </div>
+    <button type="button" class="rf-tp-bill" id="tpBillBtn" onclick="TablePage.requestBill()" hidden>เรียกเก็บเงิน</button>
+</header>
+
+<div class="rf-tp-tab" id="tpTab" hidden></div>
+<main class="rf-tp-main" id="tpMain"></main>
+
+<script src="js/page-table.js"></script>
+</body>
+</html>

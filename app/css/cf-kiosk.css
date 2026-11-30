@@ -521,6 +521,27 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 /* ══════════════════════════════════════════════════════════
    7. ชำระเงิน / QR / เสร็จสิ้น
    ══════════════════════════════════════════════════════════ */
+/* ── เลขโต๊ะ / ป้ายตั้งโต๊ะ ── ปุ่มใหญ่ 7u (~75px ที่จอ 21") กดง่ายจากระยะยืน */
+.cfk-tagpad { display: grid; grid-template-rows: auto 1fr auto; gap: var(--gap); padding: var(--pad); min-height: 0; }
+.cfk-tag-display {
+    justify-self: center; min-width: calc(var(--u) * 24); padding: calc(var(--u) * 1.6) calc(var(--u) * 3);
+    border: 0.8px solid var(--brand-border); border-radius: var(--r); background: #fff; text-align: center;
+    font-size: calc(var(--u) * 5.2); font-weight: 700; color: #111; font-variant-numeric: tabular-nums;
+    letter-spacing: .08em;
+}
+.cfk-tag-display.is-empty { color: var(--text-light); font-size: calc(var(--u) * 2.6); font-weight: 500; letter-spacing: 0; }
+.cfk-keypad {
+    align-self: end; justify-self: center; display: grid; grid-template-columns: repeat(3, calc(var(--u) * 10));
+    gap: calc(var(--u) * 1.2);
+}
+.cfk-key {
+    height: calc(var(--u) * 7.6); border: 0.8px solid var(--brand-border); border-radius: var(--r);
+    background: #fff; color: #111; font-family: inherit; font-size: calc(var(--u) * 3.4); font-weight: 700;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cfk-key:active { background: var(--primary-bg); border-color: var(--primary); }
+.cfk-key.is-fn { font-size: calc(var(--u) * 2); color: var(--text-secondary); }
+
 .cfk-paytotal {
     display: flex; align-items: baseline; justify-content: space-between;
     margin: var(--pad); padding: calc(var(--u) * 2);

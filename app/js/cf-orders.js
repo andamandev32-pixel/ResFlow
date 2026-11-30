@@ -29,9 +29,9 @@ function _fail(err) {
 const CFOrders = {
 
     /** สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง */
-    nextStates(order) { return CFFlow.nextStates(order.status); },
+    nextStates(order) { return CFFlow.nextStates(order.status, order.serviceMode); },
 
-    canGo(order, to) { return CFFlow.canGo(order.status, to); },
+    canGo(order, to) { return CFFlow.canGo(order.status, to, order.serviceMode); },
 
     /**
      * เปลี่ยนสถานะออเดอร์
@@ -44,7 +44,7 @@ const CFOrders = {
             // เซิร์ฟเวอร์ตรวจผัง เหตุผล และสิทธิ์ซ้ำอีกชั้นเสมอ — ที่ตรวจตรงนี้เพื่อ
             // ไม่ให้ยิงไปทั้งที่รู้อยู่แล้วว่าไม่ผ่าน และให้ข้อความทันทีโดยไม่ต้องรอ network
             const order = CFStore.byId('orders', orderId);
-            if (order && !CFFlow.canGo(order.status, newStatus)) {
+            if (order && !CFFlow.canGo(order.status, newStatus, order.serviceMode)) {
                 showToast('เปลี่ยนสถานะจาก "' + CFApp.statusLabel(order.status) +
                           '" ไปเป็น "' + CFApp.statusLabel(newStatus) + '" ไม่ได้', 'error', 4000);
                 return Promise.resolve(false);
@@ -168,11 +168,12 @@ const CFOrders = {
      * §21 — สถานีหนึ่งทำเสร็จ
      * ออเดอร์จะเป็น READY ก็ต่อเมื่อ "ทุกสถานี" พร้อม ไม่ใช่สถานีแรกที่กด
      */
-    setStationReady(orderId, station, byId) {
+    setStationReady(orderId, station, byId, roundNo) {
         if (_api()) {
             return CFStore.cmd('post',
                 '/api/orders/' + encodeURIComponent(orderId) +
-                '/stations/' + encodeURIComponent(station) + '/ready', {})
+                '/stations/' + encodeURIComponent(station) + '/ready',
+                roundNo != null ? { roundNo } : {})
                 .then(() => true).catch(_fail);
         }
 
@@ -302,6 +303,9 @@ const CFOrders = {
                 stationStatus, reprintCount: 0,
                 ts: { createdAt: nowIso },
                 cancelReason: null,
+                // ให้รูปทรงตรงกับที่เซิร์ฟเวอร์ส่ง (serialize/snapshot.js toOrder)
+                channel: 'KIOSK', serviceMode: 'PAY_FIRST', rounds: [],
+                tableLabel: opts.tableLabel || null,
             });
 
             this._audit(db, orderId, 'ORDER_CREATED', 'DRAFT', 'ORDER_CONFIRMED',

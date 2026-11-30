@@ -123,13 +123,31 @@ const CFKpi = {
         return Object.keys(load).map((s) => ({ station: s, count: load[s], pct: Math.round((load[s] / max) * 100) }));
     },
 
-    /** ตั๋วที่ค้างอยู่ที่สถานีหนึ่ง — หัวใจของหน้า KDS */
+    /**
+     * ตั๋วที่ค้างอยู่ที่สถานีหนึ่ง — หัวใจของหน้า KDS
+     * ตั๋วหนึ่งใบ = บิล × รอบ · บิลจ่ายก่อนมีรอบเดียว (นับจากเวลาส่งเข้าครัว)
+     * บิลเปิดโต๊ะมีหลายรอบ แต่ละรอบเป็นตั๋วของตัวเอง (นับจากเวลาที่สั่งรอบนั้น)
+     * @returns {{order, roundNo, since, stations}[]} เก่าสุดก่อน
+     */
     queueFor(station) {
-        return CFStore.all('orders')
-            .filter((o) => CF_IN_PROGRESS.includes(o.status) &&
-                           o.stationStatus && o.stationStatus[station] &&
-                           o.stationStatus[station] !== 'READY')
-            .sort((a, b) => new Date(a.ts.sentAt || a.createdAt) - new Date(b.ts.sentAt || b.createdAt));
+        const DONE = ['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED'];
+        const out = [];
+        CFStore.all('orders').forEach((o) => {
+            if (o.serviceMode === 'OPEN_TABLE') {
+                if (DONE.includes(o.status)) return;
+                (o.rounds || []).forEach((r) => {
+                    const st = r.stations || {};
+                    if (st[station] && st[station] !== 'READY') {
+                        out.push({ order: o, roundNo: r.roundNo, since: r.createdAt, stations: st });
+                    }
+                });
+            } else if (CF_IN_PROGRESS.includes(o.status) && o.stationStatus &&
+                       o.stationStatus[station] && o.stationStatus[station] !== 'READY') {
+                out.push({ order: o, roundNo: 1, since: (o.ts && o.ts.sentAt) || o.createdAt,
+                           stations: o.stationStatus });
+            }
+        });
+        return out.sort((a, b) => new Date(a.since) - new Date(b.since));
     },
 
     stationCounts() {

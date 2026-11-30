@@ -302,14 +302,57 @@ function registerTables(app, deps) {
         return out;
     }));
 
-    /** แท็บเล็ตโต๊ะถามว่าตัวเองอยู่โต๊ะไหนและบิลเปิดอยู่ไหม */
-    app.get('/api/tables/mine', handle(async (req) => {
+    /* ── แท็บเล็ตประจำโต๊ะ (device kind TABLE) — ใช้ได้แม้ปิด QR ของลูกค้าอยู่ ── */
+    async function myTable(req) {
         const ctx = await context(req);
         if (!ctx.device || ctx.device.kind !== 'TABLE') throw new ApiError(401, 'ใช้ได้เฉพาะแท็บเล็ตโต๊ะที่จับคู่แล้ว');
-        const all = await listTables({ query }, branchId());
-        const mine = all.find((t) => t.deviceId === ctx.device.id);
+        const mine = (await listTables({ query }, branchId())).find((t) => t.deviceId === ctx.device.id);
         if (!mine) throw new ApiError(404, 'เครื่องนี้ยังไม่ได้ผูกกับโต๊ะ — ตั้งที่หน้าจัดการโต๊ะ');
-        return { table: Object.assign({}, mine, { qrToken: undefined }) };
+        return { ctx, mine };
+    }
+
+    /** แท็บเล็ตโต๊ะถามว่าตัวเองอยู่โต๊ะไหน บิลเปิดอยู่ไหม และสั่งอะไรไปแล้ว */
+    app.get('/api/tables/mine', handle(async (req) => {
+        const { mine } = await myTable(req);
+        const tab = mine.session ? await tabSummary({ query }, mine.session.orderId) : null;
+        const settings = await settingsOf({ query }, branchId());
+        return { table: Object.assign({}, mine, { qrToken: undefined }), tab,
+                 shop: { name: settings.shopName, logo: settings.brandLogo } };
+    }));
+
+    app.get('/api/tables/mine/menu', handle(async (req) => {
+        await myTable(req);
+        return publicMenu({ query }, branchId());
+    }));
+
+    app.post('/api/tables/mine/request-bill', handle(async (req) => {
+        const { ctx, mine } = await myTable(req);
+        if (!mine.session) throw new ApiError(409, 'โต๊ะนี้ยังไม่เปิด');
+        const out = await tx(async (c) => {
+            const o = (await c.query('SELECT status FROM cf_order WHERE id = $1', [mine.session.orderId])).rows[0];
+            if (o.status === 'BILL_REQUESTED') return { status: o.status };
+            await transition(c, branchId(), mine.session.orderId, 'BILL_REQUESTED',
+                { reason: 'ลูกค้าเรียกเก็บเงินจากแท็บเล็ตโต๊ะ' }, ctx);
+            return { status: 'BILL_REQUESTED' };
+        });
+        publish(branchId(), { entity: 'orders', op: 'update', id: mine.session.orderId });
+        return out;
+    }));
+
+    /**
+     * QR ของมื้อนี้ — พิมพ์/โชว์ให้ลูกค้าตอนเปิดโต๊ะ ไม่ใช่สติกเกอร์ติดโต๊ะถาวร
+     * เพราะ token เปลี่ยนทุกครั้งที่ปิดโต๊ะ (QR มื้อก่อนสั่งเข้าบิลคนใหม่ไม่ได้)
+     */
+    app.get('/api/tables/:id/qr', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        const t = (await query('SELECT label, qr_token FROM dining_table WHERE id = $1 AND branch_id = $2',
+            [req.params.id, branchId()])).rows[0];
+        if (!t) throw new ApiError(404, 'ไม่พบโต๊ะ');
+        const origin = (req.headers['x-forwarded-proto'] || req.protocol) + '://' + req.headers.host;
+        const url = `${origin}/app/table.html?t=${encodeURIComponent(t.qr_token)}`;
+        const svg = await require('qrcode').toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 });
+        return { label: t.label, url, svg };
     }));
 
     /** สั่งเพิ่ม: พนักงาน (POS/STAFF) หรือแท็บเล็ตของโต๊ะนั้นเท่านั้น */

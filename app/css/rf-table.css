@@ -1,0 +1,46 @@
+/* ============================================================
+   ResFlow — เมนูบนโต๊ะ (table.html) · มือถือลูกค้า / แท็บเล็ตประจำโต๊ะ
+   สีร้านมาจาก rf-brand.css (--primary) · ไม่มีเงา · ปุ่ม ≥ 44px
+   ============================================================ */
+html, body.rf-tp { height: 100%; }
+body.rf-tp {
+    margin: 0; display: flex; flex-direction: column; background: var(--brand-bg, #F5F5F5);
+    font-family: var(--font-main); color: #111;
+}
+.rf-tp-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--primary); color: #fff;
+}
+.rf-tp-logo { width: 44px; height: 44px; border-radius: 50%; background: #fff; object-fit: contain; flex-shrink: 0; }
+.rf-tp-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rf-tp-title b { font-size: 17px; line-height: 1.2; }
+.rf-tp-title span { font-size: 15px; opacity: .92; font-variant-numeric: tabular-nums; }
+.rf-tp-bill {
+    min-height: 44px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+    border: 0; background: #fff; color: var(--primary-dark); font: 700 15px var(--font-main);
+}
+.rf-tp-tab { padding: 8px 12px 0; display: grid; gap: 6px; }
+.rf-tp-banner {
+    padding: 10px 12px; border-radius: 8px; font-size: 15px;
+    background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF);
+}
+.rf-tp-banner.is-bill { background: #FFFBEA; border-color: #F0C040; color: #6B4E00; }
+.rf-tp-tabbar {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px;
+    border-radius: 8px; border: 0.8px solid var(--brand-border, #DFDFDF); background: #fff; cursor: pointer;
+    font: 600 15px var(--font-main); color: #111;
+}
+.rf-tp-tabbar b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rf-tp-caret { color: var(--primary-dark); font-size: 14px; }
+.rf-tp-list { background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 8px; max-height: 32vh; overflow-y: auto; }
+.rf-tp-line { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 0.8px solid var(--border-light, #E8E8E8); font-size: 14px; }
+.rf-tp-line small { display: block; color: var(--text-secondary, #444); font-size: 13px; }
+.rf-tp-st { flex-shrink: 0; color: var(--text-secondary, #444); }
+.rf-tp-main { flex: 1; min-height: 0; padding: 8px 12px 12px; }
+.rf-tp-msg { margin: 40px auto; max-width: 420px; padding: 20px; text-align: center; background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px; }
+.rf-tp-msg b { font-size: 18px; }
+.rf-tp-msg p { color: var(--text-secondary, #444); }
+.rf-tp-flash {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+    padding: 12px 18px; border-radius: 8px; background: #111; color: #fff; font-weight: 600;
+}

@@ -21,7 +21,7 @@ const argon2 = require('argon2');
 let hqDb, app, url, port, cookie, node0, outbox0, hqBranchId;
 
 async function startHq() {
-    app = await buildApp({ db: hqDb, logger: false });
+    app = await buildApp({ db: hqDb, logger: false, argon2 });
     await app.listen({ host: '127.0.0.1', port: port || 0 });
     port = app.server.address().port;
     url = `http://127.0.0.1:${port}`;

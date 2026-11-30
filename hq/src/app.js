@@ -7,8 +7,9 @@ const Fastify = require('fastify');
 const { registerAuth } = require('./routes/auth');
 const { registerBranches } = require('./routes/branches');
 const { registerIngest } = require('./routes/ingest');
+const { registerConfig } = require('./routes/config');
 
-async function buildApp({ db, logger }) {
+async function buildApp({ db, logger, argon2 }) {
     const app = Fastify({
         logger: logger === undefined ? { level: 'info' } : logger,
         trustProxy: true,                 // ตอนขึ้นโฮสต์จริงอยู่หลัง reverse proxy/HTTPS
@@ -18,10 +19,11 @@ async function buildApp({ db, logger }) {
 
     app.get('/health', async () => ({ ok: true, service: 'resflow-hq', time: new Date().toISOString() }));
 
-    const ctx = { db, hooks: {} };
+    const ctx = { db, hooks: {}, argon2 };
     registerAuth(app, ctx);
     registerBranches(app, ctx);
     registerIngest(app, ctx);
+    registerConfig(app, ctx);
     app.decorate('hq', ctx);
     return app;
 }

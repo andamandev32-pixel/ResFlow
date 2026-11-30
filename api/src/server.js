@@ -220,7 +220,7 @@ async function start() {
     // ซิงก์กับคลาวด์ HQ — ยังไม่จับคู่ก็เริ่มไว้ (เช็กเองทุก 30 วิ) · HQ ล่มไม่กระทบการขาย
     if (process.env.RF_HQ_SYNC !== '0') {
         const { startHqSync } = require('./sync/worker');
-        hqSync = startHqSync({ query, log: app.log });
+        hqSync = startHqSync({ query, tx, publish, log: app.log });
     }
 
     app.log.info(`สาขา ${process.env.RF_BRANCH_CODE || 'MAIN'} = ${BRANCH_ID}`);

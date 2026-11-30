@@ -1,0 +1,104 @@
+/**
+ * ResFlow — ใช้เมนู/ค่าตั้งกลางจาก HQ กับฐานสาขา (P6)
+ *
+ * ภาพจาก GET /config/v1 คือ "ทั้งหมดที่ HQ เป็นเจ้าของสำหรับสาขานี้" → ทำในทรานแซกชันเดียว
+ *   - upsert ทุกแถวเป็น source='HQ' (แถวเดิมของสาขาที่ id ตรงกันกลายเป็นของ HQ — ใช้ตอนนำเมนูสาขาขึ้นเป็นเมนูกลาง)
+ *   - แถว HQ ที่ไม่อยู่ในภาพแล้ว: สินค้า → ซ่อน (deleted_at · บิลเก่ายังอ้างได้) · หมวด → ปิด ·
+ *     กลุ่ม/ตัวเลือก/กฎ → ลบ (บิลเก่าเก็บชื่อตัวเลือกไว้ในตัวเองแล้ว)
+ *   - ค่าตั้งชั้น HQ แทนทั้งชุด (คีย์ที่ไม่รู้จัก/ตั้งชั้น HQ ไม่ได้ → ข้าม)
+ *   - ไม่แตะ sold_out — "หมด" เป็นของสาขา
+ * แถว BRANCH ของสาขาเองไม่ถูกแตะ
+ */
+'use strict';
+const path = require('path');
+const { RFSettings } = require(path.join(__dirname, '..', '..', '..', 'shared', 'rf-settings.js'));
+
+async function applyConfig(c, br, snap) {
+    const n = { categories: 0, products: 0, prices: 0, groups: 0, options: 0, rules: 0, settings: 0, hidden: 0 };
+    const ids = (list) => list.map((x) => x.id);
+
+    for (const x of snap.categories || []) {
+        await c.query(
+            `INSERT INTO category (id, branch_id, name_th, name_en, sort, active, source) VALUES ($1,$2,$3,$4,$5,$6,'HQ')
+             ON CONFLICT (id) DO UPDATE SET name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en,
+                    sort = EXCLUDED.sort, active = EXCLUDED.active, source = 'HQ'`,
+            [x.id, br, x.name_th, x.name_en, x.sort || 0, x.active !== false]);
+        n.categories++;
+    }
+    for (const p of snap.products || []) {
+        await c.query(
+            `INSERT INTO product (id, branch_id, category_id, group_th, name_th, name_en, image_url, art_key, station,
+                                  active, recommended, avail_from, avail_to, sort, source, deleted_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'HQ',NULL)
+             ON CONFLICT (id) DO UPDATE SET category_id = EXCLUDED.category_id, group_th = EXCLUDED.group_th,
+                    name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en, image_url = EXCLUDED.image_url,
+                    art_key = EXCLUDED.art_key, station = EXCLUDED.station, active = EXCLUDED.active,
+                    recommended = EXCLUDED.recommended, avail_from = EXCLUDED.avail_from, avail_to = EXCLUDED.avail_to,
+                    sort = EXCLUDED.sort, source = 'HQ', deleted_at = NULL`,
+            [p.id, br, p.category_id, p.group_th, p.name_th, p.name_en, p.image_url, p.art_key, p.station,
+             p.active !== false, !!p.recommended, p.avail_from || null, p.avail_to || null, p.sort || 0]);
+        const serves = Object.keys(p.prices || {});
+        for (const s of serves) {
+            await c.query(
+                `INSERT INTO product_price (product_id, serve_type, price) VALUES ($1,$2,$3)
+                 ON CONFLICT (product_id, serve_type) DO UPDATE SET price = EXCLUDED.price
+                  WHERE product_price.price IS DISTINCT FROM EXCLUDED.price`, [p.id, s, p.prices[s]]);
+            n.prices++;
+        }
+        await c.query('DELETE FROM product_price WHERE product_id = $1 AND NOT (serve_type = ANY($2::text[]))', [p.id, serves]);
+        n.products++;
+    }
+    for (const g of snap.modifierGroups || []) {
+        await c.query(
+            `INSERT INTO modifier_group (id, branch_id, name_th, name_en, type, required, sort, active, source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'HQ')
+             ON CONFLICT (id) DO UPDATE SET name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en, type = EXCLUDED.type,
+                    required = EXCLUDED.required, sort = EXCLUDED.sort, active = EXCLUDED.active, source = 'HQ'`,
+            [g.id, br, g.name_th, g.name_en, g.type, !!g.required, g.sort || 0, g.active !== false]);
+        n.groups++;
+    }
+    for (const o of snap.modifierOptions || []) {
+        await c.query(
+            `INSERT INTO modifier_option (id, group_id, name_th, name_en, short_label, price_delta, is_default, sort, active, source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'HQ')
+             ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en,
+                    short_label = EXCLUDED.short_label, price_delta = EXCLUDED.price_delta, is_default = EXCLUDED.is_default,
+                    sort = EXCLUDED.sort, active = EXCLUDED.active, source = 'HQ'`,
+            [o.id, o.group_id, o.name_th, o.name_en, o.short_label, o.price_delta || 0, !!o.is_default, o.sort || 0, o.active !== false]);
+        n.options++;
+    }
+    for (const r of snap.modifierRules || []) {
+        await c.query(
+            `INSERT INTO modifier_rule (id, branch_id, group_id, serve_type, category_id, sort, source) VALUES ($1,$2,$3,$4,$5,$6,'HQ')
+             ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, serve_type = EXCLUDED.serve_type,
+                    category_id = EXCLUDED.category_id, sort = EXCLUDED.sort, source = 'HQ'`,
+            [r.id, br, r.group_id, r.serve_type || null, r.category_id || null, r.sort || 0]);
+        n.rules++;
+    }
+
+    // ── ของ HQ ที่ไม่อยู่ในภาพแล้ว ──
+    const keep = (list) => ids(list || []);
+    await c.query(`DELETE FROM modifier_rule WHERE branch_id = $1 AND source = 'HQ' AND NOT (id = ANY($2::text[]))`, [br, keep(snap.modifierRules)]);
+    await c.query(`DELETE FROM modifier_option WHERE source = 'HQ' AND NOT (id = ANY($1::text[]))`, [keep(snap.modifierOptions)]);
+    await c.query(`DELETE FROM modifier_group WHERE branch_id = $1 AND source = 'HQ' AND NOT (id = ANY($2::text[]))`, [br, keep(snap.modifierGroups)]);
+    const hid = await c.query(
+        `UPDATE product SET deleted_at = now(), active = false
+          WHERE branch_id = $1 AND source = 'HQ' AND deleted_at IS NULL AND NOT (id = ANY($2::text[]))`, [br, keep(snap.products)]);
+    n.hidden = hid.rowCount;
+    await c.query(`UPDATE category SET active = false WHERE branch_id = $1 AND source = 'HQ' AND active AND NOT (id = ANY($2::text[]))`,
+        [br, keep(snap.categories)]);
+
+    // ── ค่าตั้งชั้น HQ ──
+    await c.query(`DELETE FROM app_setting WHERE branch_id = $1 AND layer = 'HQ'`, [br]);
+    for (const s of snap.settings || []) {
+        if (RFSettings.validate(s.key, s.value, 'HQ')) continue;
+        await c.query(
+            `INSERT INTO app_setting (branch_id, key, value, layer, locked, updated_by) VALUES ($1,$2,$3,'HQ',$4,'HQ')`,
+            [br, s.key, JSON.stringify(s.value), !!s.locked]);
+        n.settings++;
+    }
+    await c.query('UPDATE rf_node SET hq_config_rev = $1, hq_last_pull_at = now(), hq_last_error = NULL', [snap.rev]);
+    return n;
+}
+
+module.exports = { applyConfig };

@@ -4,7 +4,6 @@
  * session token อยู่ใน cookie httpOnly · ฐานเก็บแค่ sha256
  */
 'use strict';
-const argon2 = require('argon2');
 const { ApiError, handle, sha256, randomToken, rateLimit } = require('../lib');
 
 const COOKIE = 'rf_hq';
@@ -27,7 +26,10 @@ async function requireUser(db, req, roles) {
     return u;
 }
 
-function registerAuth(app, { db }) {
+function registerAuth(app, { db, argon2: injected }) {
+    // ส่ง argon2 เข้ามาได้ — เทสต์ที่รันสาขากับ HQ ในโปรเซสเดียวต้องใช้ native module ชุดเดียว
+    // (โหลดสองชุดจาก node_modules ต่างที่ ทำให้ argon2 พังแบบสุ่ม) · ใช้งานจริงแยกโปรเซสอยู่แล้ว
+    const argon2 = injected || require('argon2');
     app.post('/api/hq/login', handle(async (req, reply) => {
         rateLimit('login:' + req.ip, 20);
         const b = req.body || {};

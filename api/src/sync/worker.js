@@ -11,9 +11,11 @@
  */
 'use strict';
 const { hqFetch } = require('./hq-client');
+const { applyConfig } = require('./apply-config');
 
 const BATCH = 500;
 const PUSH_MS = 3000;
+const PULL_MS = 20000;
 const MAX_BACKOFF = 60000;
 const KEEP_DAYS = 7;
 
@@ -49,7 +51,33 @@ async function pushOnce({ query }) {
     return { sent: rows.length, more: rows.length === BATCH, paired: true };
 }
 
-function startHqSync({ query, log, loops }) {
+/**
+ * ดึงเมนู/ค่าตั้งกลางหนึ่งรอบ · HQ ตอบ 304 ถ้าไม่เปลี่ยน
+ * เปลี่ยน → ใช้กับฐานในทรานแซกชันเดียว แล้วบอกหน้าจอทุกเครื่องให้โหลดใหม่ (SSE)
+ */
+async function pullOnce({ query, tx, publish }) {
+    const node = await loadNode(query);
+    if (!node || !node.hq_token) return { paired: false, changed: false };
+    let snap;
+    try {
+        snap = await hqFetch(node, 'GET', '/config/v1?since=' + encodeURIComponent(node.hq_config_rev || 0));
+    } catch (err) {
+        await query('UPDATE rf_node SET hq_last_error = $1', [String(err.message).slice(0, 200)]);
+        throw err;
+    }
+    if (snap.notModified) {
+        await query('UPDATE rf_node SET hq_last_pull_at = now()');
+        return { paired: true, changed: false };
+    }
+    const counts = await tx((c) => applyConfig(c, node.branch_id, snap));
+    if (publish) {
+        publish(node.branch_id, { entity: 'products', op: 'update', id: 'hq-config' });
+        publish(node.branch_id, { entity: 'settings', op: 'update', id: 'hq-config' });
+    }
+    return { paired: true, changed: true, rev: snap.rev, counts };
+}
+
+function startHqSync({ query, tx, publish, log, loops }) {
     let stopped = false;
     let backoff = PUSH_MS;
     let timer = null;
@@ -81,12 +109,35 @@ function startHqSync({ query, log, loops }) {
         query(`DELETE FROM outbox WHERE synced_at < now() - interval '${KEEP_DAYS} days'`).catch(() => {});
     }, 3600 * 1000);
 
+    // ── ดึงลง ──
+    let pullTimer = null, pullBackoff = PULL_MS;
+    async function pullTick() {
+        if (stopped) return;
+        let delay = PULL_MS;
+        try {
+            const r = await pullOnce({ query, tx, publish });
+            if (!r.paired) delay = 30000;
+            if (r.changed && log) log.info(`[hq] รับเมนู/ค่าตั้งกลางรุ่น ${r.rev} แล้ว`);
+            pullBackoff = PULL_MS;
+        } catch (err) {
+            pullBackoff = Math.min(MAX_BACKOFF, pullBackoff * 2);
+            delay = pullBackoff;
+            if (err.status && err.status !== 401) warn(`[hq] ใช้เมนูกลางไม่สำเร็จ: ${err.message}`);
+        }
+        pullTimer = setTimeout(pullTick, delay);
+    }
+
     timer = setTimeout(tick, 1000);
+    pullTimer = setTimeout(pullTick, 1500);
     const extra = (loops || []).map((fn) => fn(() => stopped));
 
     return {
-        stop() { stopped = true; clearTimeout(timer); clearInterval(sweep); extra.forEach((x) => x && x.stop && x.stop()); },
-        kick() { clearTimeout(timer); timer = setTimeout(tick, 0); },
+        stop() {
+            stopped = true; clearTimeout(timer); clearTimeout(pullTimer); clearInterval(sweep);
+            extra.forEach((x) => x && x.stop && x.stop());
+        },
+        kick() { clearTimeout(timer); timer = setTimeout(tick, 0); clearTimeout(pullTimer); pullTimer = setTimeout(pullTick, 0); },
+        kickPull() { clearTimeout(pullTimer); pullTimer = setTimeout(pullTick, 0); },
     };
 }
 
@@ -102,4 +153,4 @@ async function syncStatus({ query }) {
     };
 }
 
-module.exports = { startHqSync, pushOnce, syncStatus, loadNode };
+module.exports = { startHqSync, pushOnce, pullOnce, syncStatus, loadNode };

@@ -1,0 +1,14 @@
+{"type": "flow", "id": "slipflow", "width": 640, "cx": 400, "side_x": 118,
+ "aria": "การตรวจสลิปในระยะ 1: ลูกค้ากดชำระ สร้างออเดอร์ ออก QR ร้าน ลูกค้าโอนแล้วยกสลิป ระบบอ่าน mini-QR และ OCR ถ้าไม่ผ่านกฎให้ถ่ายใหม่ ถ้าผ่านเข้าคิวตรวจ แคชเชียร์เช็กแอปธนาคารแล้วยืนยัน ออเดอร์เป็น PAID และเข้าครัว",
+ "note": "ครบ 3 ครั้งแล้วยังไม่ผ่าน → ส่งคิวแคชเชียร์พร้อมภาพและเหตุผล · slipMode = auto + ผ่านครบทุกกฎ จะข้ามการยืนยันของแคชเชียร์ (ยังไม่เปิดในระยะ 1)",
+ "nodes": [
+  {"kind": "term", "text": "ลูกค้ากดชำระ (สแกน QR)"},
+  {"kind": "proc", "text": "สร้างออเดอร์ · คิดราคาใหม่", "sub": "POST /api/orders → WAITING_PAYMENT"},
+  {"kind": "proc", "text": "ออก QR พร้อมเพย์ร้านฝังยอด", "sub": "POST /api/orders/:id/qr"},
+  {"id": "up", "kind": "proc", "text": "ลูกค้าโอน แล้วยกสลิป", "sub": "POST /api/orders/:id/slip"},
+  {"kind": "sys", "text": "อ่าน mini-QR + OCR", "sub": "slip-ocr.js · cf-slip-rules.js"},
+  {"kind": "dec", "text": "ผ่านกฎทุกข้อ?", "yes": "ผ่าน",
+   "no": {"kind": "alt", "text": "ถ่ายใหม่ (RETRY)", "label": "ไม่ผ่าน", "to": "up", "to_label": "≤ 3 ครั้ง"}},
+  {"kind": "proc", "text": "เข้าคิวตรวจ PAYMENT_REVIEW", "sub": "cashier.html"},
+  {"kind": "proc", "text": "แคชเชียร์เช็กแอปธนาคาร", "sub": "แล้วกดยืนยันรับเงิน"},
+  {"kind": "term", "text": "PAID → เข้าครัว"}]}

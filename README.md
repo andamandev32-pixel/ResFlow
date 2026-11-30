@@ -11,6 +11,13 @@
 
 แผนเต็มอยู่ที่ [docs/PLAN.md](docs/PLAN.md) · กติกาสำหรับคนเขียนโค้ดอยู่ที่ [CLAUDE.md](CLAUDE.md)
 
+**สรุปการทำงานของระบบ (demo + รายการส่งต่อให้ dev):** เปิด [docs/overview/index.html](docs/overview/index.html) ในเบราว์เซอร์ได้เลย ไม่ต้องรัน server
+มี use case แยกตามโหมด ขั้นตอนแบบ swimlane ที่ขยับไปพร้อม network diagram และ checklist ทดสอบ (ตรวจสลิปก่อน แล้วค่อย Beam)
+ลิงก์ตรงไปที่ขั้นได้ เช่น `index.html?sc=B&step=5` หรือ `?offline=1` · เนื้อหาเก็บเป็นข้อมูล JS ในไฟล์นั้น
+**ถ้าแก้ flow, endpoint หรือ setting key ต้องแก้ข้อมูลในหน้านี้ด้วย**
+
+**Dev ที่มาทำต่อ:** เริ่มที่ [docs/DEV-GUIDE.html](docs/DEV-GUIDE.html) (เปิดในเบราว์เซอร์ มีสารบัญด้านข้าง พิมพ์เป็น PDF ได้) มีลำดับงาน วิธีทำงานแต่ละวัน วิธีทดสอบทุกชั้น และ test case ของระยะ 1 (ตรวจสลิป) ระยะ 2 (Beam) และระยะ 3 (HQ)
+
 ## สถานะ
 
 | เฟส | งาน | สถานะ |

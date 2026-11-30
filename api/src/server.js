@@ -184,6 +184,10 @@ registerTables(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 const { registerCharges } = require('./routes/charges');
 const { registerVoice } = require('./routes/voice');
 registerVoice(app, { root: ROOT });
+// HQ (P6) — kick ถูกต่อหลังตัวซิงก์เริ่มทำงาน
+let hqSync = null;
+const { registerSync } = require('./routes/sync');
+registerSync(app, { query, tx, branchId: () => BRANCH_ID, helpers, kick: () => hqSync && hqSync.kick() });
 registerCharges(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 
 /* ══════════════════════════════════════════════════════════════════ */
@@ -212,6 +216,12 @@ async function start() {
             if (!ok) app.log.warn(`[print] งาน ${job.id} (${job.doc_type}) ล้ม: ${err}`);
         },
     });
+
+    // ซิงก์กับคลาวด์ HQ — ยังไม่จับคู่ก็เริ่มไว้ (เช็กเองทุก 30 วิ) · HQ ล่มไม่กระทบการขาย
+    if (process.env.RF_HQ_SYNC !== '0') {
+        const { startHqSync } = require('./sync/worker');
+        hqSync = startHqSync({ query, log: app.log });
+    }
 
     app.log.info(`สาขา ${process.env.RF_BRANCH_CODE || 'MAIN'} = ${BRANCH_ID}`);
     if (!hasStatic) app.log.warn('ไม่ได้ลง @fastify/static — หน้าเว็บยังต้องเปิดผ่านเซิร์ฟเวอร์เดิม');

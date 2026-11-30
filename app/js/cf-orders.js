@@ -248,7 +248,12 @@ const CFOrders = {
                 expectTotal: opts.expectTotal,      // ไม่ตรงกับที่เซิร์ฟเวอร์คิด = ปฏิเสธ
                 submitAs: opts.submitAs || undefined,
                 tableLabel: opts.tableLabel || undefined,
-            }).then((res) => res.orderId).catch((err) => { _fail(err); return null; });
+            }).then((res) => res.orderId).catch((err) => {
+                // คีออสก์เก็บออเดอร์ไว้ส่งซ้ำเองเมื่อเน็ตหลุด (opts.throwOffline) — ไม่ต้องขึ้นข้อความผิดพลาด
+                if (opts.throwOffline && err && err.offline) throw err;
+                _fail(err);
+                return null;
+            });
         }
 
         let orderId = null;

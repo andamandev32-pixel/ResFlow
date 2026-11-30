@@ -626,6 +626,34 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 1.1); font-weight: 700; pointer-events: none;
 }
 
+/* เน็ตหลุด (P4) — แถบบางติดขอบบนของจอ ดันเนื้อหาลงแทนการทับหัวหน้า
+   ลูกค้ายังเลือกเมนูต่อได้ จึงเป็นแถบบอก ไม่ใช่ม่านกั้น */
+.cfk-offline {
+    display: none; position: absolute; left: 0; right: 0; top: 0; z-index: 45;
+    height: calc(var(--u) * 3.6); pointer-events: none;
+    align-items: center; justify-content: center; gap: calc(var(--u) * .8);
+    padding: 0 calc(var(--u) * 1.2);
+    background: #111; color: #fff; font-size: calc(var(--u) * 1.25); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cfk-offline svg { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); flex-shrink: 0; color: #FFC94D; }
+body.cfk-is-offline .cfk-offline { display: flex; }
+body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 3.6); }
+
+/* สรุปรายการให้ถือไปสั่งที่เคาน์เตอร์ (ส่งออเดอร์ไม่สำเร็จ) */
+.cfk-sum {
+    width: min(100%, calc(var(--u) * 36)); background: #fff;
+    border: 0.8px solid var(--brand-border); border-radius: var(--r);
+    max-height: calc(var(--u) * 24); overflow-y: auto;
+}
+.cfk-sum-row {
+    display: flex; justify-content: space-between; gap: calc(var(--u) * 1);
+    padding: calc(var(--u) * .8) calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.4);
+    border-bottom: 0.8px solid var(--brand-border); font-variant-numeric: tabular-nums;
+}
+.cfk-sum-row:last-child { border-bottom: 0; }
+.cfk-sum-total { font-weight: 700; }
+
 /* ══════════════════════════════════════════════════════════
    9. หน้าเลือกเครื่อง — เฉพาะเว็บแอป ไม่มีในอาร์ติแฟกต์
    ══════════════════════════════════════════════════════════ */

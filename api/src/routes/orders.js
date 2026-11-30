@@ -137,7 +137,8 @@ async function priceCart(c, branchId, cart) {
         const product = { id: row.id, prices };
 
         const unitBase = CFPricing.priceOf(product, l.serveType);
-        if (unitBase == null) {
+        // priceOf มีราคาสำรองเมื่อไม่ระบุแบบ — แต่ใบสั่งต้องมีแบบจริงเสมอ (ไม่งั้นพังเป็น 500 ตอน INSERT)
+        if (unitBase == null || !Object.prototype.hasOwnProperty.call(prices, l.serveType)) {
             throw new ApiError(400, `"${row.name_th}" ไม่มีขายแบบที่เลือก`);
         }
 

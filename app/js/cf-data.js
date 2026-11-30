@@ -423,6 +423,7 @@ function CF_SEED(now) {
             kioskImages: true,              // แสดงรูปสินค้า
             kioskIdleSec: 90,               // ไม่มีการใช้งานแล้วกลับหน้าแรก
             kioskDoneSec: 12,               // ปิดหน้าสรุปออเดอร์อัตโนมัติ
+            kioskOfflineWaitSec: 90,        // เน็ตหลุดตอนกดชำระ: รอส่งออเดอร์นานสุดก่อนให้ไปสั่งที่เคาน์เตอร์
         },
         counters: { orderSeq: 120, auditSeq: seqAudit, paymentSeq: seqPay, itemSeq: seqItem },
         users, devices, categories, products,

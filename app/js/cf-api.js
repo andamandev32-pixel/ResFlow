@@ -10,6 +10,19 @@
 (function () {
     'use strict';
 
+    // crypto.randomUUID มีเฉพาะหน้าที่เปิดผ่าน HTTPS/localhost — คีออสก์และมือถือพนักงาน
+    // เปิดเซิร์ฟเวอร์ในร้านผ่าน http://<ip> จึงไม่มี ทำแทนด้วย getRandomValues (uuid v4)
+    // ไม่งั้นปุ่มที่ต้องใช้ clientUuid (POS/สั่งเพิ่ม) พังทั้งหน้า
+    if (window.crypto && !crypto.randomUUID && crypto.getRandomValues) {
+        crypto.randomUUID = function () {
+            const b = crypto.getRandomValues(new Uint8Array(16));
+            b[6] = (b[6] & 0x0f) | 0x40;
+            b[8] = (b[8] & 0x3f) | 0x80;
+            const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+            return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+        };
+    }
+
     /** ฐาน URL ของ API — หน้าเว็บเสิร์ฟจาก origin เดียวกับ API ในร้านจริง */
     function baseUrl() {
         const q = new URLSearchParams(location.search).get('api');

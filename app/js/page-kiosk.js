@@ -85,6 +85,38 @@ const KioskBoot = {
         }
     },
 
+    /* ══════════════════════════════════════════════════════
+       เน็ตหลุดแล้วทำงานต่อ (P4)
+       ══════════════════════════════════════════════════════ */
+
+    /** เปิดคีออสก์ของจริง พร้อมของที่ต้องใช้ตอนเน็ตหลุด */
+    startKiosk(deviceId) {
+        RFKioskCache.savePaired(deviceId);
+        if (CFStore.db && !CFStore.bootedOffline) RFKioskCache.saveSnapshot(CFStore.db);
+        // เมนู/ราคาเปลี่ยนจากหลังบ้าน → จำภาพล่าสุดไว้เปิดตอนออฟไลน์ครั้งหน้า
+        CFStore.subscribe((info) => {
+            if (info && info.rev != null && CFStore.isOnline()) RFKioskCache.saveSnapshot(CFStore.db);
+        });
+        CFKiosk.boot({
+            deviceId, allowDeviceGate: false,
+            online: !CFStore.bootedOffline,
+            resume: RFKioskCache.loadSession(),
+            onState: (st) => RFKioskCache.saveSession(st),
+        });
+        this.registerSw();
+    },
+
+    /**
+     * ตัวช่วยเปิดหน้าตอนเน็ตหลุด (service worker) — เบราว์เซอร์ยอมให้ใช้เฉพาะ HTTPS/localhost
+     * เครื่องคีออสก์ที่เปิด http://<เซิร์ฟเวอร์ในร้าน> ต้องเปิด Chrome ด้วย
+     *   --unsafely-treat-insecure-origin-as-secure=http://<ip>:8080   (ดู ops/README.md)
+     * ไม่มีก็ยังทำงานได้: หน้าที่เปิดค้างไว้ใช้ต่อได้และจำตะกร้า แค่รีโหลดตอนออฟไลน์ไม่ได้
+     */
+    registerSw() {
+        if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+        navigator.serviceWorker.register('sw.js').catch((err) => console.warn('[kiosk] ลง service worker ไม่สำเร็จ', err));
+    },
+
     async boot() {
         if (CFStore.mode !== 'api') {
             const dev = this.loadDevice();
@@ -96,13 +128,17 @@ const KioskBoot = {
         // ตัวตนอยู่ใน cookie — ถามเซิร์ฟเวอร์ว่าเครื่องนี้คือใคร ไม่เชื่อ localStorage
         try {
             const me = await CFApi.get('/api/devices/me');
-            if (!me.paired) { this.showPairGate(); return; }
+            if (!me.paired) { RFKioskCache.savePaired(null); this.showPairGate(); return; }
             if (me.kind !== 'KIOSK') {
                 this.showPairGate('เครื่องนี้ถูกจับคู่เป็น ' + me.kind + ' ไม่ใช่คีออสก์');
                 return;
             }
-            CFKiosk.boot({ deviceId: me.deviceId, allowDeviceGate: false });
+            this.startKiosk(me.deviceId);
         } catch (err) {
+            // ถามไม่ได้เพราะเน็ตหลุด แต่เคยจับคู่และมีเมนูในเครื่อง → เปิดใช้ไปก่อน
+            // (สั่งจริงได้เมื่อเน็ตกลับ เพราะเซิร์ฟเวอร์ตรวจ cookie ทุกคำขอ)
+            const paired = RFKioskCache.loadPaired();
+            if (err.offline && paired && CFStore.db) { this.startKiosk(paired); return; }
             this.showPairGate(err.offline ? 'ติดต่อเซิร์ฟเวอร์ของร้านไม่ได้' : err.message);
         }
     },

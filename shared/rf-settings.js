@@ -88,6 +88,7 @@
         kioskUpsell:          { label: 'หน้าแนะนำเมนูก่อนชำระ', def: true, check: bool, layers: ALL },
         kioskImages:          { label: 'แสดงรูปสินค้า', def: true, check: bool, layers: ALL },
         kioskIdleSec:         { label: 'กลับหน้าแรกเมื่อไม่มีคนใช้ (วินาที)', def: 90, check: int(20, 600), layers: ALL },
+        kioskOfflineWaitSec:  { label: 'เน็ตหลุดตอนกดชำระ: รอส่งออเดอร์นานสุด (วินาที)', def: 90, check: int(20, 600), layers: ALL },
         kioskDoneSec:         { label: 'ปิดหน้าสรุปออเดอร์ (วินาที)', def: 12, check: int(3, 120), layers: ALL },
     };
 

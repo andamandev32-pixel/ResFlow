@@ -1441,6 +1441,34 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 1.1); font-weight: 700; pointer-events: none;
 }
 
+/* เน็ตหลุด (P4) — แถบบางติดขอบบนของจอ ดันเนื้อหาลงแทนการทับหัวหน้า
+   ลูกค้ายังเลือกเมนูต่อได้ จึงเป็นแถบบอก ไม่ใช่ม่านกั้น */
+.cfk-offline {
+    display: none; position: absolute; left: 0; right: 0; top: 0; z-index: 45;
+    height: calc(var(--u) * 3.6); pointer-events: none;
+    align-items: center; justify-content: center; gap: calc(var(--u) * .8);
+    padding: 0 calc(var(--u) * 1.2);
+    background: #111; color: #fff; font-size: calc(var(--u) * 1.25); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cfk-offline svg { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); flex-shrink: 0; color: #FFC94D; }
+body.cfk-is-offline .cfk-offline { display: flex; }
+body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 3.6); }
+
+/* สรุปรายการให้ถือไปสั่งที่เคาน์เตอร์ (ส่งออเดอร์ไม่สำเร็จ) */
+.cfk-sum {
+    width: min(100%, calc(var(--u) * 36)); background: #fff;
+    border: 0.8px solid var(--brand-border); border-radius: var(--r);
+    max-height: calc(var(--u) * 24); overflow-y: auto;
+}
+.cfk-sum-row {
+    display: flex; justify-content: space-between; gap: calc(var(--u) * 1);
+    padding: calc(var(--u) * .8) calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.4);
+    border-bottom: 0.8px solid var(--brand-border); font-variant-numeric: tabular-nums;
+}
+.cfk-sum-row:last-child { border-bottom: 0; }
+.cfk-sum-total { font-weight: 700; }
+
 /* ══════════════════════════════════════════════════════════
    9. หน้าเลือกเครื่อง — เฉพาะเว็บแอป ไม่มีในอาร์ติแฟกต์
    ══════════════════════════════════════════════════════════ */
@@ -2620,6 +2648,7 @@ function CF_SEED(now) {
             kioskImages: true,              // แสดงรูปสินค้า
             kioskIdleSec: 90,               // ไม่มีการใช้งานแล้วกลับหน้าแรก
             kioskDoneSec: 12,               // ปิดหน้าสรุปออเดอร์อัตโนมัติ
+            kioskOfflineWaitSec: 90,        // เน็ตหลุดตอนกดชำระ: รอส่งออเดอร์นานสุดก่อนให้ไปสั่งที่เคาน์เตอร์
         },
         counters: { orderSeq: 120, auditSeq: seqAudit, paymentSeq: seqPay, itemSeq: seqItem },
         users, devices, categories, products,
@@ -3117,7 +3146,12 @@ const CFOrders = {
                 expectTotal: opts.expectTotal,      // ไม่ตรงกับที่เซิร์ฟเวอร์คิด = ปฏิเสธ
                 submitAs: opts.submitAs || undefined,
                 tableLabel: opts.tableLabel || undefined,
-            }).then((res) => res.orderId).catch((err) => { _fail(err); return null; });
+            }).then((res) => res.orderId).catch((err) => {
+                // คีออสก์เก็บออเดอร์ไว้ส่งซ้ำเองเมื่อเน็ตหลุด (opts.throwOffline) — ไม่ต้องขึ้นข้อความผิดพลาด
+                if (opts.throwOffline && err && err.offline) throw err;
+                _fail(err);
+                return null;
+            });
         }
 
         let orderId = null;
@@ -3699,9 +3733,103 @@ const CFKiosk = {
         this.stage.addEventListener('pointerdown', () => this.bumpIdle());
 
         // ผู้จัดการแก้เมนู/ค่าตั้งจากหลังบ้าน → คีออสก์ต้องตามทันโดยไม่ต้องรีเฟรช
-        CFStore.subscribe(() => this.onRemote());
+        // ข่าวต่อเซิร์ฟเวอร์ไม่ติด/กลับมาติด ไม่ใช่ข้อมูลเปลี่ยน — ไม่ต้องวาดใหม่ทั้งหน้า
+        CFStore.subscribe((info) => {
+            const origin = info && info.origin;
+            if (origin === 'offline') { this.setOnline(false); return; }
+            if (origin === 'online') { this.setOnline(true); return; }
+            this.setOnline(true);
+            this.onRemote();
+        });
+        if (this.opts.online === false) this.setOnline(false);
 
-        this.go('attract');
+        if (!this.resume(this.opts.resume)) this.go('attract');
+    },
+
+    /* ══════════════════════════════════════════════════════
+       เน็ตหลุด / เปิดเครื่องใหม่กลางคัน (P4)
+       คีออสก์ไม่แตะ localStorage เอง (ไฟล์นี้ไปกับอาร์ติแฟกต์) —
+       ส่งภาพสถานะออกทาง opts.onState ให้ตัวห่อเว็บแอปเก็บ แล้วรับคืนทาง opts.resume
+       ══════════════════════════════════════════════════════ */
+    RESUME_MAX_MS: 10 * 60 * 1000,      // ทิ้งไว้นานกว่านี้ถือว่าลูกค้าไปแล้ว เริ่มใหม่
+
+    /** uuid v4 — crypto.randomUUID ไม่มีบนหน้า http:// ของเซิร์ฟเวอร์ในร้าน */
+    uuid() {
+        const c = window.crypto;
+        if (c && c.randomUUID) return c.randomUUID();
+        const b = new Uint8Array(16);
+        if (c && c.getRandomValues) c.getRandomValues(b);
+        else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    },
+
+    /** ภาพสถานะที่พอจะกลับมาทำต่อได้หลังเปิดหน้าใหม่ */
+    snapshotState() {
+        const st = this.state;
+        return {
+            v: 1, at: Date.now(), screen: st.screen,
+            dining: st.dining, cart: st.cart, tableLabel: st.tableLabel || null,
+            orderId: st.orderId || null, charge: st.charge || null,
+            pending: st.pending || null, clientUuid: this._clientUuid || null,
+        };
+    },
+    emitState() {
+        if (typeof this.opts.onState !== 'function') return;
+        try { this.opts.onState(this.snapshotState()); } catch (e) { /* เก็บไม่ได้ก็ทำงานต่อ */ }
+    },
+
+    /**
+     * กลับไปทำต่อจากภาพที่เก็บไว้ — คืน true ถ้าพาไปหน้าใดหน้าหนึ่งแล้ว
+     *   ออเดอร์ค้างส่ง  → หน้ากำลังส่ง (นับเวลาต่อจากเดิม)
+     *   รอจ่าย Beam     → หน้าเดิม ถามสถานะ charge เดิมต่อ
+     *   รอจ่าย QR ร้าน  → หน้า QR ของบิลเดิม
+     *   ยังเลือกเมนู    → หน้าตะกร้าพร้อมของเดิม
+     */
+    resume(r) {
+        if (!r || r.v !== 1 || !(Date.now() - r.at < this.RESUME_MAX_MS)) return false;
+        const st = this.state;
+        st.dining = r.dining || null;
+        st.tableLabel = r.tableLabel || null;
+        st.stack = [];
+        if (r.pending && r.pending.cart && r.pending.cart.length) {
+            st.pending = r.pending;
+            st.cart = r.pending.cart;
+            this._clientUuid = r.pending.opts && r.pending.opts.clientUuid;
+            this.go('sending');
+            return true;
+        }
+        if (r.orderId && ['beamqr', 'bolt'].includes(r.screen) && r.charge) {
+            st.orderId = r.orderId; st.charge = r.charge;
+            this.go(r.screen);
+            return true;
+        }
+        if (r.orderId && r.screen === 'qr') {
+            st.orderId = r.orderId;
+            this.go('qr');
+            return true;
+        }
+        if (Array.isArray(r.cart) && r.cart.length && !['done', 'sendfail'].includes(r.screen)) {
+            // ตัดรายการที่เมนูไม่มีแล้ว (ผู้จัดการลบ/ปิดขายระหว่างที่เครื่องดับ)
+            st.cart = r.cart.filter((l) => CFStore.byId('products', l.productId));
+            this._clientUuid = r.clientUuid || null;
+            if (st.cart.length) { this.go('cart'); return true; }
+        }
+        return false;
+    },
+
+    /** แถบเตือนเน็ตหลุด — อยู่ทุกหน้า ลูกค้าเลือกเมนูต่อได้ ออเดอร์จะรอส่งเอง */
+    setOnline(on) {
+        const was = this.online !== false;
+        this.online = !!on;
+        document.body.classList.toggle('cfk-is-offline', !this.online);
+        if (this.online && !was && this.state.screen === 'sending') this.retryPending();
+    },
+    offlineBarHtml() {
+        return `<div class="cfk-offline" role="status">${CFKioskArt.icon('alert')}
+            <span>เครือข่ายของร้านขัดข้อง — เลือกเมนูต่อได้ ระบบจะส่งออเดอร์ให้เมื่อกลับมาเชื่อมต่อ</span></div>`;
     },
 
     /* ── แนวจอ + ตัวคูณขนาด ────────────────────────────── */
@@ -3748,6 +3876,7 @@ const CFKiosk = {
     go(name, params) {
         if (this.state.screen === 'qr' && name !== 'qr') this.camStop();
         if (!['beamqr', 'bolt'].includes(name)) clearInterval(this._chargeT);
+        if (name !== 'sending') clearInterval(this._pendT);
         if (this.state.screen && name !== this.state.screen) this.state.stack.push(this.state.screen);
         this.state.screen = name;
         this.state.params = params || {};
@@ -3764,7 +3893,12 @@ const CFKiosk = {
 
     reset() {
         clearTimeout(this._idle); clearInterval(this._qr); clearInterval(this._doneT); clearInterval(this._chargeT);
+        clearInterval(this._pendT);
         this.state.charge = null;
+        this.state.pending = null;
+        this.state.orderId = null;
+        this.state.tableLabel = null;
+        this._clientUuid = null;
         this.camStop();
         this.state.stack = [];
         this.state.cart = [];
@@ -3780,10 +3914,12 @@ const CFKiosk = {
         const fn = this['screen_' + this.state.screen];
         this.stage.innerHTML = (fn ? fn.call(this, this.state.params) : '')
             + (this.opts.demo ? '<div class="cfk-demoonly">เดโม</div>' : '')
+            + this.offlineBarHtml()
             + '<div class="cfk-toast" id="cfkToast"></div>';
         this.stage.scrollTop = 0;
         this.afterRender();
         this.resetIdle();
+        this.emitState();
     },
 
     afterRender() {
@@ -3800,7 +3936,7 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     resetIdle() {
         clearTimeout(this._idle);
-        if (['attract', 'pay', 'qr', 'done'].includes(this.state.screen)) return;
+        if (['attract', 'pay', 'qr', 'done', 'sending', 'beamqr', 'bolt'].includes(this.state.screen)) return;
         const sec = this.cfg().kioskIdleSec || 90;
         this._idle = setTimeout(() => this.reset(), sec * 1000);
     },
@@ -4452,28 +4588,9 @@ const CFKiosk = {
        จ่ายผ่าน Beam — QR ยืนยันเอง / แตะบัตรที่เครื่อง Bolt
        เซิร์ฟเวอร์เป็นคนตัดสินว่าจ่ายแล้ว (ถาม Beam เอง) หน้าจอแค่ถามสถานะซ้ำ
        ══════════════════════════════════════════════════════ */
-    async submitBeam(channel) {
-        if (this._submitting || !this.canQr()) return;
-        this._submitting = true;
-        this.setBusy(true, channel === 'QR' ? 'กำลังสร้าง QR…' : 'กำลังส่งยอดไปที่เครื่อง…');
-        try {
-            this._clientUuid = this._clientUuid || (window.crypto && crypto.randomUUID
-                ? crypto.randomUUID() : 'cu-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-            const orderId = await CFOrders.create(this.state.cart, {
-                kioskId: this.state.deviceId, paymentMethod: channel === 'QR' ? 'QR' : 'CARD',
-                diningOption: this.state.dining || 'DINE_IN', clientUuid: this._clientUuid,
-                expectTotal: this.cartTotal(), submitAs: 'WAITING_PAYMENT',
-                tableLabel: this.state.tableLabel || undefined,
-            });
-            if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
-            this.state.cart = [];
-            this.state.orderId = orderId;
-            this._clientUuid = null;
-            await this.startCharge(channel);
-        } finally {
-            this._submitting = false;
-            this.setBusy(false);
-        }
+    submitBeam(channel) {
+        if (!this.canQr()) return;
+        return this.placeOrder(channel === 'QR' ? 'BEAM_QR' : 'BEAM_TERMINAL');
     },
 
     /** เริ่มเก็บเงินกับบิลที่สร้างแล้ว · Beam ใช้ไม่ได้ → QR ของร้านกับบิลเดิม หรือส่งให้แคชเชียร์ */
@@ -4584,37 +4701,177 @@ const CFKiosk = {
      * ⚠️ ต้องกันการกดซ้ำ — ลูกค้ายืนหน้าจอแล้วปุ่มไม่ตอบทันทีจะกดรัว
      *    ถ้าปล่อยไว้จะได้สามออเดอร์และเก็บเงินสามรอบ
      */
-    async submit(method) {
+    submit(method) { return this.placeOrder(method === 'CASH' ? 'CASH' : 'QR'); },
+
+    /**
+     * kind: CASH (จ่ายที่เคาน์เตอร์) · QR (QR ของร้าน + สลิป) · BEAM_QR · BEAM_TERMINAL
+     * ต่อเซิร์ฟเวอร์ไม่ติด → เก็บออเดอร์ไว้ในเครื่องแล้วส่งซ้ำด้วย clientUuid เดิม
+     * (เซิร์ฟเวอร์คืนบิลเดิมถ้าครั้งก่อนไปถึงแล้วแค่คำตอบหาย — ไม่มีวันได้สองบิล)
+     */
+    orderOpts(kind) {
+        return {
+            kioskId: this.state.deviceId,
+            paymentMethod: kind === 'CASH' ? 'CASH' : kind === 'BEAM_TERMINAL' ? 'CARD' : 'QR',
+            diningOption: this.state.dining || 'DINE_IN',
+            clientUuid: this._clientUuid,
+            expectTotal: this.cartTotal(),
+            submitAs: kind === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
+            tableLabel: this.state.tableLabel || undefined,
+        };
+    },
+
+    async placeOrder(kind) {
         if (this._submitting) return;
         this._submitting = true;
-        this.setBusy(true, 'กำลังส่งออเดอร์…');
+        this.setBusy(true, kind === 'BEAM_QR' ? 'กำลังสร้าง QR…'
+            : kind === 'BEAM_TERMINAL' ? 'กำลังส่งยอดไปที่เครื่อง…' : 'กำลังส่งออเดอร์…');
         try {
             // clientUuid ผูกกับ "การกดชำระครั้งนี้" — retry ตอนเน็ตสะดุดจึงได้ใบเดิม
-            this._clientUuid = this._clientUuid || (window.crypto && crypto.randomUUID
-                ? crypto.randomUUID() : 'cu-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-
-            // สร้าง + ส่งไปรอชำระในคำสั่งเดียว — เดิมยิงสองครั้ง ถ้าครั้งที่สองหลุด
-            // การกดซ้ำจะได้ 409 และออเดอร์ค้างที่ "ยืนยันแล้ว" ไม่มีใครเห็น
-            const orderId = await CFOrders.create(this.state.cart, {
-                kioskId: this.state.deviceId,
-                paymentMethod: method,
-                diningOption: this.state.dining || 'DINE_IN',
-                clientUuid: this._clientUuid,
-                expectTotal: this.cartTotal(),
-                submitAs: method === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
-                tableLabel: this.state.tableLabel || undefined,
-            });
+            this._clientUuid = this._clientUuid || this.uuid();
+            const opts = this.orderOpts(kind);
+            let orderId;
+            try {
+                orderId = await CFOrders.create(this.state.cart, Object.assign({ throwOffline: this.canQr() }, opts));
+            } catch (err) {
+                if (err && err.offline) { this.queueOrder(kind, opts); return; }
+                throw err;
+            }
             if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
-
-            this.state.cart = [];
-            this.state.orderId = orderId;
-            this._clientUuid = null;          // ออเดอร์ถัดไปต้องได้ uuid ใหม่
-            if (method === 'CASH') this.go('done', { kind: 'CASH' });
-            else this.go('qr');
+            await this.afterOrder(kind, orderId);
         } finally {
             this._submitting = false;
             this.setBusy(false);
         }
+    },
+
+    /** ได้บิลแล้ว — ไปต่อตามวิธีจ่ายที่ลูกค้าเลือกไว้ */
+    async afterOrder(kind, orderId) {
+        this.state.cart = [];
+        this.state.pending = null;
+        this.state.orderId = orderId;
+        this._clientUuid = null;          // ออเดอร์ถัดไปต้องได้ uuid ใหม่
+        if (kind === 'CASH') this.go('done', { kind: 'CASH' });
+        else if (kind === 'QR') this.go('qr');
+        else await this.startCharge(kind === 'BEAM_QR' ? 'QR' : 'TERMINAL');
+    },
+
+    queueOrder(kind, opts) {
+        this.state.pending = {
+            kind, opts, cart: this.state.cart.slice(), total: this.cartTotal(), at: Date.now(),
+        };
+        this.setOnline(false);
+        this.go('sending');
+    },
+
+    /** รหัสอ้างอิงสั้นของออเดอร์ที่ยังส่งไม่ได้ — ลูกค้าบอกแคชเชียร์ได้ถ้าต้องไปสั่งที่เคาน์เตอร์ */
+    pendingRef(p) {
+        const u = (p && p.opts && p.opts.clientUuid) || '';
+        return u.replace(/-/g, '').slice(0, 4).toUpperCase();
+    },
+    pendingLeft(p) {
+        const sec = this.cfg().kioskOfflineWaitSec || 90;
+        return Math.max(0, Math.ceil((p.at + sec * 1000 - Date.now()) / 1000));
+    },
+
+    screen_sending() {
+        const p = this.state.pending;
+        if (!p) return this.screen_attract();
+        setTimeout(() => this.watchPending(), 0);
+        return `
+        <div class="cfk-top"><div class="cfk-top-title"><b>กำลังส่งออเดอร์</b>
+            <span>เครือข่ายของร้านขัดข้องชั่วคราว ไม่ต้องสั่งใหม่</span></div></div>
+        <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
+            <div class="cfk-center">
+                <div class="cfk-done-ico wait">${CFKioskArt.icon('timer')}</div>
+                <div class="cfk-done-label">รหัสอ้างอิง</div>
+                <div class="cfk-done-no">${CFApp.esc(this.pendingRef(p))}</div>
+                <div class="cfk-note cfk-note-warn">${CFKioskArt.icon('alert')}
+                    <span>ยอด ฿${CFApp.money(p.total)} · ระบบส่งให้เองเมื่อเชื่อมต่อได้ —
+                    รออีก <b class="cfk-countdown" id="cfkPendLeft">${this.pendingLeft(p)}</b> วินาที</span></div>
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.giveUpPending()">ไม่รอ · ไปสั่งที่เคาน์เตอร์</button>
+            </div>
+        </div>`;
+    },
+
+    watchPending() {
+        clearInterval(this._pendT);
+        const p = this.state.pending;
+        if (!p) return;
+        let n = 0;
+        const tick = () => {
+            if (this.state.screen !== 'sending' || this.state.pending !== p) { clearInterval(this._pendT); return; }
+            const left = this.pendingLeft(p);
+            const el = document.getElementById('cfkPendLeft');
+            if (el) el.textContent = left;
+            if (left <= 0) { this.giveUpPending(); return; }
+            if (n++ % 3 === 0) this.retryPending();         // ลองส่งทุก 3 วินาที
+        };
+        this._pendT = setInterval(tick, 1000);
+        tick();
+    },
+
+    async retryPending() {
+        const p = this.state.pending;
+        if (!p || this._retrying) return;
+        this._retrying = true;
+        try {
+            let orderId;
+            try {
+                orderId = await CFOrders.create(p.cart, Object.assign({}, p.opts, { throwOffline: true }));
+            } catch (err) {
+                return;                                   // ยังต่อไม่ติด — รอบหน้าลองใหม่
+            }
+            if (this.state.pending !== p) return;         // ลูกค้ากดไม่รอไปแล้ว
+            clearInterval(this._pendT);
+            if (!orderId) {
+                // เซิร์ฟเวอร์ตอบปฏิเสธ (เช่นราคาเปลี่ยน/ของหมดระหว่างเน็ตหลุด) — กลับไปตะกร้าให้ตรวจใหม่
+                this.state.pending = null;
+                this.state.cart = p.cart.filter((l) => CFStore.byId('products', l.productId));
+                this._clientUuid = null;
+                this.go(this.state.cart.length ? 'cart' : 'attract');
+                return;
+            }
+            this.setOnline(true);
+            await this.afterOrder(p.kind, orderId);
+        } finally {
+            this._retrying = false;
+        }
+    },
+
+    /** หมดเวลารอ / ลูกค้าไม่รอ — สรุปรายการให้ถือไปสั่งที่เคาน์เตอร์ */
+    giveUpPending() {
+        clearInterval(this._pendT);
+        const p = this.state.pending;
+        this.state.pending = null;
+        this._clientUuid = null;
+        this.go('sendfail', { p });
+    },
+
+    screen_sendfail(params) {
+        const e = CFApp.esc;
+        const p = (params && params.p) || null;
+        if (!p) return this.screen_attract();
+        const rows = p.cart.map((l) => {
+            const prod = CFStore.byId('products', l.productId);
+            return `<div class="cfk-sum-row"><span>${e(prod ? prod.nameTh : l.productId)}</span><b>× ${l.qty}</b></div>`;
+        }).join('');
+        return `
+        <div class="cfk-top"><div class="cfk-top-title"><b>ส่งออเดอร์ไม่สำเร็จ</b>
+            <span>ยังไม่ได้ตัดเงิน · กรุณาสั่งที่เคาน์เตอร์</span></div></div>
+        <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
+            <div class="cfk-center">
+                <div class="cfk-done-ico warn">${CFKioskArt.icon('alert')}</div>
+                <div class="cfk-done-label">แสดงหน้านี้ที่เคาน์เตอร์ · รหัสอ้างอิง</div>
+                <div class="cfk-done-no">${e(this.pendingRef(p))}</div>
+                <div class="cfk-sum">${rows}
+                    <div class="cfk-sum-row cfk-sum-total"><span>รวม</span><b>฿${CFApp.money(p.total)}</b></div></div>
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">เสร็จสิ้น</button>
+            </div>
+        </div>`;
     },
 
     /** ม่านบางกันการกดระหว่างรอเซิร์ฟเวอร์ — ลูกค้าต้องเห็นว่าเครื่องกำลังทำงาน */
@@ -4637,7 +4894,7 @@ const CFKiosk = {
        หน้าเดียวจบ: [QR | ภาพตัวอย่างวิธียกสลิป] → กล้องจริง + ปุ่มถ่าย/ถ่ายใหม่
        ระบบยังจับสลิปและตรวจเองอัตโนมัติ (§17) — ปุ่มเป็นทางสำรองเมื่อจับเองไม่ได้ */
     screen_qr() {
-        const o = CFStore.byId('orders', this.state.orderId);
+        const o = CFStore.byId('orders', this.state.orderId) || { orderNo: '—', total: 0 };
         const sec = CFStore.settings().qrTimeoutSec || 60;
         const cam = this.useCam();
         const demo = !this.canQr();
@@ -5000,7 +5257,7 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     screen_done(params) {
         const e = CFApp.esc;
-        const o = CFStore.byId('orders', this.state.orderId);
+        const o = CFStore.byId('orders', this.state.orderId) || { orderNo: '—', total: 0 };
         const kind = (params && params.kind) || 'CASH';
         const sec = this.cfg().kioskDoneSec || 12;
         setTimeout(() => this.startDone(sec), 0);

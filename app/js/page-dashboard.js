@@ -360,6 +360,7 @@ const DashPage = {
             ${num('kioskIdleSec', 'กลับหน้าแรกเมื่อไม่มีการใช้งาน (วินาที)')}
             ${num('kioskDoneSec', 'ปิดหน้าสรุปออเดอร์อัตโนมัติ (วินาที)')}
             ${num('qrTimeoutSec', 'หมดเวลาสแกน QR (วินาที)')}
+            ${num('kioskOfflineWaitSec', 'เน็ตหลุดตอนกดชำระ: รอส่งออเดอร์นานสุด (วินาที)')}
 
             <div class="ds-note" style="margin-top:14px">
                 <i data-lucide="info" class="icon-sm"></i>
@@ -411,7 +412,7 @@ const DashPage = {
 
     saveKioskSettings() {
         const d = this._kd;
-        ['kioskIdleSec', 'kioskDoneSec', 'qrTimeoutSec'].forEach((k) => {
+        ['kioskIdleSec', 'kioskDoneSec', 'qrTimeoutSec', 'kioskOfflineWaitSec'].forEach((k) => {
             const el = document.getElementById('kn-' + k);
             if (el) { const n = parseInt(el.value, 10); if (!isNaN(n) && n > 0) d[k] = n; }
         });

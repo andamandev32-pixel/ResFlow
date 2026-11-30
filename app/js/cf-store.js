@@ -135,8 +135,12 @@
         refreshing = CFApi.bootstrap()
             .then((snap) => {
                 const prev = CFStore.db ? CFStore.db.meta.rev : -1;
+                const wasOnline = _online;
                 CFStore.db = snap;
                 _online = true;
+                CFStore.bootedOffline = false;
+                // กลับมาออนไลน์ต้องบอกเสมอ แม้ข้อมูลไม่เปลี่ยน — คีออสก์รอส่งออเดอร์ที่ค้างอยู่
+                if (!wasOnline) notify({ origin: 'online' });
                 if (snap.meta.rev !== prev) {
                     notify({ rev: snap.meta.rev, origin: reason || 'remote' });
                 }
@@ -214,9 +218,26 @@
             return this.db;
         },
 
+        /**
+         * offlineFallback (ตั้งโดยหน้าที่ต้องเปิดได้ตอนเน็ตหลุด เช่นคีออสก์):
+         * ฟังก์ชันคืน snapshot ที่เก็บไว้ครั้งล่าสุด หรือ null
+         * ต่อเซิร์ฟเวอร์ไม่ติดตอนเปิดหน้า → ใช้ภาพเก่าไปก่อน แล้ว sync ตามปกติเมื่อเน็ตกลับ
+         */
+        offlineFallback: null,
+        bootedOffline: false,
+
         async initAsync() {
             if (this.db) return this.db;
-            await refresh('init');
+            try {
+                await refresh('init');
+            } catch (err) {
+                const snap = err && err.offline && typeof this.offlineFallback === 'function'
+                    ? this.offlineFallback() : null;
+                if (!snap) throw err;
+                this.db = snap;
+                _online = false;
+                this.bootedOffline = true;
+            }
             startApiSync();
             return this.db;
         },

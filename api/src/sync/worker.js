@@ -77,7 +77,7 @@ async function pullOnce({ query, tx, publish }) {
     return { paired: true, changed: true, rev: snap.rev, counts };
 }
 
-function startHqSync({ query, tx, publish, log, loops }) {
+function startHqSync({ query, tx, publish, log, loops, app, payDeps }) {
     let stopped = false;
     let backoff = PUSH_MS;
     let timer = null;
@@ -130,14 +130,19 @@ function startHqSync({ query, tx, publish, log, loops }) {
     timer = setTimeout(tick, 1000);
     pullTimer = setTimeout(pullTick, 1500);
     const extra = (loops || []).map((fn) => fn(() => stopped));
+    const kickPull = () => { clearTimeout(pullTimer); pullTimer = setTimeout(pullTick, 0); };
+
+    // ช่อง relay (Beam webhook · มือถือผ่านคลาวด์ · HQ แก้เมนู) — ต้องมี app ไว้ทำคำขอในเครื่อง
+    const relay = app ? require('./relay').startRelay({ query, app, payDeps, publish, log, kickPull }) : null;
 
     return {
         stop() {
             stopped = true; clearTimeout(timer); clearTimeout(pullTimer); clearInterval(sweep);
+            if (relay) relay.stop();
             extra.forEach((x) => x && x.stop && x.stop());
         },
-        kick() { clearTimeout(timer); timer = setTimeout(tick, 0); clearTimeout(pullTimer); pullTimer = setTimeout(pullTick, 0); },
-        kickPull() { clearTimeout(pullTimer); pullTimer = setTimeout(pullTick, 0); },
+        kick() { clearTimeout(timer); timer = setTimeout(tick, 0); kickPull(); if (relay) relay.kick(); },
+        kickPull,
     };
 }
 

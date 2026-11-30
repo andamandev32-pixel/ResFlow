@@ -49,7 +49,13 @@ const TablePage = {
         if (!r.ok) { const e = new Error((j && j.error) || this.t('เชื่อมต่อร้านไม่ได้ ลองใหม่อีกครั้ง')); e.status = r.status; throw e; }
         return j;
     },
-    base() { return this.token ? '/api/t/' + encodeURIComponent(this.token) : '/api/tables/mine'; },
+    /** เปิดผ่านคลาวด์ (?b=<รหัสสาขา>) → คำขอวิ่งผ่าน HQ ที่ /r/<สาขา>/… (P6) · ในร้าน → ตรงไปเครื่องแม่ข่าย */
+    branchCode: new URLSearchParams(location.search).get('b'),
+    base() {
+        if (!this.token) return '/api/tables/mine';
+        const pre = this.branchCode ? '/r/' + encodeURIComponent(this.branchCode) : '';
+        return pre + '/api/t/' + encodeURIComponent(this.token);
+    },
 
     esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g,
@@ -132,7 +138,8 @@ const TablePage = {
             ? await this.api('POST', this.base() + '/rounds', body)
             : await this.api('POST', '/api/orders/' + encodeURIComponent(tab.orderId) + '/rounds', body);
         this.uuid = null;
-        await this.loadInfo();
+        // รอบนี้เข้าครัวแล้ว — โหลดบิลใหม่ไม่สำเร็จ (เน็ตสะดุด) ต้องไม่ทำให้ลูกค้าคิดว่าสั่งไม่ได้แล้วกดซ้ำ
+        await this.loadInfo().catch(() => {});
         this.panel.setMessage('');
         this.flash(this.t('ส่งรอบ {n} เข้าครัวแล้ว', { n: out.roundNo }));
         return true;
@@ -200,7 +207,10 @@ const TablePage = {
             this.menu = await this.api('GET', this.base() + '/menu');
         } catch (err) {
             if (err.status === 403 && this.info) { this.billOnly(); return; }
-            this.fail(err.message); return;
+            this.fail(err.message);
+            // ร้านเชื่อมคลาวด์ไม่ได้ชั่วคราว (เปิดผ่าน HQ) — ลองเองทุก 5 วิ ลูกค้าไม่ต้องกดรีเฟรช
+            if (err.status === 503 || err.status === 504) setTimeout(() => this.boot(), 5000);
+            return;
         }
 
         this.panel = RFOrderPanel.create({

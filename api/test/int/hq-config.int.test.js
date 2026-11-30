@@ -50,6 +50,7 @@ async function pair(db, hqBranchId) {
 const price = async (db, pid, s) => Number((await db.query('SELECT price FROM product_price WHERE product_id = $1 AND serve_type = $2', [pid, s])).rows[0].price);
 
 test.before(async () => {
+    await require('./_no-live-server')();
     hqDb = wrap(makePool('resflow_hq_test'));
     await migrate(hqDb, { reset: true, quiet: true });
     await hqDb.query(`INSERT INTO hq_user (username, password_hash, name, role) VALUES ('owner', $1, 'เจ้าของ', 'OWNER')`,

@@ -98,6 +98,20 @@ function visitUrl(settings, origin, token) {
     return `${base}/app/table.html?t=${encodeURIComponent(token)}`;
 }
 
+/**
+ * ลิงก์ในใบ QR ตามค่าตั้ง — เปิด tableQrViaCloud และสาขาจับคู่ HQ แล้ว → ผ่านคลาวด์ (P6)
+ * มือถือคุยกับ HQ ซึ่งฝากคำขอมาให้สาขาทำผ่านช่อง relay · ยังไม่จับคู่ → ที่อยู่ในร้านเหมือนเดิม
+ */
+async function visitUrlFor(c, settings, origin, token) {
+    if (settings.tableQrViaCloud) {
+        const n = (await c.query('SELECT hq_url, hq_branch_code, hq_token IS NOT NULL AS paired FROM rf_node')).rows[0];
+        if (n && n.paired && n.hq_url && n.hq_branch_code) {
+            return `${n.hq_url.replace(/\/+$/, '')}/app/table.html?b=${encodeURIComponent(n.hq_branch_code)}&t=${encodeURIComponent(token)}`;
+        }
+    }
+    return visitUrl(settings, origin, token);
+}
+
 /** เข้าคิวพิมพ์ใบ QR ที่เครื่องพิมพ์เคาน์เตอร์ — พิมพ์ไม่ได้ต้องไม่ทำให้เปิดโต๊ะไม่ได้ */
 async function queueVisitSlip(c, branchId, v, url, settings) {
     try {
@@ -147,7 +161,7 @@ async function openTable(c, branchId, tableId, body, ctx, opts) {
         [sessionId, branchId, tableId, orderId, guests, ctx.actorUserId || null, qrToken]);
 
     const settings = await settingsOf(c, branchId);
-    const url = visitUrl(settings, opts && opts.origin, qrToken);
+    const url = await visitUrlFor(c, settings, opts && opts.origin, qrToken);
     const printed = settings.autoPrintVisitQr !== false
         ? !!(await queueVisitSlip(c, branchId,
             { orderId, orderNo, tableLabel: t.label, openedAt: new Date(), guests }, url, settings))
@@ -410,7 +424,7 @@ function registerTables(app, deps) {
         const ctx = await context(req);
         requirePerm(ctx, 'PAY_RECEIVE');
         const v = await openVisitOf({ query }, req.params.id);
-        const url = visitUrl(await settingsOf({ query }, branchId()), originOf(req), v.qr_token);
+        const url = await visitUrlFor({ query }, await settingsOf({ query }, branchId()), originOf(req), v.qr_token);
         const svg = await require('qrcode').toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 });
         return { label: v.label, orderNo: v.order_no, url, svg };
     }));
@@ -424,7 +438,7 @@ function registerTables(app, deps) {
             const settings = await settingsOf(c, branchId());
             const job = await queueVisitSlip(c, branchId(),
                 { orderId: v.order_id, orderNo: v.order_no, tableLabel: v.label, openedAt: v.opened_at, guests: v.guests },
-                visitUrl(settings, originOf(req), v.qr_token), settings);
+                await visitUrlFor(c, settings, originOf(req), v.qr_token), settings);
             if (!job) throw new ApiError(500, 'สร้างใบ QR ไม่สำเร็จ — ใช้ "แสดง QR บนจอ" แทน');
             await audit(c, branchId(), {
                 eventType: 'PRINT', orderId: v.order_id, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,

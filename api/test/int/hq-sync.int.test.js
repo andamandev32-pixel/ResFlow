@@ -39,6 +39,7 @@ async function drain() {
 }
 
 test.before(async () => {
+    await require('./_no-live-server')();
     hqDb = wrap(makePool('resflow_hq_test'));
     await migrate(hqDb, { reset: true, quiet: true });
     await hqDb.query(`INSERT INTO hq_user (username, password_hash, name, role) VALUES ('owner', $1, 'เจ้าของ', 'OWNER')`,

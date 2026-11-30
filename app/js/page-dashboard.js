@@ -276,7 +276,7 @@ const DashPage = {
 
     kioskSettingsHtml() {
         const d = this._kd;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr|^voice|^defaultLang/.test(k));
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^tableQr|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr|^voice|^defaultLang/.test(k));
         const lockNote = locked.length ? `
             <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
                 <i data-lucide="lock" class="icon-sm"></i>
@@ -374,6 +374,8 @@ const DashPage = {
                  'ใบละการเข้าร้านหนึ่งครั้ง ลูกค้าสแกนดูบิล/เรียกเก็บเงิน และยื่นที่แคชเชียร์เพื่อปิดบิล')}
             ${tg('allowTableQr', 'ให้ลูกค้าสั่งเพิ่มผ่านใบ QR',
                  'ปิดไว้ = ใบ QR ใช้ดูบิลและเรียกเก็บเงินอย่างเดียว')}
+            ${tg('tableQrViaCloud', 'ใบ QR เปิดผ่านคลาวด์ส่วนกลาง (มือถือไม่ต้องต่อ Wi-Fi ร้าน)',
+                 'ต้องเชื่อมต่อส่วนกลางก่อน (ภาพรวม › ส่วนกลาง) · เน็ตร้านหลุด ลูกค้าที่ไม่ได้ต่อ Wi-Fi ร้านจะเปิดใบ QR ไม่ได้ชั่วคราว')}
             <div class="sip-field">
                 <label class="sip-label" for="kBaseUrl">ที่อยู่สำหรับลิงก์ใน QR (ถ้ามี)</label>
                 <input class="sip-input" id="kBaseUrl" placeholder="เช่น http://suki-pos.local:8080"
@@ -513,7 +515,7 @@ const DashPage = {
             // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
                 .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode',
-                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl',
+                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl', 'tableQrViaCloud',
                          'payBeamQr', 'payBoltCard', 'payStaticQr', 'staticQrOnlyWhenOffline', 'payCash',
                          'defaultLang', 'voiceEnabled', 'voiceVolume', 'voiceFollowLang', 'voiceTts',
                          'voiceInterrupt', 'voiceCallLangs']);

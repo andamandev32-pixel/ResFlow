@@ -11,7 +11,6 @@
  * จำนวนเงินของ Beam เป็น "สตางค์" (จำนวนเต็ม) — แปลงที่ toSatang/fromSatang เท่านั้น
  */
 'use strict';
-const crypto = require('crypto');
 
 const BASE = {
     playground: 'https://playground.api.beamcheckout.com',
@@ -161,13 +160,8 @@ function boltState(bi) {
  * ตรวจลายเซ็น webhook — HMAC-SHA256 ของ raw body ด้วยคีย์ที่ถอด base64 แล้ว เทียบกับ X-Beam-Signature (base64)
  * ต้องใช้ byte ดิบของ body ตามที่รับมา ห้าม parse แล้ว stringify ใหม่
  */
-function verifyWebhook(rawBody, signature, base64Key) {
-    if (!rawBody || !signature || !base64Key) return false;
-    const mac = crypto.createHmac('sha256', Buffer.from(base64Key, 'base64')).update(rawBody).digest();
-    let sig;
-    try { sig = Buffer.from(String(signature), 'base64'); } catch { return false; }
-    return sig.length === mac.length && crypto.timingSafeEqual(sig, mac);
-}
+// ตรวจลายเซ็น webhook — ตัวเดียวกับที่ HQ ใช้รับ webhook แทนสาขา (P6)
+const { verifyWebhook } = require('../../../shared/rf-beam-signature');
 
 module.exports = {
     BeamError, config, configured, toSatang, fromSatang,

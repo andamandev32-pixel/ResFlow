@@ -138,6 +138,15 @@
         kioskImages: true,
         kioskIdleSec: 90,
         kioskDoneSec: 12,
+        kioskOfflineWaitSec: 90,
+        // ภาษาและเสียง (P5) — ค่าเดียวกับ shared/rf-settings.js
+        defaultLang: 'th',
+        voiceEnabled: true,
+        voiceVolume: 80,
+        voiceFollowLang: true,
+        voiceTts: true,
+        voiceInterrupt: true,
+        voiceCallLangs: 'TH_EN',
     };
     /** พรีเซ็ตขนาดจอ — พิกเซลเท่ากันแต่ขนาดกายภาพต่างกันเกือบ 1.5 เท่า */
     const CF_KIOSK_SIZES = [

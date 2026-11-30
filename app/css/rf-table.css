@@ -19,6 +19,12 @@ body.rf-tp {
     min-height: 44px; padding: 0 14px; border-radius: 8px; cursor: pointer;
     border: 0; background: #fff; color: var(--primary-dark); font: 700 15px var(--font-main);
 }
+.rf-tp-lang {
+    min-height: 44px; padding: 0 12px; border-radius: 8px; cursor: pointer; flex-shrink: 0;
+    border: 0.8px solid rgba(255, 255, 255, .7); background: transparent; color: #fff; font: 600 14px var(--font-main);
+    transition: background-color .15s;
+}
+.rf-tp-lang:hover { background: rgba(255, 255, 255, .14); }
 .rf-tp-tab { padding: 8px 12px 0; display: grid; gap: 6px; }
 .rf-tp-banner {
     padding: 10px 12px; border-radius: 8px; font-size: 15px;

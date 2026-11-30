@@ -9,7 +9,8 @@
  *
  *   const p = RFOrderPanel.create({
  *       host, data: () => ({ categories, products, modifierGroups, modifierOptions, modifierRules }),
- *       submitLabel: 'ส่งเข้าครัว',
+ *       submitLabel: 'ส่งเข้าครัว',              // หรือฟังก์ชันคืนข้อความ (เปลี่ยนตามภาษา)
+ *       lang: () => 'th',                        // P5: 'en' บนหน้าลูกค้าที่เลือก English · หน้าพนักงานไม่ต้องส่ง
  *       onSubmit: async (cart, total) => true,   // คืน true = ล้างตะกร้า
  *   });
  *   p.render();
@@ -31,6 +32,19 @@
         const products = () => (D().products || []).filter((p) => p.active !== false);
         const prod = (pid) => (D().products || []).find((p) => p.id === pid);
 
+        /* ── ภาษา (P5) — ข้อความไทยคือกุญแจของ shared/rf-i18n.js (หน้าพนักงานไม่โหลดไฟล์นั้น = ไทยเสมอ) ── */
+        const lang = () => ((typeof opts.lang === 'function' ? opts.lang() : opts.lang) === 'en' ? 'en' : 'th');
+        const T = (th, v) => (root.RFI18n ? root.RFI18n.t(th, lang(), v)
+            : String(th).replace(/\{(\w+)\}/g, (m, k) => (v && v[k] != null ? v[k] : m)));
+        const nm = (o) => (!o ? '' : (lang() === 'en' && o.nameEn ? o.nameEn : o.nameTh));
+        const serveName = (k) => (SERVE[k] ? T(SERVE[k]) : '');
+        const modName = (m) => {
+            if (lang() !== 'en') return m.shortLabel || m.label;
+            const o = (D().modifierOptions || []).find((x) => x.id === m.optionId);
+            return o ? nm(o) : m.label;
+        };
+        const submitLabel = () => (typeof opts.submitLabel === 'function' ? opts.submitLabel() : opts.submitLabel) || T('ส่งรายการ');
+
         const lineTotal = (l) => CFPricing.lineTotal(prod(l.productId), l.serveType, l.mods, l.qty);
         const total = () => st.cart.reduce((s, l) => s + lineTotal(l), 0);
 
@@ -47,46 +61,46 @@
                 <section class="rf-op-menu">
                     <div class="rf-op-cats">
                         ${cats.map((c) => `<button type="button" class="rf-op-cat ${c.id === st.cat && !st.q ? 'is-on' : ''}"
-                            data-act="cat" data-id="${esc(c.id)}">${esc(c.nameTh)}</button>`).join('')}
+                            data-act="cat" data-id="${esc(c.id)}">${esc(nm(c))}</button>`).join('')}
                     </div>
-                    <input class="rf-op-search" type="search" placeholder="ค้นหาเมนู" value="${esc(st.q)}" data-act="q">
+                    <input class="rf-op-search" type="search" placeholder="${esc(T('ค้นหาเมนู'))}" value="${esc(st.q)}" data-act="q">
                     <div class="rf-op-grid">
                         ${list.length ? list.map((p) => {
                             const out = p.soldOut;
                             return `<button type="button" class="rf-op-item" data-act="pick" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
-                                <span class="rf-op-item-name">${esc(p.nameTh)}</span>
-                                <span class="rf-op-item-sub">${out ? 'หมด' : '฿' + money(CFPricing.minPriceOf(p))}</span>
+                                <span class="rf-op-item-name">${esc(nm(p))}</span>
+                                <span class="rf-op-item-sub">${out ? T('หมด') : '฿' + money(CFPricing.minPriceOf(p))}</span>
                             </button>`;
-                        }).join('') : '<div class="rf-op-empty">ไม่พบเมนู</div>'}
+                        }).join('') : `<div class="rf-op-empty">${T('ไม่พบเมนู')}</div>`}
                     </div>
                 </section>
                 <aside class="rf-op-cart">
-                    <div class="rf-op-cart-head">รายการที่จะสั่ง <span>${st.cart.reduce((s, l) => s + l.qty, 0)} ชิ้น</span></div>
+                    <div class="rf-op-cart-head">${T('รายการที่จะสั่ง')} <span>${T('{n} ชิ้น', { n: st.cart.reduce((s, l) => s + l.qty, 0) })}</span></div>
                     <div class="rf-op-lines">
                         ${st.cart.length ? st.cart.map((l, i) => {
                             const p = prod(l.productId) || {};
-                            const mods = l.mods.map((m) => m.shortLabel || m.label).join(' · ');
+                            const mods = l.mods.map(modName).join(' · ');
                             return `<div class="rf-op-line">
                                 <div class="rf-op-line-main">
-                                    <b>${esc(p.nameTh)}${SERVE[l.serveType] ? ' (' + SERVE[l.serveType] + ')' : ''}</b>
+                                    <b>${esc(nm(p))}${serveName(l.serveType) ? ' (' + esc(serveName(l.serveType)) + ')' : ''}</b>
                                     ${mods ? `<small>${esc(mods)}</small>` : ''}
                                 </div>
                                 <div class="rf-op-qty">
-                                    <button type="button" data-act="dec" data-i="${i}" aria-label="ลดจำนวน">−</button>
+                                    <button type="button" data-act="dec" data-i="${i}" aria-label="${T('ลดจำนวน')}">−</button>
                                     <span>${l.qty}</span>
-                                    <button type="button" data-act="inc" data-i="${i}" aria-label="เพิ่มจำนวน">+</button>
+                                    <button type="button" data-act="inc" data-i="${i}" aria-label="${T('เพิ่มจำนวน')}">+</button>
                                 </div>
                                 <div class="rf-op-line-price">฿${money(lineTotal(l))}</div>
                             </div>`;
-                        }).join('') : '<div class="rf-op-empty">ยังไม่มีรายการ — แตะเมนูเพื่อเพิ่ม</div>'}
+                        }).join('') : `<div class="rf-op-empty">${T('ยังไม่มีรายการ — แตะเมนูเพื่อเพิ่ม')}</div>`}
                     </div>
                     ${opts.extraHtml ? `<div class="rf-op-extra">${opts.extraHtml()}</div>` : ''}
                     ${st.msg ? `<div class="rf-op-msg" role="alert">${esc(st.msg)}</div>` : ''}
                     <div class="rf-op-foot">
-                        <div class="rf-op-total"><span>รวม</span><b>฿${money(total())}</b></div>
+                        <div class="rf-op-total"><span>${T('รวม')}</span><b>฿${money(total())}</b></div>
                         <button type="button" class="rf-op-submit" data-act="submit"
                                 ${!st.cart.length || st.busy ? 'disabled' : ''}>
-                            ${st.busy ? 'กำลังส่ง…' : esc(opts.submitLabel || 'ส่งรายการ')}
+                            ${st.busy ? T('กำลังส่ง…') : esc(submitLabel())}
                         </button>
                     </div>
                 </aside>
@@ -110,37 +124,40 @@
             const serves = CFPricing.serveTypesOf(p);
             const price = (CFPricing.unitPriceOf(p, s.serveType, s.mods) || 0) * s.qty;
             const problems = CFRulesCore.validate(s.serveType, p.categoryId, s.mods, D());
+            // ข้อความจากกฎเป็นไทยเสมอ — กรณีที่เจอบ่อยสุด (ยังไม่ได้เลือกกลุ่มบังคับ) แปลเองตามภาษา
+            const missingG = groups.find((g) => g.required && !s.mods.some((m) => m.groupId === g.id));
+            const problem = !problems.length ? '' : missingG ? T('ต้องเลือก "{g}"', { g: nm(missingG) }) : problems[0];
             return `
-            <div class="rf-op-sheet" role="dialog" aria-modal="true" aria-label="${esc(p.nameTh)}">
+            <div class="rf-op-sheet" role="dialog" aria-modal="true" aria-label="${esc(nm(p))}">
                 <div class="rf-op-sheet-card">
                     <div class="rf-op-sheet-head">
-                        <div><b>${esc(p.nameTh)}</b>${p.nameEn ? `<small>${esc(p.nameEn)}</small>` : ''}</div>
-                        <button type="button" class="rf-op-x" data-act="close" aria-label="ปิด">ปิด</button>
+                        <div><b>${esc(nm(p))}</b>${p.nameEn ? `<small>${esc(lang() === 'en' ? p.nameTh : p.nameEn)}</small>` : ''}</div>
+                        <button type="button" class="rf-op-x" data-act="close" aria-label="${T('ปิด')}">${T('ปิด')}</button>
                     </div>
                     <div class="rf-op-sheet-body">
-                        ${serves.length > 1 ? `<div class="rf-op-group"><div class="rf-op-group-name">แบบ</div>
+                        ${serves.length > 1 ? `<div class="rf-op-group"><div class="rf-op-group-name">${T('แบบ')}</div>
                             <div class="rf-op-opts">${serves.map((k) => `<button type="button"
                                 class="rf-op-opt ${k === s.serveType ? 'is-on' : ''}" data-act="serve" data-id="${k}">
-                                ${SERVE[k] || 'ปกติ'} · ฿${money(CFPricing.priceOf(p, k))}</button>`).join('')}</div></div>` : ''}
+                                ${esc(serveName(k) || T('ปกติ'))} · ฿${money(CFPricing.priceOf(p, k))}</button>`).join('')}</div></div>` : ''}
                         ${groups.map((g) => `<div class="rf-op-group">
-                            <div class="rf-op-group-name">${esc(g.nameTh)}
-                                ${g.required ? '<span class="rf-op-req">ต้องเลือก</span>' : ''}
-                                ${g.type === 'MULTI' ? '<span class="rf-op-tag">เลือกได้หลายอย่าง</span>' : ''}</div>
+                            <div class="rf-op-group-name">${esc(nm(g))}
+                                ${g.required ? `<span class="rf-op-req">${T('ต้องเลือก')}</span>` : ''}
+                                ${g.type === 'MULTI' ? `<span class="rf-op-tag">${T('เลือกได้หลายอย่าง')}</span>` : ''}</div>
                             <div class="rf-op-opts">${CFRulesCore.optionsOf(g.id, D()).map((o) => {
                                 const on = s.mods.some((m) => m.optionId === o.id);
                                 return `<button type="button" class="rf-op-opt ${on ? 'is-on' : ''}"
                                     data-act="opt" data-g="${esc(g.id)}" data-id="${esc(o.id)}" data-multi="${g.type === 'MULTI' ? 1 : 0}">
-                                    ${esc(o.nameTh)}${o.priceDelta ? ` +฿${money(o.priceDelta)}` : ''}</button>`;
+                                    ${esc(nm(o))}${o.priceDelta ? ` +฿${money(o.priceDelta)}` : ''}</button>`;
                             }).join('')}</div></div>`).join('')}
-                        <div class="rf-op-group rf-op-group-qty"><div class="rf-op-group-name">จำนวน</div>
+                        <div class="rf-op-group rf-op-group-qty"><div class="rf-op-group-name">${T('จำนวน')}</div>
                             <div class="rf-op-qty is-big">
-                                <button type="button" data-act="sdec" aria-label="ลดจำนวน">−</button><span>${s.qty}</span>
-                                <button type="button" data-act="sinc" aria-label="เพิ่มจำนวน">+</button></div></div>
+                                <button type="button" data-act="sdec" aria-label="${T('ลดจำนวน')}">−</button><span>${s.qty}</span>
+                                <button type="button" data-act="sinc" aria-label="${T('เพิ่มจำนวน')}">+</button></div></div>
                     </div>
                     <div class="rf-op-sheet-foot">
-                        ${problems.length ? `<div class="rf-op-msg">${esc(problems[0])}</div>` : ''}
+                        ${problem ? `<div class="rf-op-msg">${esc(problem)}</div>` : ''}
                         <button type="button" class="rf-op-submit" data-act="add" ${problems.length ? 'disabled' : ''}>
-                            เพิ่มลงรายการ · ฿${money(price)}</button>
+                            ${T('เพิ่มลงรายการ · ฿{amt}', { amt: money(price) })}</button>
                     </div>
                 </div>
             </div>`;
@@ -183,7 +200,7 @@
                 const ok = await opts.onSubmit(st.cart.map((l) => Object.assign({}, l, { mods: l.mods.slice() })), total());
                 if (ok) st.cart = [];
             } catch (err) {
-                st.msg = (err && err.message) || 'ส่งรายการไม่สำเร็จ';
+                st.msg = (err && err.message) || T('ส่งรายการไม่สำเร็จ');
             } finally {
                 st.busy = false; render();
             }

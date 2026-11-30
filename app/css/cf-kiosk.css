@@ -626,6 +626,19 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 1.1); font-weight: 700; pointer-events: none;
 }
 
+/* ปุ่มเปลี่ยนภาษา (P5) — อยู่ขวาสุดของแถบหัวทุกหน้า · หน้าแรกลอยมุมขวาบน
+   เขียนชื่อภาษาปลายทางด้วยภาษานั้นเอง ("English" / "ภาษาไทย") คนที่อ่านอีกภาษาไม่ออกก็หาเจอ */
+.cfk-lang {
+    display: inline-flex; align-items: center; gap: calc(var(--u) * .6); flex-shrink: 0;
+    min-height: calc(var(--u) * 4.8); padding: 0 calc(var(--u) * 1.4);
+    border: 0.8px solid var(--brand-border); border-radius: var(--r); background: #fff;
+    font: 600 calc(var(--u) * 1.4) var(--font-main); color: #111; cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+}
+.cfk-lang:hover { border-color: var(--primary); }
+.cfk-lang svg { width: calc(var(--u) * 2); height: calc(var(--u) * 2); }
+.cfk-lang.is-float { position: absolute; top: calc(var(--u) * 2); right: calc(var(--u) * 2); z-index: 5; }
+
 /* เน็ตหลุด (P4) — แถบบางติดขอบบนของจอ ดันเนื้อหาลงแทนการทับหัวหน้า
    ลูกค้ายังเลือกเมนูต่อได้ จึงเป็นแถบบอก ไม่ใช่ม่านกั้น */
 .cfk-offline {

@@ -212,6 +212,8 @@ const DashPage = {
                         const el = document.getElementById(pre + k);
                         if (el) { el.disabled = true; el.title = 'ส่วนกลางล็อกไว้'; }
                     });
+                    const bar = document.getElementById('ks-' + k);
+                    if (bar) bar.querySelectorAll('button').forEach((b) => { b.disabled = true; b.title = 'ส่วนกลางล็อกไว้'; });
                 });
             },
         });
@@ -225,7 +227,7 @@ const DashPage = {
 
     kioskSettingsHtml() {
         const d = this._kd;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr/.test(k));
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr|^voice|^defaultLang/.test(k));
         const lockNote = locked.length ? `
             <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
                 <i data-lucide="lock" class="icon-sm"></i>
@@ -244,6 +246,15 @@ const DashPage = {
             <div class="sip-field">
                 <label class="sip-label">${label}</label>
                 <input class="sip-input" id="kn-${key}" type="number" min="5" step="5" value="${d[key]}">
+            </div>`;
+        // ปุ่มเลือกหนึ่งค่า (P5) — ใช้ซ้ำได้ทุกคีย์แบบ oneOf
+        const seg = (key, label, opts) => `
+            <div class="sip-field">
+                <label class="sip-label">${label}</label>
+                <div class="ds-segbar" id="ks-${key}">
+                    ${opts.map(([v, l]) => `<button type="button" class="ds-seg ${d[key] === v ? 'active' : ''}"
+                        data-v="${v}" onclick="DashPage.kSeg('${key}','${v}')">${l}</button>`).join('')}
+                </div>
             </div>`;
 
         return lockNote + `
@@ -356,6 +367,16 @@ const DashPage = {
                 </div>
             </div>
 
+            <div class="ds-section-label">ภาษาและเสียง</div>
+            ${seg('defaultLang', 'ภาษาเริ่มต้นบนจอลูกค้า', [['th', 'ไทย'], ['en', 'English']])}
+            <div class="ds-note" style="margin:-4px 0 10px">ลูกค้ากดปุ่ม English / ภาษาไทย ที่มุมจอเปลี่ยนเองได้ · กลับเป็นค่านี้เมื่อเริ่มลูกค้าคนใหม่</div>
+            ${tg('voiceEnabled', 'เสียงบอกขั้นตอน', 'บทพูดและชื่อไฟล์เสียงอยู่ใน docs/VOICE_SCRIPT.md · ยังไม่มีไฟล์ใช้เสียงสังเคราะห์ของเครื่องแทน')}
+            ${num('voiceVolume', 'ระดับเสียง (0–100%)')}
+            ${tg('voiceFollowLang', 'เสียงพูดตามภาษาที่ลูกค้าเลือก (ปิด = พูดภาษาเริ่มต้นเสมอ)')}
+            ${tg('voiceTts', 'ยังไม่มีไฟล์เสียง: ใช้เสียงสังเคราะห์ของเครื่อง')}
+            ${tg('voiceInterrupt', 'กันเสียงซ้อน: เสียงใหม่ตัดเสียงเก่าทันที (ปิด = รอเสียงเก่าจบก่อน)')}
+            ${seg('voiceCallLangs', 'ภาษาเรียกคิวบนจอแสดงคิว', [['TH', 'ไทย'], ['TH_EN', 'ไทย + อังกฤษ'], ['EN', 'English']])}
+
             <div class="ds-section-label">เวลา</div>
             ${num('kioskIdleSec', 'กลับหน้าแรกเมื่อไม่มีการใช้งาน (วินาที)')}
             ${num('kioskDoneSec', 'ปิดหน้าสรุปออเดอร์อัตโนมัติ (วินาที)')}
@@ -368,6 +389,10 @@ const DashPage = {
             </div>`;
     },
 
+    kSeg(key, v) {
+        this._kd[key] = v;
+        document.querySelectorAll('#ks-' + key + ' .ds-seg').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
+    },
     kToggle(key) {
         this._kd[key] = this._kd[key] === false;
         document.getElementById('kt-' + key).classList.toggle('is-on', this._kd[key] !== false);
@@ -416,6 +441,8 @@ const DashPage = {
             const el = document.getElementById('kn-' + k);
             if (el) { const n = parseInt(el.value, 10); if (!isNaN(n) && n > 0) d[k] = n; }
         });
+        const vol = document.getElementById('kn-voiceVolume');
+        if (vol) { const n = parseInt(vol.value, 10); if (!isNaN(n)) d.voiceVolume = Math.max(0, Math.min(100, n)); }
         // ฐานข้อมูลที่เปิดค้างมาจากรุ่นก่อนอาจมี kioskDiningStep อยู่ — ลบทิ้งทั้งสองที่
         // ไม่งั้นค่าเก่ายังนั่งอยู่ในฐานข้อมูลและไปโผล่ในตัวแปลงค่าเวลาคีย์ใหม่หาย
         d.kioskDiningMode = CF_DINING_MODE(d);
@@ -438,7 +465,9 @@ const DashPage = {
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
                 .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode',
                          'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl',
-                         'payBeamQr', 'payBoltCard', 'payStaticQr', 'staticQrOnlyWhenOffline', 'payCash']);
+                         'payBeamQr', 'payBoltCard', 'payStaticQr', 'staticQrOnlyWhenOffline', 'payCash',
+                         'defaultLang', 'voiceEnabled', 'voiceVolume', 'voiceFollowLang', 'voiceTts',
+                         'voiceInterrupt', 'voiceCallLangs']);
             const locked = new Set(this.lockedKeys());
             const patch = {};
             // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา

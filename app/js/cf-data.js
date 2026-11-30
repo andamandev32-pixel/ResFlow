@@ -64,47 +64,47 @@ function CF_SEED(now) {
        สุกี้จานเดียว: พ่อครัวตัดสินใจจาก "แบบ" กับ "เส้น" ก่อนอย่างอื่น
        ลำดับกลุ่ม (sort ของกฎ) = ลำดับที่ขึ้นบนสลิปครัว — เซิร์ฟเวอร์เรียงให้ตามนี้เสมอ */
     const modifierGroups = [
-        { id: 'MG-STYLE',  nameTh: 'แบบ',            type: 'SINGLE', required: true },
-        { id: 'MG-NOODLE', nameTh: 'เส้น',            type: 'SINGLE', required: true },
-        { id: 'MG-SAUCE',  nameTh: 'น้ำจิ้ม',          type: 'SINGLE', required: true },
-        { id: 'MG-SIZE',   nameTh: 'ขนาด',           type: 'SINGLE', required: false },
-        { id: 'MG-ADD',    nameTh: 'เพิ่ม',            type: 'MULTI',  required: false },
-        { id: 'MG-NO',     nameTh: 'ไม่ใส่',           type: 'MULTI',  required: false },
-        { id: 'MG-SWEET',  nameTh: 'ระดับความหวาน',   type: 'SINGLE', required: true },
-        { id: 'MG-ICE',    nameTh: 'น้ำแข็ง',         type: 'SINGLE', required: true },
+        { id: 'MG-STYLE',  nameTh: 'แบบ', nameEn: 'Style',            type: 'SINGLE', required: true },
+        { id: 'MG-NOODLE', nameTh: 'เส้น', nameEn: 'Noodles',            type: 'SINGLE', required: true },
+        { id: 'MG-SAUCE',  nameTh: 'น้ำจิ้ม', nameEn: 'Dipping sauce',          type: 'SINGLE', required: true },
+        { id: 'MG-SIZE',   nameTh: 'ขนาด', nameEn: 'Size',           type: 'SINGLE', required: false },
+        { id: 'MG-ADD',    nameTh: 'เพิ่ม', nameEn: 'Add',            type: 'MULTI',  required: false },
+        { id: 'MG-NO',     nameTh: 'ไม่ใส่', nameEn: 'Without',           type: 'MULTI',  required: false },
+        { id: 'MG-SWEET',  nameTh: 'ระดับความหวาน', nameEn: 'Sweetness',   type: 'SINGLE', required: true },
+        { id: 'MG-ICE',    nameTh: 'น้ำแข็ง', nameEn: 'Ice',         type: 'SINGLE', required: true },
     ];
 
     const modifierOptions = [
-        { id: 'MO-ST-SOUP', groupId: 'MG-STYLE', nameTh: 'สุกี้น้ำ',  shortLabel: 'น้ำ',  priceDelta: 0, isDefault: true,  sort: 1 },
-        { id: 'MO-ST-DRY',  groupId: 'MG-STYLE', nameTh: 'สุกี้แห้ง', shortLabel: 'แห้ง', priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-ST-SOUP', groupId: 'MG-STYLE', nameTh: 'สุกี้น้ำ', nameEn: 'Suki soup',  shortLabel: 'น้ำ',  priceDelta: 0, isDefault: true,  sort: 1 },
+        { id: 'MO-ST-DRY',  groupId: 'MG-STYLE', nameTh: 'สุกี้แห้ง', nameEn: 'Dry suki', shortLabel: 'แห้ง', priceDelta: 0, isDefault: false, sort: 2 },
 
-        { id: 'MO-ND-GLASS', groupId: 'MG-NOODLE', nameTh: 'วุ้นเส้น',   shortLabel: 'วุ้นเส้น', priceDelta: 0, isDefault: true,  sort: 1 },
-        { id: 'MO-ND-EGG',   groupId: 'MG-NOODLE', nameTh: 'บะหมี่',     shortLabel: 'บะหมี่',   priceDelta: 0, isDefault: false, sort: 2 },
-        { id: 'MO-ND-NONE',  groupId: 'MG-NOODLE', nameTh: 'ไม่ใส่เส้น', shortLabel: 'ไม่เส้น',  priceDelta: 0, isDefault: false, sort: 3 },
+        { id: 'MO-ND-GLASS', groupId: 'MG-NOODLE', nameTh: 'วุ้นเส้น', nameEn: 'Glass noodles',   shortLabel: 'วุ้นเส้น', priceDelta: 0, isDefault: true,  sort: 1 },
+        { id: 'MO-ND-EGG',   groupId: 'MG-NOODLE', nameTh: 'บะหมี่', nameEn: 'Egg noodles',     shortLabel: 'บะหมี่',   priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-ND-NONE',  groupId: 'MG-NOODLE', nameTh: 'ไม่ใส่เส้น', nameEn: 'No noodles', shortLabel: 'ไม่เส้น',  priceDelta: 0, isDefault: false, sort: 3 },
 
-        { id: 'MO-SC-NO',   groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มไม่เผ็ด',  shortLabel: 'ไม่เผ็ด',  priceDelta: 0, isDefault: false, sort: 1 },
-        { id: 'MO-SC-MILD', groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดน้อย', shortLabel: 'เผ็ดน้อย', priceDelta: 0, isDefault: true,  sort: 2 },
-        { id: 'MO-SC-MID',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดกลาง', shortLabel: 'เผ็ดกลาง', priceDelta: 0, isDefault: false, sort: 3 },
-        { id: 'MO-SC-HOT',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดมาก',  shortLabel: 'เผ็ดมาก',  priceDelta: 0, isDefault: false, sort: 4 },
+        { id: 'MO-SC-NO',   groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มไม่เผ็ด', nameEn: 'Not spicy',  shortLabel: 'ไม่เผ็ด',  priceDelta: 0, isDefault: false, sort: 1 },
+        { id: 'MO-SC-MILD', groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดน้อย', nameEn: 'Mild', shortLabel: 'เผ็ดน้อย', priceDelta: 0, isDefault: true,  sort: 2 },
+        { id: 'MO-SC-MID',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดกลาง', nameEn: 'Medium spicy', shortLabel: 'เผ็ดกลาง', priceDelta: 0, isDefault: false, sort: 3 },
+        { id: 'MO-SC-HOT',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดมาก', nameEn: 'Very spicy',  shortLabel: 'เผ็ดมาก',  priceDelta: 0, isDefault: false, sort: 4 },
 
-        { id: 'MO-SZ-N', groupId: 'MG-SIZE', nameTh: 'ธรรมดา', shortLabel: 'ธรรมดา', priceDelta: 0,  isDefault: true,  sort: 1 },
-        { id: 'MO-SZ-L', groupId: 'MG-SIZE', nameTh: 'พิเศษ',  shortLabel: 'พิเศษ',  priceDelta: 20, isDefault: false, sort: 2 },
+        { id: 'MO-SZ-N', groupId: 'MG-SIZE', nameTh: 'ธรรมดา', nameEn: 'Regular', shortLabel: 'ธรรมดา', priceDelta: 0,  isDefault: true,  sort: 1 },
+        { id: 'MO-SZ-L', groupId: 'MG-SIZE', nameTh: 'พิเศษ', nameEn: 'Large',  shortLabel: 'พิเศษ',  priceDelta: 20, isDefault: false, sort: 2 },
 
-        { id: 'MO-AD-MEAT', groupId: 'MG-ADD', nameTh: 'เพิ่มเนื้อสัตว์', shortLabel: '+เนื้อ', priceDelta: 30, isDefault: false, sort: 1 },
-        { id: 'MO-AD-EGG',  groupId: 'MG-ADD', nameTh: 'เพิ่มไข่',       shortLabel: '+ไข่',   priceDelta: 10, isDefault: false, sort: 2 },
-        { id: 'MO-AD-VEG',  groupId: 'MG-ADD', nameTh: 'เพิ่มผัก',       shortLabel: '+ผัก',   priceDelta: 10, isDefault: false, sort: 3 },
+        { id: 'MO-AD-MEAT', groupId: 'MG-ADD', nameTh: 'เพิ่มเนื้อสัตว์', nameEn: 'Extra meat', shortLabel: '+เนื้อ', priceDelta: 30, isDefault: false, sort: 1 },
+        { id: 'MO-AD-EGG',  groupId: 'MG-ADD', nameTh: 'เพิ่มไข่', nameEn: 'Extra egg',       shortLabel: '+ไข่',   priceDelta: 10, isDefault: false, sort: 2 },
+        { id: 'MO-AD-VEG',  groupId: 'MG-ADD', nameTh: 'เพิ่มผัก', nameEn: 'Extra vegetables',       shortLabel: '+ผัก',   priceDelta: 10, isDefault: false, sort: 3 },
 
-        { id: 'MO-NO-EGG',   groupId: 'MG-NO', nameTh: 'ไม่ใส่ไข่',          shortLabel: 'ไม่ไข่',     priceDelta: 0, isDefault: false, sort: 1 },
-        { id: 'MO-NO-MG',    groupId: 'MG-NO', nameTh: 'ไม่ใส่ผักบุ้ง',      shortLabel: 'ไม่ผักบุ้ง', priceDelta: 0, isDefault: false, sort: 2 },
-        { id: 'MO-NO-HERB',  groupId: 'MG-NO', nameTh: 'ไม่ใส่ต้นหอมผักชี', shortLabel: 'ไม่ผักชี',   priceDelta: 0, isDefault: false, sort: 3 },
+        { id: 'MO-NO-EGG',   groupId: 'MG-NO', nameTh: 'ไม่ใส่ไข่', nameEn: 'No egg',          shortLabel: 'ไม่ไข่',     priceDelta: 0, isDefault: false, sort: 1 },
+        { id: 'MO-NO-MG',    groupId: 'MG-NO', nameTh: 'ไม่ใส่ผักบุ้ง', nameEn: 'No morning glory',      shortLabel: 'ไม่ผักบุ้ง', priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-NO-HERB',  groupId: 'MG-NO', nameTh: 'ไม่ใส่ต้นหอมผักชี', nameEn: 'No spring onion / coriander', shortLabel: 'ไม่ผักชี',   priceDelta: 0, isDefault: false, sort: 3 },
 
-        { id: 'MO-S0',   groupId: 'MG-SWEET', nameTh: 'หวาน 0%',   shortLabel: 'ห.0%',   priceDelta: 0, isDefault: false, sort: 1 },
-        { id: 'MO-S50',  groupId: 'MG-SWEET', nameTh: 'หวาน 50%',  shortLabel: 'ห.50%',  priceDelta: 0, isDefault: false, sort: 2 },
-        { id: 'MO-S100', groupId: 'MG-SWEET', nameTh: 'หวาน 100%', shortLabel: 'ห.100%', priceDelta: 0, isDefault: true,  sort: 3 },
+        { id: 'MO-S0',   groupId: 'MG-SWEET', nameTh: 'หวาน 0%', nameEn: 'Sweet 0%',   shortLabel: 'ห.0%',   priceDelta: 0, isDefault: false, sort: 1 },
+        { id: 'MO-S50',  groupId: 'MG-SWEET', nameTh: 'หวาน 50%', nameEn: 'Sweet 50%',  shortLabel: 'ห.50%',  priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-S100', groupId: 'MG-SWEET', nameTh: 'หวาน 100%', nameEn: 'Sweet 100%', shortLabel: 'ห.100%', priceDelta: 0, isDefault: true,  sort: 3 },
 
-        { id: 'MO-I-N',  groupId: 'MG-ICE',   nameTh: 'น้ำแข็งปกติ',      shortLabel: 'นข.ปกติ', priceDelta: 0, isDefault: true,  sort: 1 },
-        { id: 'MO-I-L',  groupId: 'MG-ICE',   nameTh: 'น้ำแข็งน้อย',      shortLabel: 'นข.น้อย', priceDelta: 0, isDefault: false, sort: 2 },
-        { id: 'MO-I-S',  groupId: 'MG-ICE',   nameTh: 'แยกน้ำ / น้ำแข็ง', shortLabel: 'แยกนข.',  priceDelta: 0, isDefault: false, sort: 3 },
+        { id: 'MO-I-N',  groupId: 'MG-ICE',   nameTh: 'น้ำแข็งปกติ', nameEn: 'Regular ice',      shortLabel: 'นข.ปกติ', priceDelta: 0, isDefault: true,  sort: 1 },
+        { id: 'MO-I-L',  groupId: 'MG-ICE',   nameTh: 'น้ำแข็งน้อย', nameEn: 'Less ice',      shortLabel: 'นข.น้อย', priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-I-S',  groupId: 'MG-ICE',   nameTh: 'แยกน้ำ / น้ำแข็ง', nameEn: 'Ice on the side', shortLabel: 'แยกนข.',  priceDelta: 0, isDefault: false, sort: 3 },
     ];
 
     /**

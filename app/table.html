@@ -21,6 +21,7 @@
     <script src="../shared/cf-consts.js"></script>
     <script src="../shared/cf-pricing.js"></script>
     <script src="../shared/cf-rules.js"></script>
+    <script src="../shared/rf-i18n.js"></script>
     <script src="js/rf-order-panel.js"></script>
 </head>
 <body class="rf-tp">
@@ -31,6 +32,7 @@
         <b id="tpShop">กำลังโหลด…</b>
         <span id="tpTable"></span>
     </div>
+    <button type="button" class="rf-tp-lang" id="tpLang" onclick="TablePage.toggleLang()" aria-label="เปลี่ยนภาษา / Change language">English</button>
     <button type="button" class="rf-tp-bill" id="tpBillBtn" onclick="TablePage.requestBill()" hidden>เรียกเก็บเงิน</button>
 </header>
 

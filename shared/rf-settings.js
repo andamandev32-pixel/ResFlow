@@ -90,6 +90,15 @@
         kioskIdleSec:         { label: 'กลับหน้าแรกเมื่อไม่มีคนใช้ (วินาที)', def: 90, check: int(20, 600), layers: ALL },
         kioskOfflineWaitSec:  { label: 'เน็ตหลุดตอนกดชำระ: รอส่งออเดอร์นานสุด (วินาที)', def: 90, check: int(20, 600), layers: ALL },
         kioskDoneSec:         { label: 'ปิดหน้าสรุปออเดอร์ (วินาที)', def: 12, check: int(3, 120), layers: ALL },
+
+        /* ── ภาษาและเสียง (P5) ── ระดับเสียงตั้งต่อเครื่องได้ (คีออสก์ใกล้ทางเดินต้องเบากว่า) */
+        defaultLang:          { label: 'ภาษาเริ่มต้นบนจอลูกค้า', def: 'th', check: oneOf('th', 'en'), layers: ALL },
+        voiceEnabled:         { label: 'เสียงบอกขั้นตอน', def: true, check: bool, layers: ALL },
+        voiceVolume:          { label: 'ระดับเสียง (%)', def: 80, check: int(0, 100), layers: ALL },
+        voiceFollowLang:      { label: 'เสียงพูดตามภาษาที่ลูกค้าเลือก', def: true, check: bool, layers: ALL },
+        voiceTts:             { label: 'ยังไม่มีไฟล์เสียง: ใช้เสียงสังเคราะห์ของเครื่อง', def: true, check: bool, layers: ALL },
+        voiceInterrupt:       { label: 'กันเสียงซ้อน: เสียงใหม่ตัดเสียงเก่า', def: true, check: bool, layers: ALL },
+        voiceCallLangs:       { label: 'ภาษาเรียกคิวบนจอแสดงคิว', def: 'TH_EN', check: oneOf('TH', 'EN', 'TH_EN'), layers: ALL },
     };
 
     /** คีย์ที่เป็นข้อมูลสาขา (ตาราง branch) ไม่ใช่ค่าตั้ง — ทะเบียนนี้ไม่ดูแล */

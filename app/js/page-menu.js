@@ -536,6 +536,10 @@ const MenuPage = {
                 <input class="sip-input" id="gName" value="${e(g.nameTh)}">
             </div>
             <div class="sip-field">
+                <label class="sip-label" for="gNameEn">ชื่อกลุ่มภาษาอังกฤษ <span class="text-muted">(ลูกค้าที่เลือก English เห็น · ว่างได้)</span></label>
+                <input class="sip-input" id="gNameEn" value="${e(g.nameEn || '')}" maxlength="80">
+            </div>
+            <div class="sip-field">
                 <label class="sip-label">รูปแบบการเลือก</label>
                 <div class="ds-segbar" id="gTypeBar">
                     <button type="button" class="ds-seg ${g.type === 'SINGLE' ? 'active' : ''}"
@@ -554,10 +558,12 @@ const MenuPage = {
             <div class="ds-section-label">ตัวเลือกในกลุ่ม</div>
             <div class="table-responsive">
                 <table class="data-table compact">
-                    <thead><tr><th>ชื่อ</th><th>ตัวย่อ</th><th class="cf-right">+ราคา</th><th>ค่าเริ่มต้น</th></tr></thead>
+                    <thead><tr><th>ชื่อ</th><th>ภาษาอังกฤษ</th><th>ตัวย่อ</th><th class="cf-right">+ราคา</th><th>ค่าเริ่มต้น</th></tr></thead>
                     <tbody>
                         ${opts.map((o) => `<tr>
                             <td class="td-name">${e(o.nameTh)}</td>
+                            <td><input class="sip-input" data-opt-en="${e(o.id)}" value="${e(o.nameEn || '')}"
+                                       maxlength="80" aria-label="ชื่อภาษาอังกฤษของ ${e(o.nameTh)}" style="min-width:140px"></td>
                             <td class="td-sub">${e(o.shortLabel)}</td>
                             <td class="cf-right cf-money">${o.priceDelta ? '+' + o.priceDelta : '—'}</td>
                             <td>${o.isDefault ? '<span class="sip-chip sip-chip-success">ค่าเริ่มต้น</span>' : ''}</td>
@@ -590,6 +596,9 @@ const MenuPage = {
         const name = document.getElementById('gName').value.trim();
         const type = this._groupType;
         const req = this._groupRequired;
+        const nameEn = (document.getElementById('gNameEn') || { value: '' }).value.trim();
+        const options = Array.from(document.querySelectorAll('[data-opt-en]'))
+            .map((el) => ({ id: el.dataset.optEn, nameEn: el.value.trim() }));
 
         if (!name) { showToast('ต้องระบุชื่อกลุ่ม', 'error'); return; }
 
@@ -602,7 +611,7 @@ const MenuPage = {
 
         if (CFStore.mode === 'api') {
             CFStore.cmd('patch', '/api/modifier-groups/' + encodeURIComponent(id),
-                { nameTh: name, type, required: req })
+                { nameTh: name, nameEn, type, required: req, options })
                 .then(done)
                 .catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000));
             return;
@@ -611,6 +620,8 @@ const MenuPage = {
         CFStore.mutate((db) => {
             const g = db.modifierGroups.find((x) => x.id === id);
             g.nameTh = name;
+            g.nameEn = nameEn;
+            options.forEach((x) => { const o = db.modifierOptions.find((y) => y.id === x.id); if (o) o.nameEn = x.nameEn; });
             if (type != null) g.type = type;
             if (req != null) g.required = req;
         }, 'group-save');

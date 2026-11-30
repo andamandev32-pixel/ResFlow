@@ -10,6 +10,7 @@
  *   ไม่มีชื่อลูกค้า ไม่มียอดเงิน
  */
 'use strict';
+const { effectiveSettings } = require('../settings');
 const { ApiError } = require('./orders');
 
 /** เรียงตามเวลาที่เข้าครัว — คิวที่สั่งก่อนต้องอยู่ก่อน ไม่ใช่เรียงตามเลข */
@@ -51,10 +52,17 @@ function registerDisplay(app, deps) {
         // ที่เพิ่งถูกเรียก ไม่ใช่ใบที่พร้อมมาตั้งแต่สิบนาทีที่แล้ว
         ready.sort((a, b) => new Date(b.since) - new Date(a.since));
 
+        // เสียงเรียกคิว (P5) — ค่าตั้งของจอเครื่องนี้ (ระดับเสียงตั้งรายเครื่องได้)
+        const { settings: s } = await effectiveSettings({ query }, branchId(), ctx.device ? ctx.device.id : null);
+
         return {
             shopName: branch ? branch.name_th : 'ResFlow',
             serverTime: new Date().toISOString(),
             preparing, ready,
+            voice: {
+                enabled: s.voiceEnabled !== false, volume: s.voiceVolume == null ? 80 : s.voiceVolume,
+                tts: s.voiceTts !== false, callLangs: s.voiceCallLangs || 'TH_EN',
+            },
         };
     }));
 

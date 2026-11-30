@@ -83,9 +83,9 @@ async function ruleData(c, branchId) {
           WHERE g.branch_id = $1`, [branchId])).rows;
     const r = (await c.query('SELECT * FROM modifier_rule WHERE branch_id = $1', [branchId])).rows;
     return {
-        modifierGroups: g.map((x) => ({ id: x.id, nameTh: x.name_th, type: x.type, required: x.required })),
+        modifierGroups: g.map((x) => ({ id: x.id, nameTh: x.name_th, nameEn: x.name_en || '', type: x.type, required: x.required })),
         modifierOptions: o.map((x) => ({
-            id: x.id, groupId: x.group_id, nameTh: x.name_th, shortLabel: x.short_label,
+            id: x.id, groupId: x.group_id, nameTh: x.name_th, nameEn: x.name_en || '', shortLabel: x.short_label,
             priceDelta: Number(x.price_delta), isDefault: x.is_default, sort: x.sort })),
         modifierRules: r.map((x) => ({
             id: x.id, serveType: x.serve_type, categoryId: x.category_id,

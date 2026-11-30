@@ -182,6 +182,8 @@ registerDisplay(app, { query, branchId: () => BRANCH_ID, helpers });
 const { registerTables } = require('./routes/tables');
 registerTables(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 const { registerCharges } = require('./routes/charges');
+const { registerVoice } = require('./routes/voice');
+registerVoice(app, { root: ROOT });
 registerCharges(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 
 /* ══════════════════════════════════════════════════════════════════ */

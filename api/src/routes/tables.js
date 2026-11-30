@@ -282,14 +282,19 @@ async function visitByToken(c, branchId, raw, opts) {
 async function tabSummary(c, orderId) {
     const o = (await c.query('SELECT id, order_no, status, total FROM cf_order WHERE id = $1', [orderId])).rows[0];
     const items = (await c.query(
-        `SELECT i.round_no, i.name_snapshot, i.qty, i.unit_price, i.item_status,
-                COALESCE((SELECT jsonb_agg(label ORDER BY sort) FROM order_item_modifier WHERE order_item_id = i.id), '[]') AS mods
-           FROM order_item i WHERE i.order_id = $1 AND i.item_status <> 'VOID'
+        `SELECT i.round_no, i.name_snapshot, p.name_en, i.qty, i.unit_price, i.item_status,
+                COALESCE((SELECT jsonb_agg(label ORDER BY sort) FROM order_item_modifier WHERE order_item_id = i.id), '[]') AS mods,
+                -- ชื่ออังกฤษ (P5) สำหรับลูกค้าที่เลือก English · ไม่มีคำแปลใช้ชื่อไทยที่บันทึกไว้
+                COALESCE((SELECT jsonb_agg(COALESCE(mo.name_en, m.label) ORDER BY m.sort)
+                            FROM order_item_modifier m LEFT JOIN modifier_option mo ON mo.id = m.option_id
+                           WHERE m.order_item_id = i.id), '[]') AS mods_en
+           FROM order_item i LEFT JOIN product p ON p.id = i.product_id
+          WHERE i.order_id = $1 AND i.item_status <> 'VOID'
           ORDER BY i.line_no`, [orderId])).rows;
     return {
         orderId: o.id, orderNo: o.order_no, status: o.status, total: Number(o.total),
-        items: items.map((i) => ({ round: i.round_no, name: i.name_snapshot, qty: i.qty,
-            unitPrice: Number(i.unit_price), status: i.item_status, mods: i.mods })),
+        items: items.map((i) => ({ round: i.round_no, name: i.name_snapshot, nameEn: i.name_en || '', qty: i.qty,
+            unitPrice: Number(i.unit_price), status: i.item_status, mods: i.mods, modsEn: i.mods_en })),
     };
 }
 

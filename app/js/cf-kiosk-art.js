@@ -365,6 +365,7 @@ const CFKioskArt = {
         next:     '<path d="m9 18 6-6-6-6"/>',
         store:    '<path d="M3 9 5 3h14l2 6"/><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9Z"/><path d="M9 21v-6h6v6"/>',
         card:     '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+        globe:    '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
         tap:      '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M2 8a6 6 0 0 1 3-3M1 12a9 9 0 0 1 4-7"/>',
     },
 

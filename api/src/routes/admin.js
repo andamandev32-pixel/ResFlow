@@ -277,12 +277,24 @@ function registerAdmin(app, deps) {
             await assertBranchOwned(c, 'modifier_group', req.params.id, branchId(), 'กลุ่มตัวเลือก');
             const r = await c.query(
                 `UPDATE modifier_group SET name_th = $3,
-                        type = COALESCE($4, type), required = COALESCE($5, required)
+                        type = COALESCE($4, type), required = COALESCE($5, required),
+                        name_en = CASE WHEN $6::boolean THEN NULLIF($7, '') ELSE name_en END
                   WHERE id = $1 AND branch_id = $2 RETURNING id`,
                 [req.params.id, branchId(), name,
                  b.type === 'SINGLE' || b.type === 'MULTI' ? b.type : null,
-                 typeof b.required === 'boolean' ? b.required : null]);
+                 typeof b.required === 'boolean' ? b.required : null,
+                 typeof b.nameEn === 'string', String(b.nameEn || '').trim().slice(0, 80)]);
             if (!r.rows.length) throw new ApiError(404, 'ไม่พบกลุ่มตัวเลือก');
+            // ชื่ออังกฤษของตัวเลือก (P5) — แก้เฉพาะตัวเลือกที่อยู่ในกลุ่มนี้จริง
+            if (Array.isArray(b.options)) {
+                for (const o of b.options.slice(0, 50)) {
+                    if (!o || typeof o.id !== 'string' || typeof o.nameEn !== 'string') continue;
+                    await c.query(
+                        `UPDATE modifier_option SET name_en = NULLIF($3, '') WHERE id = $1 AND group_id = $2`,
+                        [o.id, req.params.id, o.nameEn.trim().slice(0, 80)]);
+                    await touch(c, branchId(), 'modifierOptions', o.id, 'update');
+                }
+            }
             await audit(c, branchId(), {
                 eventType: 'PRODUCT_UPDATE', actorKind: ctx.actorKind,
                 actorUserId: ctx.actorUserId, deviceId: ctx.deviceId, ip: ctx.ip,

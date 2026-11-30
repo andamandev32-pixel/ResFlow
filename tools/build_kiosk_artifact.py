@@ -40,9 +40,12 @@ JS_FILES = [
     ROOT / 'shared' / 'cf-flow.js',
     ROOT / 'shared' / 'cf-pricing.js',
     ROOT / 'shared' / 'cf-rules.js',
+    ROOT / 'shared' / 'rf-i18n.js',        # สองภาษา (P5)
+    ROOT / 'shared' / 'rf-voice-cues.js',  # บทเสียง — อาร์ติแฟกต์ไม่มีไฟล์เสียง ใช้เสียงสังเคราะห์
     APP / 'js' / 'cf-data.js',        # เมนูจริง หมวด กฎตัวเลือก ออเดอร์ตัวอย่าง
     APP / 'js' / 'cf-app.js',         # formatter + CFRules (กฎ §11)
     APP / 'js' / 'cf-orders.js',      # state machine §7 — ห้าม fork
+    APP / 'js' / 'rf-voice.js',
     APP / 'js' / 'cf-kiosk-art.js',
     APP / 'js' / 'cf-kiosk-core.js',
 ]

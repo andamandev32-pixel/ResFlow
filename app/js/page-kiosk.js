@@ -104,6 +104,15 @@ const KioskBoot = {
             onState: (st) => RFKioskCache.saveSession(st),
         });
         this.registerSw();
+        this.loadVoiceFiles();
+    },
+
+    /** ไฟล์เสียงที่ร้านอัดไว้ (P5) — ไม่รู้ก็ไม่เป็นไร ตัวเล่นจะลองไฟล์เองแล้วใช้เสียงสังเคราะห์แทน */
+    loadVoiceFiles() {
+        if (!window.RFVoice) return;
+        CFApi.get('/api/voice/files')
+            .then((r) => RFVoice.setAvailable(r.files))
+            .catch(() => { /* ออฟไลน์ตอนเปิด — service worker มีไฟล์ที่เคยเล่นแล้ว */ });
     },
 
     /**

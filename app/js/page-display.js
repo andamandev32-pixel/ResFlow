@@ -30,6 +30,7 @@ const DisplayPage = {
             await this.refresh();
             this.loadHighlights();
             this.start();
+            if (window.RFVoice) CFApi.get('/api/voice/files').then((r) => RFVoice.setAvailable(r.files)).catch(() => {});
         } catch (err) {
             if (err.status === 401) { this.showPair(); return; }
             this.showBoot('เชื่อมต่อไม่ได้', err.message || 'ติดต่อเซิร์ฟเวอร์ของร้านไม่ได้');
@@ -72,6 +73,7 @@ const DisplayPage = {
         const prevReady = new Set(this.state.ready.map((x) => x.orderNo));
 
         this.state.shopName = d.shopName;
+        this.state.voice = d.voice || null;
         this.state.preparing = d.preparing;
         this.state.ready = d.ready;
 
@@ -81,6 +83,7 @@ const DisplayPage = {
         if (fresh.length && this._booted) {
             fresh.forEach((x) => this.flash(x.orderNo));
             this.ding();
+            this.callOut(fresh.map((x) => x.orderNo));
         }
         this._booted = true;
     },
@@ -121,6 +124,24 @@ const DisplayPage = {
             osc.start(now + i * 0.18);
             osc.stop(now + i * 0.18 + 0.5);
         });
+    },
+
+    /**
+     * เรียกคิวด้วยเสียง (P5) — ต่อไฟล์ที่ร้านอัด: "ขอเชิญหมายเลข" + เอ ศูนย์ สาม ศูนย์ + "รับอาหารที่เคาน์เตอร์"
+     * ไฟล์ไม่ครบ → เสียงสังเคราะห์อ่านทั้งประโยค · ไม่มีทั้งคู่ → เหลือแค่กริ่งด้านบน
+     * หลายคิวพร้อมกันเรียกต่อกันตามลำดับ (ไม่ตัดกัน) · ไทยแล้วตามด้วยอังกฤษตามค่าตั้ง
+     */
+    callOut(nos) {
+        const v = this.state.voice;
+        if (!window.RFVoice || !v || !v.enabled) return;
+        // ไม่ต้องรอปุ่ม "เปิดเสียง" — Chrome ที่เปิดด้วย --autoplay-policy=no-user-gesture-required เล่นได้เลย
+        // ไม่มีแฟล็กและยังไม่มีคนกด เบราว์เซอร์จะปฏิเสธเงียบ ๆ (ไม่พัง)
+        const langs = v.callLangs === 'EN' ? ['en'] : v.callLangs === 'TH' ? ['th'] : ['th', 'en'];
+        nos.forEach((no) => langs.forEach((lang) => {
+            const seq = RFVoiceCues.callSequence(no) || [null];      // มีตัวอักษรที่ไม่ได้อัด → อ่านด้วยเสียงสังเคราะห์
+            RFVoice.playSeq(seq, { lang, volume: v.volume / 100, tts: v.tts, interrupt: false },
+                RFVoiceCues.callText(no, lang));
+        }));
     },
 
     async enableSound() {

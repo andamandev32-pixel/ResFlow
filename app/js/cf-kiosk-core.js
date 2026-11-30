@@ -22,6 +22,62 @@ const CFKiosk = {
     /** ASK | DINE_IN | TAKE_AWAY — ตัวแปลงค่าอยู่ใน cf-data.js เพื่อให้หลังบ้านอ่านตัวเดียวกัน */
     diningMode() { return CF_DINING_MODE(this.cfg()); },
 
+    /* ══════════════════════════════════════════════════════
+       ภาษา (P5) — ข้อความไทยในไฟล์นี้คือกุญแจของพจนานุกรม shared/rf-i18n.js
+       ไม่มีคำแปลก็แสดงไทย · เทสต์ rf-i18n ตรวจว่าทุกการเรียก this.t มีคำแปลอังกฤษ
+       ⚠️ ส่งข้อความเข้า this.t() เป็นตัวอักษรตรง ๆ เสมอ (ไม่ใช่ตัวแปร) ไม่งั้นเทสต์มองไม่เห็น
+       ══════════════════════════════════════════════════════ */
+    lang() { return this.state.lang === 'en' ? 'en' : 'th'; },
+    defaultLang() { return this.cfg().defaultLang === 'en' ? 'en' : 'th'; },
+    t(th, vars) {
+        if (window.RFI18n) return RFI18n.t(th, this.lang(), vars);
+        return String(th).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
+    },
+    /** ชื่อสินค้า/หมวด/ตัวเลือกตามภาษา · nm2 = บรรทัดรองอีกภาษา (ว่างถ้าไม่มี) */
+    nm(o) { return !o ? '' : (this.lang() === 'en' && o.nameEn ? o.nameEn : o.nameTh); },
+    nm2(o) { return !o ? '' : (this.lang() === 'en' ? (o.nameEn ? o.nameTh : '') : (o.nameEn || '')); },
+    serveLabel(k) { return RFI18n.t((CF_SERVE[k] || CF_SERVE.STD).label, this.lang()); },
+    serveShort(k) { const v = (CF_SERVE[k] || {}).short; return v ? RFI18n.t(v, this.lang()) : ''; },
+    modLabel(m) { const o = CFStore.byId('modifierOptions', m.optionId); return o ? this.nm(o) : m.label; },
+    setLang(l) { this.state.lang = l === 'en' ? 'en' : 'th'; this.render(); },
+    toggleLang() { this.setLang(this.lang() === 'en' ? 'th' : 'en'); },
+    langBtnHtml(cls) {
+        return `<button class="cfk-lang ${cls || ''}" onclick="event.stopPropagation();CFKiosk.toggleLang()"
+                    aria-label="เปลี่ยนภาษา / Change language">${CFKioskArt.icon('globe')}
+                    <span>${this.lang() === 'en' ? 'ภาษาไทย' : 'English'}</span></button>`;
+    },
+
+    /* ── เสียงบอกขั้นตอน (P5) — บทพูดอยู่ใน shared/rf-voice-cues.js ตัวเล่นคือ rf-voice.js ── */
+    voiceLang() { return this.cfg().voiceFollowLang === false ? this.defaultLang() : this.lang(); },
+    cue(id) {
+        const c = this.cfg();
+        if (!id || c.voiceEnabled === false || !window.RFVoice) return;
+        RFVoice.play(id, {
+            lang: this.voiceLang(),
+            volume: (c.voiceVolume == null ? 80 : c.voiceVolume) / 100,
+            tts: c.voiceTts !== false,
+            interrupt: c.voiceInterrupt !== false,
+        });
+    },
+    /** เสียงของแต่ละหน้า — เล่นตอนเข้าหน้าเท่านั้น ไม่เล่นซ้ำตอนวาดใหม่หรือย้อนกลับมา */
+    cueFor(name, params, prev) {
+        switch (name) {
+            case 'dining':   return prev === 'attract' ? 'welcome' : null;
+            case 'menu':     return prev === 'attract' ? 'welcome_menu' : prev === 'dining' ? 'menu' : null;
+            case 'cart':     return ['menu', 'item'].includes(prev) ? 'cart' : null;
+            case 'upsell':   return 'upsell';
+            case 'tag':      return 'tag';
+            case 'pay':      return 'pay';
+            case 'qr':       return this.useCam() ? 'qr_slip' : 'qr';
+            case 'beamqr':   return 'qr_beam';
+            case 'bolt':     return 'card';
+            case 'sending':  return 'sending';
+            case 'sendfail': return 'sendfail';
+            case 'done':     return { PAID: 'paid', CASH: 'pay_counter', REVIEW: 'review', TIMEOUT: 'staff' }[(params && params.kind) || 'CASH'] || null;
+            default:         return null;
+        }
+    },
+
     state: {
         screen: 'attract', stack: [],
         dining: null, cat: null, cart: [], line: null,
@@ -36,6 +92,7 @@ const CFKiosk = {
     boot(o) {
         this.opts = Object.assign(this.opts, o || {});
         this.state.deviceId = this.opts.deviceId || 'KIOSK-01';
+        this.state.lang = this.defaultLang();
         window.CF_DEVICE_ID = this.state.deviceId;
 
         // คีออสก์ไม่โหลด ds-toast.js / ds-icons.js — ต่อสายให้ของที่ใช้ร่วมกันเรียกได้
@@ -87,7 +144,7 @@ const CFKiosk = {
     snapshotState() {
         const st = this.state;
         return {
-            v: 1, at: Date.now(), screen: st.screen,
+            v: 1, at: Date.now(), screen: st.screen, lang: this.lang(),
             dining: st.dining, cart: st.cart, tableLabel: st.tableLabel || null,
             orderId: st.orderId || null, charge: st.charge || null,
             pending: st.pending || null, clientUuid: this._clientUuid || null,
@@ -110,6 +167,7 @@ const CFKiosk = {
         const st = this.state;
         st.dining = r.dining || null;
         st.tableLabel = r.tableLabel || null;
+        if (r.lang) st.lang = r.lang === 'en' ? 'en' : 'th';
         st.stack = [];
         if (r.pending && r.pending.cart && r.pending.cart.length) {
             st.pending = r.pending;
@@ -143,10 +201,12 @@ const CFKiosk = {
         this.online = !!on;
         document.body.classList.toggle('cfk-is-offline', !this.online);
         if (this.online && !was && this.state.screen === 'sending') this.retryPending();
+        // บอกลูกค้าที่กำลังใช้อยู่ครั้งเดียวต่อการหลุด (หน้ากำลังส่งมีเสียงของตัวเอง)
+        if (!this.online && was && !['attract', 'sending', 'sendfail'].includes(this.state.screen)) this.cue('offline');
     },
     offlineBarHtml() {
         return `<div class="cfk-offline" role="status">${CFKioskArt.icon('alert')}
-            <span>เครือข่ายของร้านขัดข้อง — เลือกเมนูต่อได้ ระบบจะส่งออเดอร์ให้เมื่อกลับมาเชื่อมต่อ</span></div>`;
+            <span>${this.t('เครือข่ายของร้านขัดข้อง — เลือกเมนูต่อได้ ระบบจะส่งออเดอร์ให้เมื่อกลับมาเชื่อมต่อ')}</span></div>`;
     },
 
     /* ── แนวจอ + ตัวคูณขนาด ────────────────────────────── */
@@ -194,11 +254,13 @@ const CFKiosk = {
         if (this.state.screen === 'qr' && name !== 'qr') this.camStop();
         if (!['beamqr', 'bolt'].includes(name)) clearInterval(this._chargeT);
         if (name !== 'sending') clearInterval(this._pendT);
+        const prev = this.state.screen;
         if (this.state.screen && name !== this.state.screen) this.state.stack.push(this.state.screen);
         this.state.screen = name;
         this.state.params = params || {};
         this.state.dirty = false;
         this.render();
+        if (name !== prev) this.cue(this.cueFor(name, params, prev));
     },
 
     back() {
@@ -223,14 +285,16 @@ const CFKiosk = {
         this.state.dining = null;
         this.state.cat = null;
         this.state.upsellShown = false;
+        this.state.lang = this.defaultLang();      // ลูกค้าคนถัดไปเริ่มที่ภาษาของร้าน
         this.state.screen = 'attract';
+        if (window.RFVoice) RFVoice.stop();
         this.render();
     },
 
     render() {
         const fn = this['screen_' + this.state.screen];
         this.stage.innerHTML = (fn ? fn.call(this, this.state.params) : '')
-            + (this.opts.demo ? '<div class="cfk-demoonly">เดโม</div>' : '')
+            + (this.opts.demo ? '<div class="cfk-demoonly">' + this.t('เดโม') + '</div>' : '')
             + this.offlineBarHtml()
             + '<div class="cfk-toast" id="cfkToast"></div>';
         this.stage.scrollTop = 0;
@@ -299,11 +363,12 @@ const CFKiosk = {
                          onerror="this.parentNode.classList.add('is-nologo')">
                     <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
                 </div>
-                <div class="cfk-attract-sub">สั่งด้วยตนเอง · Self Order</div>
-                <div class="cfk-attract-cta">แตะเพื่อเริ่มสั่ง</div>
+                <div class="cfk-attract-sub">${this.t('สั่งด้วยตนเอง · Self Order')}</div>
+                <div class="cfk-attract-cta">${this.t('แตะเพื่อเริ่มสั่ง')}</div>
             </div>
             <div class="cfk-attract-band"><div class="cfk-attract-row">${tiles}</div></div>
-        </button>`;
+        </button>
+        ${this.langBtnHtml('is-float')}`;
     },
 
     start() {
@@ -328,29 +393,33 @@ const CFKiosk = {
             <button class="cfk-bigchoice" onclick="CFKiosk.setDining('${key}')">
                 <span class="cfk-media" style="--t1:${t[0]};--t2:${t[1]};--art-a:${t[2]}">
                     <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${d.art}"/></svg></span>
-                <b>${e(d.label)}</b><small>${e(d.en)}</small>
+                <b>${e(this.lang() === 'en' ? d.en : d.label)}</b><small>${e(this.lang() === 'en' ? d.label : d.en)}</small>
             </button>`;
         };
         return `
-        ${this.topHtml({ title: 'เลือกรูปแบบการรับ', sub: 'เลือกก่อนเริ่มสั่งอาหาร', back: 'attract' })}
+        ${this.topHtml({ title: this.t('เลือกรูปแบบการรับ'), sub: this.t('เลือกก่อนเริ่มสั่งอาหาร'), back: 'attract' })}
         <div class="cfk-choices">${choice('DINE_IN')}${choice('TAKE_AWAY')}</div>`;
     },
 
     setDining(v) { this.state.dining = v; this.go('menu'); },
-    diningLabel() { return (CF_DINING[this.state.dining] || CF_DINING.DINE_IN).label; },
+    diningLabel() {
+        const d = CF_DINING[this.state.dining] || CF_DINING.DINE_IN;
+        return this.lang() === 'en' ? d.en : d.label;
+    },
 
     /* ── แถบหัวร่วม ── */
     topHtml(o) {
         const e = CFApp.esc;
         return `
         <div class="cfk-top">
-            ${o.back ? `<button class="cfk-back" onclick="CFKiosk.back()" aria-label="ย้อนกลับ">
+            ${o.back ? `<button class="cfk-back" onclick="CFKiosk.back()" aria-label="${this.t('ย้อนกลับ')}">
                 ${CFKioskArt.icon('back')}</button>` : ''}
             <div class="cfk-top-title">
                 <b>${e(o.title)}</b>
                 ${o.sub ? `<span>${e(o.sub)}</span>` : ''}
             </div>
             ${o.mode && this.state.dining ? this.modeChipHtml() : ''}
+            ${o.noLang ? '' : this.langBtnHtml()}
         </div>`;
     },
 
@@ -361,7 +430,7 @@ const CFKiosk = {
      */
     modeChipHtml() {
         const d = CF_DINING[this.state.dining] || CF_DINING.DINE_IN;
-        const inner = `${CFKioskArt.icon(d.icon)} ${CFApp.esc(d.label)}`;
+        const inner = `${CFKioskArt.icon(d.icon)} ${CFApp.esc(this.diningLabel())}`;
         return this.diningMode() === 'ASK'
             ? `<button class="cfk-mode" onclick="CFKiosk.go('dining')">${inner}</button>`
             : `<span class="cfk-mode cfk-mode-static">${inner}</span>`;
@@ -380,7 +449,7 @@ const CFKiosk = {
         const catsHtml = cats.map((c) => this.catHtml(c)).join('');
 
         return `
-        ${this.topHtml({ title: CFStore.settings().shopName, sub: 'เลือกเมนูที่ต้องการ', back: 'dining', mode: true })}
+        ${this.topHtml({ title: CFStore.settings().shopName, sub: this.t('เลือกเมนูที่ต้องการ'), back: 'dining', mode: true })}
         <div class="cfk-menu">
             ${land ? `<div class="cfk-rail">${catsHtml}</div>`
                    : `<div class="cfk-catstrip">${catsHtml}</div>`}
@@ -393,7 +462,7 @@ const CFKiosk = {
         const e = CFApp.esc;
         return `<button class="cfk-cat ${c.id === this.state.cat ? 'active' : ''}"
                         onclick="CFKiosk.setCat('${c.id}')">
-            <b>${e(c.nameTh)}</b><small>${e(c.nameEn || '')}</small></button>`;
+            <b>${e(this.nm(c))}</b><small>${e(this.nm2(c))}</small></button>`;
     },
 
     setCat(id) {
@@ -418,7 +487,7 @@ const CFKiosk = {
             if (!g) { g = { name: p.groupTh || '', items: [] }; groups.push(g); }
             g.items.push(p);
         });
-        if (!groups.length) return '<div class="cfk-empty">ยังไม่มีสินค้าในหมวดนี้</div>';
+        if (!groups.length) return '<div class="cfk-empty">' + this.t('ยังไม่มีสินค้าในหมวดนี้') + '</div>';
 
         return groups.map((g) => `
             ${g.name ? `<div class="cfk-groupbar">${e(g.name)}</div>` : ''}
@@ -431,18 +500,18 @@ const CFKiosk = {
         const serves = CFApp.serveTypesOf(p);
         const multi = serves.filter((k) => k !== 'STD').length > 1;
         const pills = serves.filter((k) => k !== 'STD')
-            .map((k) => `<span class="cfk-serve-pill">${e(CF_SERVE[k].short)}</span>`).join('');
+            .map((k) => `<span class="cfk-serve-pill">${e(this.serveShort(k))}</span>`).join('');
 
         return `<button class="cfk-card" ${p.soldOut ? 'disabled' : `onclick="CFKiosk.openItem('${p.id}')"`}>
-            ${p.recommended && !p.soldOut ? '<span class="cfk-badge cfk-badge-reco">แนะนำ</span>' : ''}
-            ${p.soldOut ? '<span class="cfk-badge cfk-badge-out">สินค้าหมด</span>' : ''}
+            ${p.recommended && !p.soldOut ? `<span class="cfk-badge cfk-badge-reco">${this.t('แนะนำ')}</span>` : ''}
+            ${p.soldOut ? `<span class="cfk-badge cfk-badge-out">${this.t('สินค้าหมด')}</span>` : ''}
             ${CFKioskArt.tile(p, serves[0])}
             <span class="cfk-card-body">
-                <span class="cfk-card-name">${e(p.nameTh)}</span>
-                <span class="cfk-card-en">${e(p.nameEn || '')}</span>
+                <span class="cfk-card-name">${e(this.nm(p))}</span>
+                <span class="cfk-card-en">${e(this.nm2(p))}</span>
                 <span class="cfk-card-foot">
                     <span class="cfk-serves">${pills}</span>
-                    <span class="cfk-price">${multi ? '<small>เริ่ม </small>' : ''}฿${CFApp.money(CFApp.minPriceOf(p))}</span>
+                    <span class="cfk-price">${multi ? '<small>' + this.t('เริ่ม') + ' </small>' : ''}฿${CFApp.money(CFApp.minPriceOf(p))}</span>
                 </span>
             </span>
         </button>`;
@@ -453,14 +522,14 @@ const CFKiosk = {
         const n = this.cartCount(), t = this.cartTotal();
         return `<div class="cfk-cartbar ${n ? '' : 'is-empty'}">
             <div class="cfk-cartbar-info">
-                <span>${n ? n + ' รายการ' : 'ตะกร้าว่าง · เลือกเมนูเพื่อเริ่ม'}</span>
+                <span>${n ? this.t('{n} รายการ', { n }) : this.t('ตะกร้าว่าง · เลือกเมนูเพื่อเริ่ม')}</span>
                 <strong>฿${CFApp.money(t)}</strong>
             </div>
             <button class="cfk-btn cfk-btn-ghost" ${n ? '' : 'disabled'} onclick="CFKiosk.go('cart')">
-                ${CFKioskArt.icon('cart')} ดูตะกร้า
+                ${CFKioskArt.icon('cart')} ${this.t('ดูตะกร้า')}
             </button>
             <button class="cfk-btn cfk-btn-primary" ${n ? '' : 'disabled'} onclick="CFKiosk.toCheckout()">
-                ชำระเงิน
+                ${this.t('ชำระเงิน')}
             </button>
         </div>`;
     },
@@ -468,17 +537,17 @@ const CFKiosk = {
     cartPanelHtml() {
         const n = this.cartCount();
         return `<div class="cfk-cartpanel">
-            <div class="cfk-cartpanel-head">ตะกร้าของคุณ${n ? ' · ' + n + ' รายการ' : ''}</div>
+            <div class="cfk-cartpanel-head">${this.t('ตะกร้าของคุณ')}${n ? ' · ' + this.t('{n} รายการ', { n }) : ''}</div>
             <div class="cfk-cartpanel-list">
                 ${n ? this.state.cart.map((l) => this.cartLineHtml(l, true)).join('')
-                    : '<div class="cfk-empty">ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม</div>'}
+                    : '<div class="cfk-empty">' + this.t('ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม') + '</div>'}
             </div>
             <div class="cfk-cartpanel-foot">
-                <div class="cfk-total" style="padding:0"><span>ยอดรวม</span><strong>฿${CFApp.money(this.cartTotal())}</strong></div>
+                <div class="cfk-total" style="padding:0"><span>${this.t('ยอดรวม')}</span><strong>฿${CFApp.money(this.cartTotal())}</strong></div>
                 <button class="cfk-btn cfk-btn-primary" ${n ? '' : 'disabled'} onclick="CFKiosk.toCheckout()">
-                    ชำระเงิน ฿${CFApp.money(this.cartTotal())}
+                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
                 </button>
-                ${n ? `<button class="cfk-mini" onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ล้างตะกร้า</button>` : ''}
+                ${n ? `<button class="cfk-mini" onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้า')}</button>` : ''}
             </div>
         </div>`;
     },
@@ -488,7 +557,7 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     openItem(productId, editLineId) {
         const p = CFStore.byId('products', productId);
-        if (!p || p.soldOut) { this.toast('สินค้านี้หมดแล้ว'); return; }
+        if (!p || p.soldOut) { this.toast(this.t('สินค้านี้หมดแล้ว')); return; }
 
         if (editLineId) {
             const l = this.state.cart.find((x) => x.lineId === editLineId);
@@ -511,11 +580,11 @@ const CFKiosk = {
 
         const serveBlock = showServe ? `
             <div class="cfk-optgroup">
-                <div class="cfk-optgroup-head"><b>เลือกแบบ</b><span class="cfk-tag cfk-tag-req">ต้องเลือก</span></div>
+                <div class="cfk-optgroup-head"><b>${this.t('เลือกแบบ')}</b><span class="cfk-tag cfk-tag-req">${this.t('ต้องเลือก')}</span></div>
                 <div class="cfk-serves-pick">
                     ${serves.map((k) => `<button class="cfk-serve ${k === L.serveType ? 'active' : ''}"
                         onclick="CFKiosk.setServe('${k}')">
-                        <b>${e(CF_SERVE[k].label)}</b><small>฿${CFApp.money(p.prices[k])}</small></button>`).join('')}
+                        <b>${e(this.serveLabel(k))}</b><small>฿${CFApp.money(p.prices[k])}</small></button>`).join('')}
                 </div>
             </div>` : '';
 
@@ -525,16 +594,16 @@ const CFKiosk = {
             return `
             <div class="cfk-optgroup ${missing ? 'is-missing' : ''}">
                 <div class="cfk-optgroup-head">
-                    <b>${e(g.nameTh)}</b>
-                    ${g.required ? '<span class="cfk-tag cfk-tag-req">ต้องเลือก</span>' : ''}
-                    ${g.type === 'MULTI' ? '<span class="cfk-tag">เลือกได้หลายอย่าง</span>' : ''}
+                    <b>${e(this.nm(g))}</b>
+                    ${g.required ? `<span class="cfk-tag cfk-tag-req">${this.t('ต้องเลือก')}</span>` : ''}
+                    ${g.type === 'MULTI' ? `<span class="cfk-tag">${this.t('เลือกได้หลายอย่าง')}</span>` : ''}
                 </div>
                 <div class="cfk-opts">
                     ${CFRules.optionsOf(g.id).map((o) => {
                         const on = L.mods.some((m) => m.optionId === o.id);
                         return `<button class="cfk-opt ${on ? 'active' : ''}"
                             onclick="CFKiosk.toggleOpt('${g.id}','${o.id}',${g.type === 'MULTI'})">
-                            <span>${e(o.nameTh)}</span>${o.priceDelta ? `<b>+฿${o.priceDelta}</b>` : ''}</button>`;
+                            <span>${e(this.nm(o))}</span>${o.priceDelta ? `<b>+฿${o.priceDelta}</b>` : ''}</button>`;
                     }).join('')}
                 </div>
             </div>`;
@@ -546,35 +615,35 @@ const CFKiosk = {
         const hiddenNote = (hidden.length && groups.length && switchable) ? `
             <div class="cfk-note" style="margin-top:calc(var(--u)*1.6)">
                 ${CFKioskArt.icon('alert')}
-                <span>แบบ "${e(CF_SERVE[L.serveType].label)}" ไม่มี: ${hidden.map((g) => e(g.nameTh)).join(' · ')}</span>
+                <span>${e(this.t('แบบ "{serve}" ไม่มี: {groups}', { serve: this.serveLabel(L.serveType), groups: hidden.map((g) => this.nm(g)).join(' · ') }))}</span>
             </div>` : '';
 
         return `
-        ${this.topHtml({ title: p.nameTh, sub: p.groupTh || '', back: 'menu' })}
+        ${this.topHtml({ title: this.nm(p), sub: this.lang() === 'en' ? this.nm(CFStore.byId('categories', p.categoryId)) : (p.groupTh || ''), back: 'menu' })}
         <div class="cfk-item">
             <div class="cfk-item-left">
                 <div class="cfk-hero">${CFKioskArt.tile(p, L.serveType)}</div>
             </div>
             <div class="cfk-item-scroll">
-                <div class="cfk-item-name">${e(p.nameTh)}</div>
-                <div class="cfk-item-en">${e(p.nameEn || '')}</div>
+                <div class="cfk-item-name">${e(this.nm(p))}</div>
+                <div class="cfk-item-en">${e(this.nm2(p))}</div>
                 ${serveBlock}
-                ${optBlock || '<div class="cfk-note">เมนูนี้ไม่มีตัวเลือกเพิ่มเติม</div>'}
+                ${optBlock || '<div class="cfk-note">' + this.t('เมนูนี้ไม่มีตัวเลือกเพิ่มเติม') + '</div>'}
                 ${hiddenNote}
                 <div class="cfk-optgroup cfk-optgroup-qty">
-                    <div class="cfk-optgroup-head"><b>จำนวน</b></div>
+                    <div class="cfk-optgroup-head"><b>${this.t('จำนวน')}</b></div>
                     <div class="cfk-qty">
                         <button onclick="CFKiosk.addQty(-1)" ${L.qty <= 1 ? 'disabled' : ''}
-                                aria-label="ลด">${CFKioskArt.icon('minus')}</button>
+                                aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
                         <output>${L.qty}</output>
-                        <button onclick="CFKiosk.addQty(1)" aria-label="เพิ่ม">${CFKioskArt.icon('plus')}</button>
+                        <button onclick="CFKiosk.addQty(1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
                     </div>
                 </div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">ยกเลิก</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${this.t('ยกเลิก')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.addToCart()">
-                    ${CFKioskArt.icon('check')} ${L.lineId ? 'บันทึก' : 'เพิ่มลงตะกร้า'} · ฿${CFApp.money(this.lineTotal(L))}
+                    ${CFKioskArt.icon('check')} ${L.lineId ? this.t('บันทึก') : this.t('เพิ่มลงตะกร้า')} · ฿${CFApp.money(this.lineTotal(L))}
                 </button>
             </div>
         </div>`;
@@ -622,7 +691,7 @@ const CFKiosk = {
         const p = CFStore.byId('products', L.productId);
 
         // ผู้จัดการอาจปิดขายกลางคัน แล้ว sync เข้ามาระหว่างลูกค้าเลือกอยู่
-        if (!p || p.soldOut) { this.toast('สินค้านี้เพิ่งหมด'); this.go('menu'); return; }
+        if (!p || p.soldOut) { this.toast(this.t('สินค้านี้เพิ่งหมด')); this.go('menu'); return; }
 
         const missing = CFRules.groupsFor(L.serveType, p.categoryId)
             .filter((g) => g.required && !L.mods.some((m) => m.groupId === g.id));
@@ -631,7 +700,8 @@ const CFKiosk = {
             this.render();
             const el = this.stage.querySelector('.cfk-optgroup.is-missing');
             if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            this.toast('กรุณาเลือก ' + missing.map((g) => g.nameTh).join(' และ '), 2400);
+            this.toast(this.t('กรุณาเลือก {groups}', {
+                groups: missing.map((g) => this.nm(g)).join(this.lang() === 'en' ? ' and ' : ' และ ') }), 2400);
             return;
         }
 
@@ -643,7 +713,7 @@ const CFKiosk = {
         }
         this._missing = null;
         this.go('menu');
-        this.toast('เพิ่ม ' + p.nameTh + ' แล้ว');
+        this.toast(this.t('เพิ่ม {name} แล้ว', { name: this.nm(p) }));
     },
 
     /* ══════════════════════════════════════════════════════
@@ -654,19 +724,19 @@ const CFKiosk = {
         if (!n) return this.screen_menu();
 
         return `
-        ${this.topHtml({ title: 'ตะกร้าของคุณ', sub: n + ' รายการ', back: 'menu', mode: true })}
+        ${this.topHtml({ title: this.t('ตะกร้าของคุณ'), sub: this.t('{n} รายการ', { n }), back: 'menu', mode: true })}
         <div style="display:grid;grid-template-rows:1fr auto auto;min-height:0">
             <div style="overflow-y:auto;min-height:0;padding:0 var(--pad)">
                 ${this.state.cart.map((l) => this.cartLineHtml(l)).join('')}
                 <button class="cfk-mini" style="margin:calc(var(--u)*1.6) 0"
-                        onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ล้างตะกร้าทั้งหมด</button>
+                        onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>
             </div>
-            <div class="cfk-total"><span>ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)</span>
+            <div class="cfk-total"><span>${this.t('ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)')}</span>
                  <strong>฿${CFApp.money(this.cartTotal())}</strong></div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('menu')">สั่งเพิ่ม</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('menu')">${this.t('สั่งเพิ่ม')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toCheckout()">
-                    ชำระเงิน ฿${CFApp.money(this.cartTotal())}
+                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
                 </button>
             </div>
         </div>`;
@@ -675,17 +745,18 @@ const CFKiosk = {
     cartLineHtml(l, compact) {
         const e = CFApp.esc;
         const p = CFStore.byId('products', l.productId);
-        const mods = l.mods.map((m) => e(m.label)).join(' · ');
+        const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
+        const sv = this.serveShort(l.serveType);
         return `<div class="cfk-cartline">
             ${CFKioskArt.tile(p, l.serveType)}
             <div class="cfk-cartline-mid">
-                <div class="cfk-cartline-name">${e(p.nameTh)}${e(CFApp.serveSuffix(l.serveType))}</div>
+                <div class="cfk-cartline-name">${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</div>
                 ${mods ? `<div class="cfk-cartline-mods">${mods}</div>` : ''}
                 ${compact ? '' : `<div class="cfk-cartline-act">
                     <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)">${CFKioskArt.icon('minus')}</button>
                     <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)">${CFKioskArt.icon('plus')}</button>
                     <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
-                        ${CFKioskArt.icon('pencil')} แก้ไข</button>
+                        ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
                     <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')}</button>
                 </div>`}
             </div>
@@ -707,7 +778,7 @@ const CFKiosk = {
 
     removeLine(lineId) {
         this.state.cart = this.state.cart.filter((x) => x.lineId !== lineId);
-        if (!this.state.cart.length) { this.go('menu'); this.toast('ตะกร้าว่างแล้ว'); return; }
+        if (!this.state.cart.length) { this.go('menu'); this.toast(this.t('ตะกร้าว่างแล้ว')); return; }
         this.render();
     },
 
@@ -716,12 +787,12 @@ const CFKiosk = {
         <div class="cfk-sheet" id="cfkSheet">
             <div class="cfk-sheet-box">
                 <div class="cfk-sheet-body">
-                    <b>ล้างตะกร้าทั้งหมด?</b>
-                    <p>รายการที่เลือกไว้ทั้งหมดจะถูกลบ</p>
+                    <b>${this.t('ล้างตะกร้าทั้งหมด?')}</b>
+                    <p>${this.t('รายการที่เลือกไว้ทั้งหมดจะถูกลบ')}</p>
                 </div>
                 <div class="cfk-actionbar">
-                    <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.closeSheet()">ยกเลิก</button>
-                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.doClear()">ล้างตะกร้า</button>
+                    <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.closeSheet()">${this.t('ยกเลิก')}</button>
+                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.doClear()">${this.t('ล้างตะกร้า')}</button>
                 </div>
             </div>
         </div>`);
@@ -732,7 +803,7 @@ const CFKiosk = {
         this.state.upsellShown = false;
         this.closeSheet();
         this.go('menu');
-        this.toast('ล้างตะกร้าแล้ว');
+        this.toast(this.t('ล้างตะกร้าแล้ว'));
     },
 
     /* ══════════════════════════════════════════════════════
@@ -765,7 +836,7 @@ const CFKiosk = {
         const inCart = new Set(this.state.cart.map((l) => l.productId));
 
         return `
-        ${this.topHtml({ title: 'เพิ่มอีกสักหน่อยไหม?', sub: 'แนะนำสำหรับคุณ', back: 'cart' })}
+        ${this.topHtml({ title: this.t('เพิ่มอีกสักหน่อยไหม?'), sub: this.t('แนะนำสำหรับคุณ'), back: 'cart' })}
         <div class="cfk-upsell">
             <div class="cfk-upgrid">
                 ${picks.map((p) => {
@@ -774,9 +845,9 @@ const CFKiosk = {
                         onclick="CFKiosk.quickAdd('${p.id}')">
                         ${CFKioskArt.tile(p, CFApp.serveTypesOf(p)[0])}
                         <span class="cfk-card-body">
-                            <span class="cfk-card-name">${e(p.nameTh)}</span>
+                            <span class="cfk-card-name">${e(this.nm(p))}</span>
                             <span class="cfk-card-foot">
-                                <span class="cfk-serve-pill">${added ? 'เพิ่มแล้ว' : 'แตะเพื่อเพิ่ม'}</span>
+                                <span class="cfk-serve-pill">${added ? this.t('เพิ่มแล้ว') : this.t('แตะเพื่อเพิ่ม')}</span>
                                 <span class="cfk-price">+฿${CFApp.money(CFApp.minPriceOf(p))}</span>
                             </span>
                         </span>
@@ -784,9 +855,9 @@ const CFKiosk = {
                 }).join('')}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.toPay()">ไม่ ขอบคุณ</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.toPay()">${this.t('ไม่ ขอบคุณ')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toPay()">
-                    ชำระเงิน ฿${CFApp.money(this.cartTotal())}
+                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
                 </button>
             </div>
         </div>`;
@@ -802,7 +873,7 @@ const CFKiosk = {
             mods: CFRules.defaultsFor(sv, p.categoryId),
         });
         this.render();
-        this.toast('เพิ่ม ' + p.nameTh + ' แล้ว');
+        this.toast(this.t('เพิ่ม {name} แล้ว', { name: this.nm(p) }));
     },
 
     /* ══════════════════════════════════════════════════════
@@ -827,20 +898,20 @@ const CFKiosk = {
         const key = (k, label, cls) =>
             `<button class="cfk-key ${cls || ''}" onclick="CFKiosk.tagKey('${k}')">${label}</button>`;
         return `
-        ${this.topHtml({ title: isTable ? 'นั่งโต๊ะไหน?' : 'เลขป้ายตั้งโต๊ะ',
-                         sub: isTable ? 'ดูเลขที่ป้ายบนโต๊ะ พนักงานจะยกอาหารไปให้'
-                                      : 'หยิบป้ายตั้งโต๊ะที่เคาน์เตอร์ แล้วกรอกเลขบนป้าย',
+        ${this.topHtml({ title: isTable ? this.t('นั่งโต๊ะไหน?') : this.t('เลขป้ายตั้งโต๊ะ'),
+                         sub: isTable ? this.t('ดูเลขที่ป้ายบนโต๊ะ พนักงานจะยกอาหารไปให้')
+                                      : this.t('หยิบป้ายตั้งโต๊ะที่เคาน์เตอร์ แล้วกรอกเลขบนป้าย'),
                          back: 'cart' })}
         <div class="cfk-tagpad">
-            <div class="cfk-tag-display ${v ? '' : 'is-empty'}" aria-live="polite">${v ? CFApp.esc(v) : (isTable ? 'เลขโต๊ะ' : 'เลขป้าย')}</div>
+            <div class="cfk-tag-display ${v ? '' : 'is-empty'}" aria-live="polite">${v ? CFApp.esc(v) : (isTable ? this.t('เลขโต๊ะ') : this.t('เลขป้าย'))}</div>
             <div class="cfk-keypad">
                 ${['1','2','3','4','5','6','7','8','9'].map((k) => key(k, k)).join('')}
-                ${key('CLR', 'ล้าง', 'is-fn')}${key('0', '0')}${key('DEL', 'ลบ', 'is-fn')}
+                ${key('CLR', this.t('ล้าง'), 'is-fn')}${key('0', '0')}${key('DEL', this.t('ลบ'), 'is-fn')}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.tagDone(true)">ข้าม · รับที่เคาน์เตอร์</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.tagDone(true)">${this.t('ข้าม · รับที่เคาน์เตอร์')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" ${v ? '' : 'disabled'}
-                        onclick="CFKiosk.tagDone(false)">ต่อไป · เลือกวิธีชำระ</button>
+                        onclick="CFKiosk.tagDone(false)">${this.t('ต่อไป · เลือกวิธีชำระ')}</button>
             </div>
         </div>`;
     },
@@ -885,19 +956,19 @@ const CFKiosk = {
                     ${CFKioskArt.icon(icon)}<b>${title}</b><small>${sub}</small>
                 </button>`;
         const choices = [
-            m.beamQr ? btn("submitBeam('QR')", 'qr', 'QR พร้อมเพย์', 'สแกนจ่าย ระบบยืนยันเอง') : '',
-            m.boltCard ? btn("submitBeam('TERMINAL')", 'card', 'บัตร / e-wallet', 'แตะบัตรที่เครื่องข้างจอ') : '',
-            m.staticQr ? btn("submit('QR')", 'qr', m.beamQr ? 'QR พร้อมเพย์ (ร้าน)' : 'QR พร้อมเพย์', 'สแกนจ่ายด้วยมือถือ') : '',
-            m.cash ? btn("submit('CASH')", 'cash', 'เงินสด', 'ชำระที่เคาน์เตอร์') : '',
+            m.beamQr ? btn("submitBeam('QR')", 'qr', this.t('QR พร้อมเพย์'), this.t('สแกนจ่าย ระบบยืนยันเอง')) : '',
+            m.boltCard ? btn("submitBeam('TERMINAL')", 'card', this.t('บัตร / e-wallet'), this.t('แตะบัตรที่เครื่องข้างจอ')) : '',
+            m.staticQr ? btn("submit('QR')", 'qr', m.beamQr ? this.t('QR พร้อมเพย์ (ร้าน)') : this.t('QR พร้อมเพย์'), this.t('สแกนจ่ายด้วยมือถือ')) : '',
+            m.cash ? btn("submit('CASH')", 'cash', this.t('เงินสด'), this.t('ชำระที่เคาน์เตอร์')) : '',
         ].join('');
         return `
-        ${this.topHtml({ title: 'เลือกวิธีชำระเงิน', back: 'cart', mode: true })}
+        ${this.topHtml({ title: this.t('เลือกวิธีชำระเงิน'), back: 'cart', mode: true })}
         <div style="display:grid;grid-template-rows:auto 1fr;min-height:0">
             <div class="cfk-paytotal">
-                <span>ยอดที่ต้องชำระ</span><strong>฿${CFApp.money(this.cartTotal())}</strong>
+                <span>${this.t('ยอดที่ต้องชำระ')}</span><strong>฿${CFApp.money(this.cartTotal())}</strong>
             </div>
             <div class="cfk-choices">${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
-                <span>ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน</span></div>`}</div>
+                <span>${this.t('ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน')}</span></div>`}</div>
         </div>`;
     },
 
@@ -916,7 +987,7 @@ const CFKiosk = {
             this.state.charge = await CFApi.post('/api/orders/' + encodeURIComponent(this.state.orderId) + '/charges', { channel });
             this.go(channel === 'QR' ? 'beamqr' : 'bolt');
         } catch (err) {
-            this.toast(err.message || 'เริ่มชำระไม่สำเร็จ');
+            this.toast(err.message || this.t('เริ่มชำระไม่สำเร็จ'));
             // ถามช่องทางใหม่ให้เสร็จก่อนตัดสินใจ — เซิร์ฟเวอร์เพิ่งรู้ว่า Beam ใช้ไม่ได้ จึงเปิด QR ของร้านกลับมา
             await this.loadMethods(true);
             // บิลอยู่ที่ "รอชำระ QR" แล้ว (ไปเป็นรอเงินสดไม่ได้) → ใช้ QR ของร้านกับบิลเดิม หรือให้พนักงานตรวจ
@@ -940,7 +1011,7 @@ const CFKiosk = {
                 if (r.status === 'SUCCEEDED') { clearInterval(this._chargeT); this.go('done', { kind: 'PAID' }); }
                 else if (r.status === 'FAILED') {
                     clearInterval(this._chargeT);
-                    this.toast(this.state.screen === 'bolt' ? 'ชำระไม่สำเร็จ ลองแตะบัตรใหม่ หรือเลือก QR' : 'ชำระไม่สำเร็จ');
+                    this.toast(this.state.screen === 'bolt' ? this.t('ชำระไม่สำเร็จ ลองแตะบัตรใหม่ หรือเลือก QR') : this.t('ชำระไม่สำเร็จ'));
                     this.render();
                 } else if (r.status === 'EXPIRED' || r.status === 'CANCELED') {
                     clearInterval(this._chargeT);
@@ -968,20 +1039,20 @@ const CFKiosk = {
         const ch = this.state.charge;
         setTimeout(() => this.watchCharge(), 0);
         const img = ch && ch.display && ch.display.imageBase64
-            ? `<div class="cfk-qr has-qr"><img class="cfk-qr-png" alt="QR พร้อมเพย์" src="data:image/png;base64,${ch.display.imageBase64}"></div>`
-            : `<div class="cfk-qr">${CFKioskArt.icon('alert')}<span>แสดง QR ไม่ได้ — กรุณาแจ้งพนักงาน</span></div>`;
+            ? `<div class="cfk-qr has-qr"><img class="cfk-qr-png" alt="${this.t('QR พร้อมเพย์')}" src="data:image/png;base64,${ch.display.imageBase64}"></div>`
+            : `<div class="cfk-qr">${CFKioskArt.icon('alert')}<span>${this.t('แสดง QR ไม่ได้ — กรุณาแจ้งพนักงาน')}</span></div>`;
         const left = ch ? Math.max(0, Math.round((new Date(ch.expiresAt) - Date.now()) / 1000)) : 0;
         return `
-        ${this.topHtml({ title: 'สแกนเพื่อชำระเงิน', sub: 'ระบบยืนยันเอง ไม่ต้องยกสลิป' })}
+        ${this.topHtml({ title: this.t('สแกนเพื่อชำระเงิน'), sub: this.t('ระบบยืนยันเอง ไม่ต้องยกสลิป') })}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center">
                 ${img}
                 <div class="cfk-done-no cfk-payamt">฿${CFApp.money(ch ? ch.amount : 0)}</div>
                 <div class="cfk-note cfk-note-ok">${CFKioskArt.icon('timer')}
-                    <span>เหลือเวลา <b class="cfk-countdown" id="cfkLeft">${left}</b> วินาที · จ่ายแล้วหน้าจอจะเปลี่ยนเอง</span></div>
+                    <span>${this.t('เหลือเวลา {sec} วินาที · จ่ายแล้วหน้าจอจะเปลี่ยนเอง', { sec: `<b class="cfk-countdown" id="cfkLeft">${left}</b>` })}</span></div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.beamGiveUp()">แจ้งพนักงาน</button>
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.beamGiveUp()">${this.t('แจ้งพนักงาน')}</button>
             </div>
         </div>`;
     },
@@ -992,19 +1063,19 @@ const CFKiosk = {
         const left = ch ? Math.max(0, Math.round((new Date(ch.expiresAt) - Date.now()) / 1000)) : 0;
         const m = this.payMethods();
         return `
-        ${this.topHtml({ title: 'ชำระที่เครื่องรับบัตร', sub: 'แตะบัตร หรือสแกน QR ที่เครื่องข้างจอ' })}
+        ${this.topHtml({ title: this.t('ชำระที่เครื่องรับบัตร'), sub: this.t('แตะบัตร หรือสแกน QR ที่เครื่องข้างจอ') })}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center">
                 <div class="cfk-done-ico wait">${CFKioskArt.icon('tap')}</div>
-                <div class="cfk-done-label">ยอดที่ต้องชำระ</div>
+                <div class="cfk-done-label">${this.t('ยอดที่ต้องชำระ')}</div>
                 <div class="cfk-done-no">฿${CFApp.money(ch ? ch.amount : 0)}</div>
                 <div class="cfk-note cfk-note-ok">${CFKioskArt.icon('timer')}
-                    <span>เหลือเวลา <b class="cfk-countdown" id="cfkLeft">${left}</b> วินาที · ชำระแล้วหน้าจอจะเปลี่ยนเอง</span></div>
+                    <span>${this.t('เหลือเวลา {sec} วินาที · ชำระแล้วหน้าจอจะเปลี่ยนเอง', { sec: `<b class="cfk-countdown" id="cfkLeft">${left}</b>` })}</span></div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.beamGiveUp()">แจ้งพนักงาน</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.beamGiveUp()">${this.t('แจ้งพนักงาน')}</button>
                 ${m.beamQr ? `<button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.startCharge('QR')">
-                    ${CFKioskArt.icon('qr')} เปลี่ยนเป็น QR</button>` : ''}
+                    ${CFKioskArt.icon('qr')} ${this.t('เปลี่ยนเป็น QR')}</button>` : ''}
             </div>
         </div>`;
     },
@@ -1040,8 +1111,8 @@ const CFKiosk = {
     async placeOrder(kind) {
         if (this._submitting) return;
         this._submitting = true;
-        this.setBusy(true, kind === 'BEAM_QR' ? 'กำลังสร้าง QR…'
-            : kind === 'BEAM_TERMINAL' ? 'กำลังส่งยอดไปที่เครื่อง…' : 'กำลังส่งออเดอร์…');
+        this.setBusy(true, kind === 'BEAM_QR' ? this.t('กำลังสร้าง QR…')
+            : kind === 'BEAM_TERMINAL' ? this.t('กำลังส่งยอดไปที่เครื่อง…') : this.t('กำลังส่งออเดอร์…'));
         try {
             // clientUuid ผูกกับ "การกดชำระครั้งนี้" — retry ตอนเน็ตสะดุดจึงได้ใบเดิม
             this._clientUuid = this._clientUuid || this.uuid();
@@ -1053,7 +1124,7 @@ const CFKiosk = {
                 if (err && err.offline) { this.queueOrder(kind, opts); return; }
                 throw err;
             }
-            if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
+            if (!orderId) { this.toast(this.t('สร้างออเดอร์ไม่สำเร็จ')); return; }
             await this.afterOrder(kind, orderId);
         } finally {
             this._submitting = false;
@@ -1095,19 +1166,19 @@ const CFKiosk = {
         if (!p) return this.screen_attract();
         setTimeout(() => this.watchPending(), 0);
         return `
-        <div class="cfk-top"><div class="cfk-top-title"><b>กำลังส่งออเดอร์</b>
-            <span>เครือข่ายของร้านขัดข้องชั่วคราว ไม่ต้องสั่งใหม่</span></div></div>
+        <div class="cfk-top"><div class="cfk-top-title"><b>${this.t('กำลังส่งออเดอร์')}</b>
+            <span>${this.t('เครือข่ายของร้านขัดข้องชั่วคราว ไม่ต้องสั่งใหม่')}</span></div></div>
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center">
                 <div class="cfk-done-ico wait">${CFKioskArt.icon('timer')}</div>
-                <div class="cfk-done-label">รหัสอ้างอิง</div>
+                <div class="cfk-done-label">${this.t('รหัสอ้างอิง')}</div>
                 <div class="cfk-done-no">${CFApp.esc(this.pendingRef(p))}</div>
                 <div class="cfk-note cfk-note-warn">${CFKioskArt.icon('alert')}
-                    <span>ยอด ฿${CFApp.money(p.total)} · ระบบส่งให้เองเมื่อเชื่อมต่อได้ —
-                    รออีก <b class="cfk-countdown" id="cfkPendLeft">${this.pendingLeft(p)}</b> วินาที</span></div>
+                    <span>${this.t('ยอด ฿{amt} · ระบบส่งให้เองเมื่อเชื่อมต่อได้ — รออีก {sec} วินาที', {
+                        amt: CFApp.money(p.total), sec: `<b class="cfk-countdown" id="cfkPendLeft">${this.pendingLeft(p)}</b>` })}</span></div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.giveUpPending()">ไม่รอ · ไปสั่งที่เคาน์เตอร์</button>
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.giveUpPending()">${this.t('ไม่รอ · ไปสั่งที่เคาน์เตอร์')}</button>
             </div>
         </div>`;
     },
@@ -1172,21 +1243,21 @@ const CFKiosk = {
         if (!p) return this.screen_attract();
         const rows = p.cart.map((l) => {
             const prod = CFStore.byId('products', l.productId);
-            return `<div class="cfk-sum-row"><span>${e(prod ? prod.nameTh : l.productId)}</span><b>× ${l.qty}</b></div>`;
+            return `<div class="cfk-sum-row"><span>${e(prod ? this.nm(prod) : l.productId)}</span><b>× ${l.qty}</b></div>`;
         }).join('');
         return `
-        <div class="cfk-top"><div class="cfk-top-title"><b>ส่งออเดอร์ไม่สำเร็จ</b>
-            <span>ยังไม่ได้ตัดเงิน · กรุณาสั่งที่เคาน์เตอร์</span></div></div>
+        <div class="cfk-top"><div class="cfk-top-title"><b>${this.t('ส่งออเดอร์ไม่สำเร็จ')}</b>
+            <span>${this.t('ยังไม่ได้ตัดเงิน · กรุณาสั่งที่เคาน์เตอร์')}</span></div></div>
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center">
                 <div class="cfk-done-ico warn">${CFKioskArt.icon('alert')}</div>
-                <div class="cfk-done-label">แสดงหน้านี้ที่เคาน์เตอร์ · รหัสอ้างอิง</div>
+                <div class="cfk-done-label">${this.t('แสดงหน้านี้ที่เคาน์เตอร์ · รหัสอ้างอิง')}</div>
                 <div class="cfk-done-no">${e(this.pendingRef(p))}</div>
                 <div class="cfk-sum">${rows}
-                    <div class="cfk-sum-row cfk-sum-total"><span>รวม</span><b>฿${CFApp.money(p.total)}</b></div></div>
+                    <div class="cfk-sum-row cfk-sum-total"><span>${this.t('รวม')}</span><b>฿${CFApp.money(p.total)}</b></div></div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">เสร็จสิ้น</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')}</button>
             </div>
         </div>`;
     },
@@ -1201,7 +1272,7 @@ const CFKiosk = {
                 el.className = 'cfk-busy';
                 this.stage.appendChild(el);
             }
-            el.textContent = text || 'กำลังทำงาน…';
+            el.textContent = text || this.t('กำลังทำงาน…');
         } else if (el) {
             el.remove();
         }
@@ -1225,22 +1296,22 @@ const CFKiosk = {
         // ภาพตัวอย่างวางข้าง QR — ลูกค้าเห็นท่าที่ถูกตั้งแต่ตอนกำลังสแกนจ่าย
         const guide = showCam ? `
                     <div class="cfk-guide" aria-hidden="true">
-                        <div class="cfk-guide-title">โอนแล้ว ยกสลิปแบบนี้</div>
+                        <div class="cfk-guide-title">${this.t('โอนแล้ว ยกสลิปแบบนี้')}</div>
                         <div class="cfk-guide-stage">
                             <div class="cfk-guide-aim"><i></i><i></i><i></i><i></i></div>
                             ${CFKioskArt.slipGuide()}
                         </div>
                         <div class="cfk-guide-tips">
-                            <span>หันจอสลิปเข้ากล้อง</span>
-                            <span>ห่างราว 1 คืบ</span>
-                            <span>ให้เห็น QR มุมสลิป</span>
+                            <span>${this.t('หันจอสลิปเข้ากล้อง')}</span>
+                            <span>${this.t('ห่างราว 1 คืบ')}</span>
+                            <span>${this.t('ให้เห็น QR มุมสลิป')}</span>
                         </div>
                     </div>` : '';
 
         // ตัวชี้ลอยพาสายตาลงมาที่กล้อง — ลูกค้าเพิ่งจ่ายเสร็จ มักมองแต่มือถือตัวเอง
         const pointer = `
                 <div class="cfk-cam-point" aria-hidden="true">
-                    <span>ยกสลิปตรงนี้</span>
+                    <span>${this.t('ยกสลิปตรงนี้')}</span>
                     <svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7" fill="none" stroke="currentColor"
                          stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </div>`;
@@ -1248,7 +1319,7 @@ const CFKiosk = {
         const camBox = demo ? `${pointer}
                 <div class="cfk-cam" data-state="demo">
                     <div class="cfk-cam-msg">${CFKioskArt.icon('camera')}
-                        <span>กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน</span></div>
+                        <span>${this.t('กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน')}</span></div>
                 </div>`
             : cam ? `${pointer}
                 <div class="cfk-cam" id="cfkCam" data-state="starting">
@@ -1256,29 +1327,29 @@ const CFKiosk = {
                     <img id="cfkCamShot" alt="">
                     <div class="cfk-cam-aim"><i></i><i></i><i></i><i></i></div>
                     <div class="cfk-cam-msg" id="cfkCamMsg">${CFKioskArt.icon('camera')}
-                        <span>กำลังเปิดกล้อง…</span></div>
+                        <span>${this.t('กำลังเปิดกล้อง…')}</span></div>
                 </div>
                 <div class="cfk-cam-btns">
                     <button class="cfk-btn cfk-btn-ghost" id="cfkCamRetake" disabled
-                            onclick="CFKiosk.camRetake()">ถ่ายใหม่</button>
+                            onclick="CFKiosk.camRetake()">${this.t('ถ่ายใหม่')}</button>
                     <button class="cfk-btn cfk-btn-primary cfk-btn-grow" id="cfkCamSnap" disabled
-                            onclick="CFKiosk.camSnap()">${CFKioskArt.icon('camera')} ถ่ายภาพ</button>
+                            onclick="CFKiosk.camSnap()">${CFKioskArt.icon('camera')} ${this.t('ถ่ายภาพ')}</button>
                 </div>` : '';
 
         return `
-        ${this.topHtml({ title: 'สแกนเพื่อชำระเงิน', sub: 'ออเดอร์ ' + o.orderNo })}
+        ${this.topHtml({ title: this.t('สแกนเพื่อชำระเงิน'), sub: this.t('ออเดอร์ {no}', { no: o.orderNo }) })}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center cfk-paygrid ${showCam ? 'has-cam' : ''}">
                 <div class="cfk-payrow">
                     <div class="cfk-paycol">
                         <div class="cfk-qr" id="cfkQrBox">
                             ${CFKioskArt.icon('qr')}
-                            <span>${this.canQr() ? 'กำลังสร้าง QR…' : 'QR จำลองสำหรับเดโม'}</span>
+                            <span>${this.canQr() ? this.t('กำลังสร้าง QR…') : this.t('QR จำลองสำหรับเดโม')}</span>
                         </div>
                         <div class="cfk-done-no cfk-payamt">฿${CFApp.money(o.total)}</div>
                         <div class="cfk-note cfk-note-ok">
                             ${CFKioskArt.icon('timer')}
-                            <span>เหลือเวลา <b class="cfk-countdown" id="cfkLeft">${sec}</b> วินาที</span>
+                            <span>${this.t('เหลือเวลา {sec} วินาที', { sec: `<b class="cfk-countdown" id="cfkLeft">${sec}</b>` })}</span>
                         </div>
                     </div>
                     ${guide}
@@ -1287,9 +1358,9 @@ const CFKiosk = {
             </div>
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost ${cam ? 'cfk-btn-grow' : ''}"
-                        onclick="CFKiosk.qrTimeout()">แจ้งพนักงาน</button>
+                        onclick="CFKiosk.qrTimeout()">${this.t('แจ้งพนักงาน')}</button>
                 ${cam ? '' : `<button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.qrPaid()">
-                    ${CFKioskArt.icon('check')} ${this.canQr() ? 'โอนแล้ว' : 'จำลองว่าชำระแล้ว'}
+                    ${CFKioskArt.icon('check')} ${this.canQr() ? this.t('โอนแล้ว') : this.t('จำลองว่าชำระแล้ว')}
                 </button>`}
             </div>
         </div>`;
@@ -1319,8 +1390,8 @@ const CFKiosk = {
         } catch (err) {
             if (box) {
                 box.innerHTML = CFKioskArt.icon('alert') +
-                    '<span>' + CFApp.esc(err.message || 'สร้าง QR ไม่สำเร็จ') +
-                    '<br>กรุณาชำระที่เคาน์เตอร์</span>';
+                    '<span>' + CFApp.esc(err.message || this.t('สร้าง QR ไม่สำเร็จ')) +
+                    '<br>' + this.t('กรุณาชำระที่เคาน์เตอร์') + '</span>';
             }
             // ออก QR ไม่ได้ก็ต้องขายต่อได้ — ส่งให้แคชเชียร์จัดการแทน ไม่ใช่ค้างคาหน้าจอ
             clearInterval(this._qr);
@@ -1376,7 +1447,7 @@ const CFKiosk = {
         const token = this._camToken = {};
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             // http:// ที่ไม่ใช่ localhost เบราว์เซอร์ไม่ให้ใช้กล้องเลย (ต้อง HTTPS)
-            this.camSet('nocam', 'เครื่องนี้ใช้กล้องไม่ได้<br>โอนแล้วกรุณากด "แจ้งพนักงาน"', 'alert');
+            this.camSet('nocam', this.t('เครื่องนี้ใช้กล้องไม่ได้<br>โอนแล้วกรุณากด "แจ้งพนักงาน"'), 'alert');
             return;
         }
         try {
@@ -1396,7 +1467,7 @@ const CFKiosk = {
         } catch (err) {
             if (token !== this._camToken) return;
             console.warn('[kiosk] camera', err);
-            this.camSet('nocam', 'เปิดกล้องไม่ได้<br>โอนแล้วกรุณากด "แจ้งพนักงาน"', 'alert');
+            this.camSet('nocam', this.t('เปิดกล้องไม่ได้<br>โอนแล้วกรุณากด "แจ้งพนักงาน"'), 'alert');
         }
     },
 
@@ -1418,7 +1489,7 @@ const CFKiosk = {
     camScan() {
         clearInterval(this._camT);
         this._camHits = 0;
-        this.camSet('scan', 'วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง', 'camera');
+        this.camSet('scan', this.t('วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง'), 'camera');
 
         const cv = document.createElement('canvas');
         const g = cv.getContext('2d', { willReadFrequently: true });
@@ -1467,7 +1538,7 @@ const CFKiosk = {
 
         // หยุดนับถอยหลังระหว่างตรวจ — ลูกค้าจ่ายแล้วต้องไม่หมดเวลาเพราะรอ OCR
         clearInterval(this._qr);
-        this.camSet('checking', 'กำลังตรวจสอบการชำระเงิน…', 'timer');
+        this.camSet('checking', this.t('กำลังตรวจสอบการชำระเงิน…'), 'timer');
 
         try {
             const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
@@ -1481,15 +1552,15 @@ const CFKiosk = {
             // RETRY — บอกเหตุผลที่อ่านง่าย แล้วกลับไปจับใหม่เอง
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
                 || (r.checks || []).find((c) => !c.ok);
-            const why = r.verdict === 'FAIL' && bad ? bad.msg : 'อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ';
-            this.camRetry(why + (r.triesLeft ? `<br><small>ลองได้อีก ${r.triesLeft} ครั้ง</small>` : ''));
+            const why = r.verdict === 'FAIL' && bad ? bad.msg : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
+            this.camRetry(why + (r.triesLeft ? `<br><small>${this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft })}</small>` : ''));
         } catch (err) {
             if (this.state.screen !== 'qr') return;
             const st = err.data && err.data.orderStatus;
             // แคชเชียร์ยืนยันไปก่อนแล้ว (ลูกค้าเดินไปเคาน์เตอร์) — ถือว่าจบ
             if (st === 'PAID' || st === 'SENT_TO_KITCHEN') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
             if (st === 'PAYMENT_REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
-            this.camRetry(CFApp.esc(err.message || 'ส่งสลิปไม่สำเร็จ'));
+            this.camRetry(CFApp.esc(err.message || this.t('ส่งสลิปไม่สำเร็จ')));
         } finally {
             this._camBusy = false;
         }
@@ -1497,6 +1568,7 @@ const CFKiosk = {
 
     camRetry(msgHtml) {
         this.camSet('fail', msgHtml, 'alert');
+        this.cue('slip_retry');
         if (this._qrLeft > 0) this.startQr(this._qrLeft);
         clearTimeout(this._camRetryT);
         this._camRetryT = setTimeout(() => {
@@ -1524,19 +1596,19 @@ const CFKiosk = {
         this._submitting = true;
         clearInterval(this._qr);
         this.camStop();
-        this.setBusy(true, 'กำลังยืนยันการชำระ…');
+        this.setBusy(true, this.t('กำลังยืนยันการชำระ…'));
         try {
             if (this.canQr()) {
                 const ok = await CFOrders.transition(this.state.orderId, 'PAYMENT_REVIEW',
                     { byId: 'SYSTEM', device: this.state.deviceId,
                       reason: 'ลูกค้าแจ้งว่าโอนแล้ว (ไม่ได้ตรวจสลิปด้วยกล้อง)' });
-                if (ok === false) { this.toast('ส่งเรื่องให้พนักงานไม่สำเร็จ'); return; }
+                if (ok === false) { this.toast(this.t('ส่งเรื่องให้พนักงานไม่สำเร็จ')); return; }
                 this.go('done', { kind: 'REVIEW' });
                 return;
             }
             const ok = await CFOrders.transition(this.state.orderId, 'PAID',
                 { byId: 'SYSTEM', device: this.state.deviceId, ref: 'TX' + Date.now(), bank: 'KBANK' });
-            if (ok === false) { this.toast('ยืนยันการชำระไม่สำเร็จ'); return; }
+            if (ok === false) { this.toast(this.t('ยืนยันการชำระไม่สำเร็จ')); return; }
             this.go('done', { kind: 'PAID' });
         } finally {
             this._submitting = false;
@@ -1549,7 +1621,7 @@ const CFKiosk = {
         this._submitting = true;
         clearInterval(this._qr);
         this.camStop();
-        this.setBusy(true, 'กำลังแจ้งพนักงาน…');
+        this.setBusy(true, this.t('กำลังแจ้งพนักงาน…'));
         try {
             const id = this.state.orderId;
             const o = CFStore.byId('orders', id);
@@ -1580,27 +1652,27 @@ const CFKiosk = {
         setTimeout(() => this.startDone(sec), 0);
 
         const banner = {
-            CASH: ['cash', 'cfk-note-warn', 'กรุณาชำระเงิน ฿' + CFApp.money(o.total) + ' ที่เคาน์เตอร์'],
-            PAID: ['chef', 'cfk-note-ok', 'ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข'],
-            TIMEOUT: ['alert', 'cfk-note-warn', 'หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์'],
-            REVIEW: ['timer', 'cfk-note-warn', 'พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย'],
+            CASH: ['cash', 'cfk-note-warn', this.t('กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์', { amt: CFApp.money(o.total) })],
+            PAID: ['chef', 'cfk-note-ok', this.t('ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข')],
+            TIMEOUT: ['alert', 'cfk-note-warn', this.t('หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์')],
+            REVIEW: ['timer', 'cfk-note-warn', this.t('พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย')],
         }[kind];
 
         return `
-        <div class="cfk-top"><div class="cfk-top-title"><b>รับออเดอร์เรียบร้อย</b>
+        <div class="cfk-top"><div class="cfk-top-title"><b>${this.t('รับออเดอร์เรียบร้อย')}</b>
             <span>${e(this.diningLabel())}</span></div></div>
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
             <div class="cfk-center">
                 <div class="cfk-done-ico ${kind === 'TIMEOUT' || kind === 'REVIEW' ? 'warn' : 'ok'}">
                     ${CFKioskArt.icon(kind === 'TIMEOUT' ? 'alert' : kind === 'REVIEW' ? 'timer' : 'check')}
                 </div>
-                <div class="cfk-done-label">หมายเลขออเดอร์ของคุณ</div>
+                <div class="cfk-done-label">${this.t('หมายเลขออเดอร์ของคุณ')}</div>
                 <div class="cfk-done-no">${e(o.orderNo)}</div>
                 <div class="cfk-note ${banner[1]}">${CFKioskArt.icon(banner[0])}<span>${banner[2]}</span></div>
-                <div class="cfk-done-timer">กลับหน้าแรกใน <b id="cfkDoneLeft">${sec}</b> วินาที</div>
+                <div class="cfk-done-timer">${this.t('กลับหน้าแรกใน {sec} วินาที', { sec: `<b id="cfkDoneLeft">${sec}</b>` })}</div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">เสร็จสิ้น</button>
+                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')}</button>
             </div>
         </div>`;
     },

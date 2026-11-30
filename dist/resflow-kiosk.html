@@ -1818,6 +1818,17 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         CANCELLED:       { label: 'ยกเลิก',           chip: 'sip-chip-danger' },
         VOIDED:          { label: 'ยกเลิกบิล',        chip: 'sip-chip-danger' },
         REFUNDED:        { label: 'คืนเงิน',          chip: 'sip-chip-danger' },
+        OPEN_TAB:        { label: 'เปิดโต๊ะอยู่',      chip: 'sip-chip-progress' },
+        BILL_REQUESTED:  { label: 'เรียกเก็บเงินแล้ว', chip: 'sip-chip-active' },
+    };
+
+    /** ช่องทางที่สั่ง — ป้ายบนรายงานและสลิปครัว */
+    const CF_CHANNELS = {
+        KIOSK:        { label: 'คีออสก์',          icon: 'monitor' },
+        TABLE_TABLET: { label: 'แท็บเล็ตบนโต๊ะ',   icon: 'tablet' },
+        TABLE_QR:     { label: 'QR บนโต๊ะ',        icon: 'qr-code' },
+        STAFF:        { label: 'พนักงาน',          icon: 'user' },
+        POS:          { label: 'แคชเชียร์',         icon: 'store' },
     };
 
     /** รูปแบบการรับสินค้า — ป้าย/ภาพอยู่ที่เดียว หน้าอื่นจะได้ไม่เขียนสตริงซ้ำ */
@@ -1880,7 +1891,7 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
     ];
 
     return {
-        CF_STATIONS, CF_STATION_KEYS, CF_DRINK_CATEGORIES, CF_IS_DRINK_CATEGORY, CF_CATEGORY_STATION,
+        CF_CHANNELS, CF_STATIONS, CF_STATION_KEYS, CF_DRINK_CATEGORIES, CF_IS_DRINK_CATEGORY, CF_CATEGORY_STATION,
         CF_SERVE, CF_SERVE_ORDER, CF_STATUS,
         CF_DINING, CF_DINING_MODES, CF_DINING_MODE,
         CF_KIOSK_DEFAULTS, CF_KIOSK_SIZES, CF_SLIP_MODES, CF_SLIP_MODE,
@@ -1919,6 +1930,25 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         SERVED:          ['COMPLETED'],
         COMPLETED:       ['REFUNDED'],
         CANCELLED: [], VOIDED: [], REFUNDED: [],
+
+        /* ── บิลเปิดโต๊ะ (OPEN_TABLE) ── รอบที่สั่งเข้าครัวเองทันที ไม่ผ่านสถานะของบิล
+           ยกเลิกได้เฉพาะบิลที่ยังไม่มีรายการ (เซิร์ฟเวอร์ตรวจ) · มีรายการแล้วต้อง VOIDED พร้อมเหตุผล */
+        OPEN_TAB:        ['BILL_REQUESTED', 'CANCELLED', 'VOIDED'],
+        BILL_REQUESTED:  ['OPEN_TAB', 'WAITING_CASH', 'WAITING_PAYMENT', 'VOIDED'],
+    };
+
+    /**
+     * ส่วนที่ต่างไปของบิลเปิดโต๊ะ — ทับ CF_FLOW เฉพาะคีย์ที่ระบุ
+     * อาหารออกไปแล้ว จึงไม่มี "ยกเลิก" ระหว่างรอชำระ มีแต่ถอยกลับไปเรียกเก็บเงินใหม่
+     * จ่ายแล้วปิดบิลเลย (COMPLETED) ไม่ส่งเข้าครัวซ้ำ
+     */
+    const CF_FLOW_OPEN_TABLE = {
+        WAITING_CASH:    ['PAID', 'BILL_REQUESTED'],
+        WAITING_PAYMENT: ['PAID', 'PAYMENT_REVIEW', 'PAYMENT_TIMEOUT', 'BILL_REQUESTED'],
+        PAYMENT_TIMEOUT: ['PAYMENT_REVIEW', 'BILL_REQUESTED'],
+        PAYMENT_REVIEW:  ['PAID', 'PAYMENT_FAILED', 'BILL_REQUESTED'],
+        PAYMENT_FAILED:  ['WAITING_PAYMENT', 'BILL_REQUESTED'],
+        PAID:            ['COMPLETED', 'REFUNDED'],
     };
 
     /** สถานะที่ต้องมีเหตุผลกำกับเสมอ — ระบบตรวจสอบย้อนหลังได้ */
@@ -1938,6 +1968,8 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         READY:           'พร้อมรับ',
         SERVED:          'ส่งมอบลูกค้า',
         COMPLETED:       'ปิดรายการ',
+        OPEN_TAB:        'เปิดบิลต่อ (สั่งเพิ่ม)',
+        BILL_REQUESTED:  'เรียกเก็บเงิน',
         CANCELLED:       'ยกเลิกออเดอร์',
         VOIDED:          'ยกเลิกบิล',
         REFUNDED:        'คืนเงิน',
@@ -1953,18 +1985,24 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         CANCELLED: 'cancelledAt', VOIDED: 'voidedAt', REFUNDED: 'refundedAt',
     };
 
-    /** สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง */
-    function nextStates(status) { return CF_FLOW[status] || []; }
-    function canGo(status, to) { return nextStates(status).indexOf(to) !== -1; }
+    /**
+     * สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง
+     * @param {string} [mode] 'PAY_FIRST' (ค่าเริ่ม) | 'OPEN_TABLE'
+     */
+    function nextStates(status, mode) {
+        if (mode === 'OPEN_TABLE' && CF_FLOW_OPEN_TABLE[status]) return CF_FLOW_OPEN_TABLE[status];
+        return CF_FLOW[status] || [];
+    }
+    function canGo(status, to, mode) { return nextStates(status, mode).indexOf(to) !== -1; }
     function needsReason(status) { return CF_REASON_REQUIRED.indexOf(status) !== -1; }
     function stampFor(status) { return CF_STAMP[status] || null; }
 
     /** สถานะที่ถือว่าจบแล้ว ไม่มีทางไปต่อ */
-    function isTerminal(status) { return nextStates(status).length === 0; }
+    function isTerminal(status, mode) { return nextStates(status, mode).length === 0; }
 
     // ค่าคงที่ขึ้นต้น CF_ ปล่อยเป็น global ได้ (ชื่อเฉพาะพอ) ส่วนฟังก์ชันรวมเป็น CFFlow
     return {
-        CF_FLOW, CF_REASON_REQUIRED, CF_ACTION_LABEL, CF_STAMP,
+        CF_FLOW, CF_FLOW_OPEN_TABLE, CF_REASON_REQUIRED, CF_ACTION_LABEL, CF_STAMP,
         CFFlow: { nextStates, canGo, needsReason, stampFor, isTerminal },
     };
 });
@@ -3027,7 +3065,10 @@ const CFOrders = {
     /**
      * สร้างออเดอร์ใหม่จากตะกร้าของคีออสก์ (§9)
      * cart = [{ productId, serveType, qty, mods:[{groupId,optionId,label,shortLabel,priceDelta}] }]
-     * คืน orderId · ออเดอร์เริ่มที่ ORDER_CONFIRMED แล้วผู้เรียกค่อย transition ไปตามวิธีชำระ
+     * คืน orderId · ออเดอร์เริ่มที่ ORDER_CONFIRMED
+     * opts.submitAs = 'WAITING_CASH' | 'WAITING_PAYMENT' → ส่งไปรอชำระในคำสั่งเดียวกัน
+     *   โหมด api ทำในทรานแซกชันเดียวที่เซิร์ฟเวอร์ (retry ด้วย clientUuid เดิมไม่ 409)
+     * opts.tableLabel = เลขโต๊ะ/ป้ายตั้งโต๊ะที่ลูกค้ากรอก (ค่าตั้ง tableTagMode)
      */
     create(cart, opts) {
         opts = opts || {};
@@ -3048,6 +3089,8 @@ const CFOrders = {
                 paymentMethod: opts.paymentMethod || 'CASH',
                 kioskId: opts.kioskId || null,
                 expectTotal: opts.expectTotal,      // ไม่ตรงกับที่เซิร์ฟเวอร์คิด = ปฏิเสธ
+                submitAs: opts.submitAs || undefined,
+                tableLabel: opts.tableLabel || undefined,
             }).then((res) => res.orderId).catch((err) => { _fail(err); return null; });
         }
 
@@ -3109,6 +3152,9 @@ const CFOrders = {
                 'KIOSK', 'ลูกค้าสั่งเองที่ ' + (opts.kioskId || 'KIOSK-01'), opts.kioskId);
         }, 'order-create');
 
+        if (orderId && opts.submitAs) {
+            this.transition(orderId, opts.submitAs, { byId: 'KIOSK', device: opts.kioskId });
+        }
         return orderId;
     },
 
@@ -4315,19 +4361,18 @@ const CFKiosk = {
             this._clientUuid = this._clientUuid || (window.crypto && crypto.randomUUID
                 ? crypto.randomUUID() : 'cu-' + Date.now() + '-' + Math.random().toString(36).slice(2));
 
+            // สร้าง + ส่งไปรอชำระในคำสั่งเดียว — เดิมยิงสองครั้ง ถ้าครั้งที่สองหลุด
+            // การกดซ้ำจะได้ 409 และออเดอร์ค้างที่ "ยืนยันแล้ว" ไม่มีใครเห็น
             const orderId = await CFOrders.create(this.state.cart, {
                 kioskId: this.state.deviceId,
                 paymentMethod: method,
                 diningOption: this.state.dining || 'DINE_IN',
                 clientUuid: this._clientUuid,
                 expectTotal: this.cartTotal(),
+                submitAs: method === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
+                tableLabel: this.state.tableLabel || undefined,
             });
             if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
-
-            const ok = await CFOrders.transition(orderId,
-                method === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
-                { byId: 'KIOSK', device: this.state.deviceId });
-            if (ok === false) { this.toast('ส่งออเดอร์ไม่สำเร็จ'); return; }
 
             this.state.cart = [];
             this.state.orderId = orderId;

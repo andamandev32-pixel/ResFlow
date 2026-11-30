@@ -165,7 +165,12 @@ app.post('/api/devices/:id/heartbeat', async (req, reply) => {
     return { ok: true };
 });
 
-registerStream(app, () => BRANCH_ID);
+// SSE บอก id ของทุกออเดอร์ที่เปลี่ยน — เฉพาะพนักงานที่ล็อกอินหรืออุปกรณ์ที่จับคู่แล้ว
+registerStream(app, () => BRANCH_ID, async (req) => {
+    const { currentUser } = require('./routes/auth');
+    const { currentDevice } = require('./routes/devices');
+    return !!((await currentUser(query, req)) || (await currentDevice(query, req)));
+});
 registerAuth(app, { query, branchId: () => BRANCH_ID });
 const helpers = registerOrders(app, { pool, tx, query, branchId: () => BRANCH_ID });
 registerAdmin(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
@@ -174,6 +179,8 @@ registerReports(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 registerMedia(app, { query, branchId: () => BRANCH_ID, root: ROOT, helpers });
 registerDevices(app, { query, branchId: () => BRANCH_ID, helpers });
 registerDisplay(app, { query, branchId: () => BRANCH_ID, helpers });
+const { registerTables } = require('./routes/tables');
+registerTables(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 
 /* ══════════════════════════════════════════════════════════════════ */
 

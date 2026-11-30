@@ -13,6 +13,7 @@
 const S = require('../serialize/snapshot');
 const { snapshotReports } = require('./reports');
 const { effectiveSettings } = require('../settings');
+const { listTables } = require('./tables');
 
 /** อุปกรณ์ที่ไม่ส่งสัญญาณเกินเท่านี้ถือว่าออฟไลน์ (§30 บอกให้เต้นทุก 10–30 วิ) */
 const ONLINE_CUTOFF_MS = 90 * 1000;
@@ -20,7 +21,8 @@ const ONLINE_CUTOFF_MS = 90 * 1000;
 /** ออเดอร์ที่ยังไม่จบ ต้องอยู่ใน cache เสมอไม่ว่าจะเก่าแค่ไหน */
 const OPEN_STATUSES = `('DRAFT','ORDER_CONFIRMED','WAITING_CASH','WAITING_PAYMENT',
                         'PAYMENT_TIMEOUT','PAYMENT_REVIEW','PAYMENT_FAILED','PAID',
-                        'SENT_TO_KITCHEN','PREPARING','READY','SERVED')`;
+                        'SENT_TO_KITCHEN','PREPARING','READY','SERVED',
+                        'OPEN_TAB','BILL_REQUESTED')`;
 
 /**
  * ⚠️ ทุก query ในนี้ทำ "ตามลำดับ" บน client ตัวเดียว ห้ามใช้ Promise.all
@@ -63,12 +65,8 @@ async function buildSnapshot(c, branchId, opts) {
 
     /* ── ธุรกรรมในหน้าต่างเวลา ── */
     const orders = await q(
-        `SELECT o.*, COALESCE(ss.m, '{}'::jsonb) AS station_status
-           FROM cf_order o
-           LEFT JOIN LATERAL (
-               SELECT jsonb_object_agg(station, status) AS m
-                 FROM order_station_status WHERE order_id = o.id
-           ) ss ON true
+        `SELECT o.*, ${S.ORDER_KITCHEN_SQL}
+           FROM cf_order o ${S.ORDER_KITCHEN_JOIN}
           WHERE o.branch_id = $1
             AND (o.status IN ${OPEN_STATUSES} OR o.created_at > now() - ($2 || ' hours')::interval)
           ORDER BY o.created_at DESC`, [branchId, String(hours)]);
@@ -107,6 +105,7 @@ async function buildSnapshot(c, branchId, opts) {
         reports,
         settings,
         settingsMeta,
+        diningTables: (await listTables(c, branchId)).map((t) => Object.assign(t, { qrToken: undefined })),
         users: users.map(S.toUser),
         devices: devices.map((d) => S.toDevice(d, ONLINE_CUTOFF_MS)),
         categories: categories.map(S.toCategory),

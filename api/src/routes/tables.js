@@ -1,0 +1,388 @@
+/**
+ * ResFlow — โต๊ะ · เปิดโต๊ะ · สั่งเพิ่มเป็นรอบ · QR บนโต๊ะ (P2)
+ * ══════════════════════════════════════════════════════════════════
+ * บิลเปิดโต๊ะ (service_mode = OPEN_TABLE) ต่างจากบิลจ่ายก่อนตรงที่
+ *   - เปิดโดยพนักงาน ได้บิลสถานะ OPEN_TAB ที่ยังไม่มีรายการ
+ *   - สั่งได้หลายรอบจากหลายช่องทาง (แท็บเล็ตบนโต๊ะ QR มือถือ พนักงาน POS)
+ *     แต่ละรอบเข้าครัวทันที — ผ่าน sendToKitchen ตัวเดียวกับบิลจ่ายก่อน
+ *   - เรียกเก็บเงิน → รอชำระ → จ่ายแล้วปิดบิลและปิดโต๊ะ (transition ใน orders.js)
+ *
+ * QR บนโต๊ะใช้ token ที่เปลี่ยนทุกครั้งที่ปิดโต๊ะ (closeSession)
+ * จึงสั่งได้เฉพาะระหว่างมื้อนั้น และต้องเปิดค่าตั้ง allowTableQr ก่อน
+ */
+'use strict';
+const crypto = require('crypto');
+const S = require('../serialize/snapshot');
+const { publish } = require('./stream');
+const {
+    audit, touch, ApiError, settingsOf, branchCode, priceCart, nextOrderNo,
+    sendToKitchen, transition, ruleData,
+} = require('./orders');
+
+const newToken = () => crypto.randomBytes(12).toString('base64url');
+const CHANNELS = ['KIOSK', 'TABLE_TABLET', 'TABLE_QR', 'STAFF', 'POS'];
+
+/* ══════════════════════════════════════════════════════════════════
+   โต๊ะ
+   ══════════════════════════════════════════════════════════════════ */
+async function listTables(c, branchId) {
+    const r = await c.query(
+        `SELECT t.*, s.id AS session_id, s.status AS session_status, s.guests, s.opened_at,
+                o.id AS order_id, o.order_no, o.status AS order_status, o.total
+           FROM dining_table t
+           LEFT JOIN table_session s ON s.table_id = t.id AND s.status <> 'CLOSED'
+           LEFT JOIN cf_order o ON o.id = s.order_id
+          WHERE t.branch_id = $1
+          ORDER BY t.sort, t.label`, [branchId]);
+    return r.rows.map(toTable);
+}
+
+function toTable(r) {
+    return {
+        id: r.id, zone: r.zone, label: r.label, seats: r.seats, sort: r.sort,
+        deviceId: r.device_id, active: r.active, qrToken: r.qr_token,
+        session: r.session_id ? {
+            id: r.session_id, status: r.session_status, guests: r.guests,
+            openedAt: r.opened_at, orderId: r.order_id, orderNo: r.order_no,
+            orderStatus: r.order_status, total: r.total != null ? Number(r.total) : 0,
+        } : null,
+    };
+}
+
+async function saveTable(c, branchId, id, body, ctx) {
+    const label = String(body.label || '').trim();
+    if (!label || label.length > 12) throw new ApiError(400, 'ต้องระบุป้ายโต๊ะ (ไม่เกิน 12 ตัวอักษร)');
+    const zone = body.zone ? String(body.zone).trim().slice(0, 40) : null;
+    const seats = body.seats != null ? parseInt(body.seats, 10) : null;
+    const sort = parseInt(body.sort, 10) || 0;
+    const deviceId = body.deviceId || null;
+    if (deviceId) {
+        const d = await c.query("SELECT kind FROM device WHERE id = $1 AND branch_id = $2", [deviceId, branchId]);
+        if (!d.rows.length || d.rows[0].kind !== 'TABLE') throw new ApiError(400, 'ผูกได้เฉพาะเครื่องชนิดแท็บเล็ตโต๊ะ');
+    }
+
+    const same = await c.query(
+        'SELECT id FROM dining_table WHERE branch_id = $1 AND lower(label) = lower($2) AND id IS DISTINCT FROM $3',
+        [branchId, label, id || null]);
+    if (same.rows.length) throw new ApiError(409, `ป้ายโต๊ะ "${label}" มีอยู่แล้ว`);
+
+    if (!id) {
+        const code = await branchCode(c, branchId);
+        id = 'T-' + code + '-' + label.replace(/[^0-9A-Za-z]/g, '') + '-' + crypto.randomBytes(2).toString('hex');
+        await c.query(
+            `INSERT INTO dining_table (id, branch_id, zone, label, seats, sort, device_id, qr_token, active)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+            [id, branchId, zone, label, seats, sort, deviceId, newToken(), body.active !== false]);
+    } else {
+        const r = await c.query(
+            `UPDATE dining_table SET zone = $3, label = $4, seats = $5, sort = $6, device_id = $7, active = $8
+              WHERE id = $1 AND branch_id = $2 RETURNING id`,
+            [id, branchId, zone, label, seats, sort, deviceId, body.active !== false]);
+        if (!r.rows.length) throw new ApiError(404, 'ไม่พบโต๊ะ');
+    }
+    await audit(c, branchId, {
+        eventType: 'TABLE_UPDATE', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip, reason: 'บันทึกโต๊ะ ' + label, payload: { tableId: id },
+    });
+    await touch(c, branchId, 'tables', id, 'update');
+    return { id };
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   เปิดโต๊ะ → บิล OPEN_TAB ที่ยังไม่มีรายการ
+   ══════════════════════════════════════════════════════════════════ */
+async function openTable(c, branchId, tableId, body, ctx) {
+    const t = (await c.query(
+        'SELECT * FROM dining_table WHERE id = $1 AND branch_id = $2 FOR UPDATE', [tableId, branchId])).rows[0];
+    if (!t) throw new ApiError(404, 'ไม่พบโต๊ะ');
+    if (!t.active) throw new ApiError(409, 'โต๊ะนี้ปิดใช้งานอยู่');
+    const open = await c.query("SELECT id FROM table_session WHERE table_id = $1 AND status <> 'CLOSED'", [tableId]);
+    if (open.rows.length) throw new ApiError(409, `โต๊ะ ${t.label} เปิดอยู่แล้ว`);
+
+    const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
+    const shift = (await c.query("SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
+    const sessionId = 'TS-' + orderId.slice(2);
+    const guests = body.guests != null ? Math.max(1, parseInt(body.guests, 10) || 1) : null;
+
+    await c.query(
+        `INSERT INTO cf_order (id, branch_id, order_no, business_date, client_uuid, shift_id,
+                               dining_option, status, subtotal, discount, total, rev,
+                               channel, service_mode, table_session_id, table_label)
+         VALUES ($1,$2,$3,$4,$5,$6,'DINE_IN','OPEN_TAB',0,0,0,nextval('global_rev'),
+                 $7,'OPEN_TABLE',$8,$9)`,
+        [orderId, branchId, orderNo, bdate, crypto.randomUUID(), shift ? shift.id : null,
+         ctx.user ? (body.channel === 'STAFF' ? 'STAFF' : 'POS') : 'STAFF', sessionId, t.label]);
+    await c.query(
+        `INSERT INTO table_session (id, branch_id, table_id, order_id, status, guests, opened_by)
+         VALUES ($1,$2,$3,$4,'OPEN',$5,$6)`,
+        [sessionId, branchId, tableId, orderId, guests, ctx.actorUserId || null]);
+    if (!t.qr_token) await c.query('UPDATE dining_table SET qr_token = $2 WHERE id = $1', [tableId, newToken()]);
+
+    await audit(c, branchId, {
+        eventType: 'TABLE_OPEN', orderId, newStatus: 'OPEN_TAB',
+        actorKind: ctx.actorKind, actorUserId: ctx.actorUserId, deviceId: ctx.deviceId, ip: ctx.ip,
+        reason: `เปิดโต๊ะ ${t.label}` + (guests ? ` · ${guests} คน` : ''), payload: { tableId, sessionId, guests },
+    });
+    await touch(c, branchId, 'orders', orderId, 'insert');
+    return { orderId, orderNo, sessionId, tableLabel: t.label };
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   สั่งเพิ่มเป็นรอบ — ทุกช่องทางของบิลเปิดโต๊ะผ่านที่นี่
+   ══════════════════════════════════════════════════════════════════ */
+async function addRound(c, branchId, orderId, input, ctx, channel) {
+    if (!CHANNELS.includes(channel)) throw new ApiError(400, 'ช่องทางไม่ถูกต้อง');
+    const cart = Array.isArray(input.cart) ? input.cart : [];
+    if (!cart.length) throw new ApiError(400, 'ตะกร้าว่าง');
+    const clientUuid = input.clientUuid;
+    if (!clientUuid || !/^[0-9a-f-]{36}$/i.test(clientUuid)) {
+        throw new ApiError(400, 'ต้องส่ง clientUuid เพื่อกันสั่งซ้ำ');
+    }
+
+    // ล็อกบิลก่อน — สองเครื่องกดสั่งพร้อมกันต้องได้คนละรอบ ไม่ใช่เลขรอบชนกัน
+    const o = (await c.query(
+        'SELECT * FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE', [orderId, branchId])).rows[0];
+    if (!o) throw new ApiError(404, 'ไม่พบบิล');
+
+    const dup = (await c.query(
+        'SELECT round_no, subtotal FROM order_round WHERE order_id = $1 AND client_uuid = $2',
+        [orderId, clientUuid])).rows[0];
+    if (dup) return { orderId, roundNo: dup.round_no, subtotal: Number(dup.subtotal), duplicate: true };
+
+    if (o.service_mode !== 'OPEN_TABLE') throw new ApiError(409, 'บิลนี้เป็นแบบจ่ายก่อน — สั่งเพิ่มไม่ได้');
+    if (o.status === 'BILL_REQUESTED') throw new ApiError(409, 'เรียกเก็บเงินแล้ว — แจ้งพนักงานหากต้องการสั่งเพิ่ม');
+    if (o.status !== 'OPEN_TAB') throw new ApiError(409, 'บิลนี้ปิดไปแล้ว');
+
+    const { lines, subtotal } = await priceCart(c, branchId, cart);
+    if (input.expectTotal != null && Math.abs(Number(input.expectTotal) - subtotal) > 0.001) {
+        throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบรายการอีกครั้ง', { serverTotal: subtotal });
+    }
+
+    const last = (await c.query(
+        `SELECT COALESCE(max(r.round_no), 0) AS rn,
+                (SELECT COALESCE(max(line_no), 0) FROM order_item WHERE order_id = $1) AS ln
+           FROM order_round r WHERE r.order_id = $1`, [orderId])).rows[0];
+    const roundNo = Number(last.rn) + 1;
+    let lineNo = Number(last.ln);
+
+    await c.query(
+        `INSERT INTO order_round (order_id, round_no, channel, device_id, user_id, client_uuid, subtotal)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [orderId, roundNo, channel, ctx.deviceId || null, ctx.actorUserId || null, clientUuid, subtotal]);
+
+    for (const l of lines) {
+        lineNo += 1;
+        const itemId = `${orderId}-I${lineNo}`;
+        await c.query(
+            `INSERT INTO order_item (id, order_id, line_no, round_no, product_id, name_snapshot,
+                                     serve_type, qty, unit_price, station, item_status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT')`,
+            [itemId, orderId, lineNo, roundNo, l.productId, l.nameSnapshot, l.serveType,
+             l.qty, l.unitPrice, l.station]);
+        for (const [j, m] of l.mods.entries()) {
+            await c.query(
+                `INSERT INTO order_item_modifier (order_item_id, sort, group_id, option_id,
+                                                  label, short_label, price_delta)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+                [itemId, j, m.groupId, m.optionId, m.label, m.shortLabel, m.priceDelta]);
+        }
+    }
+
+    await c.query(
+        `UPDATE cf_order SET subtotal = subtotal + $2, total = total + $2,
+                rev = nextval('global_rev') WHERE id = $1`, [orderId, subtotal]);
+    await audit(c, branchId, {
+        eventType: 'ROUND_ADDED', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip,
+        payload: { round: roundNo, channel, lines: lines.length, subtotal },
+    });
+    await sendToKitchen(c, branchId, o, ctx, roundNo);
+    await touch(c, branchId, 'orders', orderId, 'update');
+    return { orderId, roundNo, subtotal };
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   QR บนโต๊ะ — ลูกค้าไม่ได้ล็อกอิน · token คือสิทธิ์ทั้งหมด
+   ══════════════════════════════════════════════════════════════════ */
+
+/** จำกัดอัตรา: ต่อ token+IP ภายใน 60 วินาที (หน่วยความจำ — พอสำหรับเครื่องเดียวในสาขา) */
+const hits = new Map();
+function rateLimit(key, max) {
+    const now = Date.now();
+    const arr = (hits.get(key) || []).filter((t) => now - t < 60000);
+    if (arr.length >= max) throw new ApiError(429, 'ส่งคำขอถี่เกินไป รอสักครู่แล้วลองใหม่');
+    arr.push(now);
+    hits.set(key, arr);
+    if (hits.size > 5000) hits.clear();      // กันหน่วยความจำโตไม่หยุด
+}
+
+async function tableByToken(c, branchId, token) {
+    if (!token || token.length < 12) throw new ApiError(404, 'ไม่พบโต๊ะ — สแกน QR ใหม่อีกครั้ง');
+    const settings = await settingsOf(c, branchId);
+    if (!settings.allowTableQr) throw new ApiError(403, 'ร้านนี้ยังไม่เปิดสั่งผ่าน QR — แจ้งพนักงาน');
+    const t = (await c.query(
+        `SELECT t.id, t.label, t.zone, s.id AS session_id, s.status AS session_status, s.order_id
+           FROM dining_table t
+           LEFT JOIN table_session s ON s.table_id = t.id AND s.status <> 'CLOSED'
+          WHERE t.qr_token = $1 AND t.branch_id = $2 AND t.active`, [token, branchId])).rows[0];
+    if (!t) throw new ApiError(404, 'QR นี้หมดอายุแล้ว — สแกน QR บนโต๊ะอีกครั้ง');
+    if (!t.session_id) throw new ApiError(409, `โต๊ะ ${t.label} ยังไม่เปิด — แจ้งพนักงานให้เปิดโต๊ะ`);
+    return { t, settings };
+}
+
+/** สรุปบิลให้ลูกค้าดู: ไม่มีชื่อพนักงาน ไม่มีข้อมูลการชำระ */
+async function tabSummary(c, orderId) {
+    const o = (await c.query('SELECT id, order_no, status, total FROM cf_order WHERE id = $1', [orderId])).rows[0];
+    const items = (await c.query(
+        `SELECT i.round_no, i.name_snapshot, i.qty, i.unit_price, i.item_status,
+                COALESCE((SELECT jsonb_agg(label ORDER BY sort) FROM order_item_modifier WHERE order_item_id = i.id), '[]') AS mods
+           FROM order_item i WHERE i.order_id = $1 AND i.item_status <> 'VOID'
+          ORDER BY i.line_no`, [orderId])).rows;
+    return {
+        orderId: o.id, orderNo: o.order_no, status: o.status, total: Number(o.total),
+        items: items.map((i) => ({ round: i.round_no, name: i.name_snapshot, qty: i.qty,
+            unitPrice: Number(i.unit_price), status: i.item_status, mods: i.mods })),
+    };
+}
+
+/** เมนูที่ลูกค้าเห็นผ่าน QR — เฉพาะของที่เปิดขาย รูปทรงเดียวกับ bootstrap */
+async function publicMenu(c, branchId) {
+    const q = async (sql) => (await c.query(sql, [branchId])).rows;
+    const categories = await q('SELECT * FROM category WHERE branch_id = $1 AND active ORDER BY sort');
+    const products = await q(
+        `SELECT p.*, COALESCE(pp.prices, '{}'::jsonb) AS prices FROM product p
+           LEFT JOIN LATERAL (SELECT jsonb_object_agg(serve_type, price) AS prices
+                                FROM product_price WHERE product_id = p.id) pp ON true
+          WHERE p.branch_id = $1 AND p.active AND p.deleted_at IS NULL ORDER BY p.sort, p.id`);
+    const rules = await ruleData(c, branchId);
+    return {
+        categories: categories.map(S.toCategory),
+        products: products.map(S.toProduct),
+        modifierGroups: rules.modifierGroups,
+        modifierOptions: rules.modifierOptions,
+        modifierRules: rules.modifierRules,
+    };
+}
+
+/* ══════════════════════════════════════════════════════════════════ */
+function registerTables(app, deps) {
+    const { tx, query, branchId } = deps;
+    const { context, requirePerm, handle } = deps.helpers;
+
+    const anyStaff = (ctx) => { if (!ctx.user) throw new ApiError(401, 'ต้องเข้าสู่ระบบก่อน'); };
+
+    app.get('/api/tables', handle(async (req) => {
+        const ctx = await context(req);
+        anyStaff(ctx);
+        return { tables: await listTables({ query }, branchId()) };
+    }));
+
+    app.post('/api/tables', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'MENU_EDIT');
+        const out = await tx((c) => saveTable(c, branchId(), null, req.body || {}, ctx));
+        publish(branchId(), { entity: 'tables', op: 'insert', id: out.id });
+        return out;
+    }));
+
+    app.patch('/api/tables/:id', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'MENU_EDIT');
+        const out = await tx((c) => saveTable(c, branchId(), req.params.id, req.body || {}, ctx));
+        publish(branchId(), { entity: 'tables', op: 'update', id: out.id });
+        return out;
+    }));
+
+    app.post('/api/tables/:id/open', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        const out = await tx((c) => openTable(c, branchId(), req.params.id, req.body || {}, ctx));
+        publish(branchId(), { entity: 'orders', op: 'insert', id: out.orderId });
+        publish(branchId(), { entity: 'tables', op: 'update', id: req.params.id });
+        return out;
+    }));
+
+    /** แท็บเล็ตโต๊ะถามว่าตัวเองอยู่โต๊ะไหนและบิลเปิดอยู่ไหม */
+    app.get('/api/tables/mine', handle(async (req) => {
+        const ctx = await context(req);
+        if (!ctx.device || ctx.device.kind !== 'TABLE') throw new ApiError(401, 'ใช้ได้เฉพาะแท็บเล็ตโต๊ะที่จับคู่แล้ว');
+        const all = await listTables({ query }, branchId());
+        const mine = all.find((t) => t.deviceId === ctx.device.id);
+        if (!mine) throw new ApiError(404, 'เครื่องนี้ยังไม่ได้ผูกกับโต๊ะ — ตั้งที่หน้าจัดการโต๊ะ');
+        return { table: Object.assign({}, mine, { qrToken: undefined }) };
+    }));
+
+    /** สั่งเพิ่ม: พนักงาน (POS/STAFF) หรือแท็บเล็ตของโต๊ะนั้นเท่านั้น */
+    app.post('/api/orders/:id/rounds', handle(async (req) => {
+        const ctx = await context(req);
+        let channel;
+        if (ctx.user) {
+            requirePerm(ctx, 'PAY_RECEIVE');
+            channel = (req.body || {}).channel === 'STAFF' ? 'STAFF' : 'POS';
+        } else if (ctx.device && ctx.device.kind === 'TABLE') {
+            const ok = await query(
+                `SELECT 1 FROM table_session s JOIN dining_table t ON t.id = s.table_id
+                  WHERE s.order_id = $1 AND s.status <> 'CLOSED' AND t.device_id = $2`,
+                [req.params.id, ctx.device.id]);
+            if (!ok.rows.length) throw new ApiError(403, 'แท็บเล็ตนี้สั่งได้เฉพาะบิลของโต๊ะตัวเอง');
+            channel = 'TABLE_TABLET';
+        } else {
+            throw new ApiError(401, 'ต้องเข้าสู่ระบบ หรือใช้แท็บเล็ตโต๊ะที่จับคู่แล้ว');
+        }
+        const out = await tx((c) => addRound(c, branchId(), req.params.id, req.body || {}, ctx, channel));
+        publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
+        return out;
+    }));
+
+    /* ── QR บนโต๊ะ ── */
+    const qrCtx = (req, t) => ({
+        actorKind: 'KIOSK', actorUserId: null, deviceId: 'QR:' + t.id,
+        ip: req.ip && req.ip !== '::1' ? req.ip.replace(/^::ffff:/, '') : null, user: null, device: null,
+    });
+
+    app.get('/api/t/:token', handle(async (req) => {
+        rateLimit('g:' + req.params.token + req.ip, 60);
+        return tx(async (c) => {
+            const { t, settings } = await tableByToken(c, branchId(), req.params.token);
+            return {
+                table: { label: t.label, zone: t.zone },
+                shop: { name: settings.shopName, logo: settings.brandLogo },
+                tab: await tabSummary(c, t.order_id),
+            };
+        });
+    }));
+
+    app.get('/api/t/:token/menu', handle(async (req) => {
+        rateLimit('g:' + req.params.token + req.ip, 60);
+        return tx(async (c) => {
+            await tableByToken(c, branchId(), req.params.token);
+            return publicMenu(c, branchId());
+        });
+    }));
+
+    app.post('/api/t/:token/rounds', handle(async (req) => {
+        rateLimit('r:' + req.params.token + req.ip, 6);
+        const out = await tx(async (c) => {
+            const { t } = await tableByToken(c, branchId(), req.params.token);
+            return addRound(c, branchId(), t.order_id, req.body || {}, qrCtx(req, t), 'TABLE_QR');
+        });
+        publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
+        return out;
+    }));
+
+    app.post('/api/t/:token/request-bill', handle(async (req) => {
+        rateLimit('r:' + req.params.token + req.ip, 6);
+        const out = await tx(async (c) => {
+            const { t } = await tableByToken(c, branchId(), req.params.token);
+            const o = (await c.query('SELECT status FROM cf_order WHERE id = $1', [t.order_id])).rows[0];
+            if (o.status === 'BILL_REQUESTED') return { orderId: t.order_id, status: o.status };
+            await transition(c, branchId(), t.order_id, 'BILL_REQUESTED',
+                { reason: 'ลูกค้าเรียกเก็บเงินผ่าน QR' }, qrCtx(req, t));
+            return { orderId: t.order_id, status: 'BILL_REQUESTED' };
+        });
+        publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
+        return out;
+    }));
+}
+
+module.exports = { registerTables, listTables, saveTable, openTable, addRound, tabSummary, publicMenu };

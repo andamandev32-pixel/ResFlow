@@ -73,6 +73,17 @@
         CANCELLED:       { label: 'ยกเลิก',           chip: 'sip-chip-danger' },
         VOIDED:          { label: 'ยกเลิกบิล',        chip: 'sip-chip-danger' },
         REFUNDED:        { label: 'คืนเงิน',          chip: 'sip-chip-danger' },
+        OPEN_TAB:        { label: 'เปิดโต๊ะอยู่',      chip: 'sip-chip-progress' },
+        BILL_REQUESTED:  { label: 'เรียกเก็บเงินแล้ว', chip: 'sip-chip-active' },
+    };
+
+    /** ช่องทางที่สั่ง — ป้ายบนรายงานและสลิปครัว */
+    const CF_CHANNELS = {
+        KIOSK:        { label: 'คีออสก์',          icon: 'monitor' },
+        TABLE_TABLET: { label: 'แท็บเล็ตบนโต๊ะ',   icon: 'tablet' },
+        TABLE_QR:     { label: 'QR บนโต๊ะ',        icon: 'qr-code' },
+        STAFF:        { label: 'พนักงาน',          icon: 'user' },
+        POS:          { label: 'แคชเชียร์',         icon: 'store' },
     };
 
     /** รูปแบบการรับสินค้า — ป้าย/ภาพอยู่ที่เดียว หน้าอื่นจะได้ไม่เขียนสตริงซ้ำ */
@@ -135,7 +146,7 @@
     ];
 
     return {
-        CF_STATIONS, CF_STATION_KEYS, CF_DRINK_CATEGORIES, CF_IS_DRINK_CATEGORY, CF_CATEGORY_STATION,
+        CF_CHANNELS, CF_STATIONS, CF_STATION_KEYS, CF_DRINK_CATEGORIES, CF_IS_DRINK_CATEGORY, CF_CATEGORY_STATION,
         CF_SERVE, CF_SERVE_ORDER, CF_STATUS,
         CF_DINING, CF_DINING_MODES, CF_DINING_MODE,
         CF_KIOSK_DEFAULTS, CF_KIOSK_SIZES, CF_SLIP_MODES, CF_SLIP_MODE,

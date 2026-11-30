@@ -316,9 +316,10 @@ function registerPayments(app, deps) {
     const { pool, tx, branchId } = deps;
     const { context, handle, requireKioskOrUser } = deps.helpers;
 
-    /** ออก QR — คีออสก์เรียกได้โดยไม่ต้องล็อกอิน (ลูกค้าเป็นคนกด) */
+    /** ออก QR — คีออสก์ที่จับคู่แล้วเรียกได้โดยไม่ต้องล็อกอิน (ลูกค้าเป็นคนกด) หรือพนักงาน */
     app.post('/api/orders/:id/qr', handle(async (req) => {
         const ctx = await context(req);
+        requireKioskOrUser(ctx);
         const out = await tx((c) => issueQr(c, branchId(), req.params.id, ctx));
 
         // ส่ง SVG ไปเลย เบราว์เซอร์จึงไม่ต้องมีไลบรารี QR
@@ -332,6 +333,7 @@ function registerPayments(app, deps) {
 
     /** ดูใบที่ยังใช้ได้ — คีออสก์รีเฟรชแล้วต้องได้ใบเดิม ไม่ใช่ออกใบใหม่ */
     app.get('/api/orders/:id/qr', handle(async (req) => {
+        requireKioskOrUser(await context(req));
         const r = await deps.query(
             `SELECT q.* FROM payment_qr q JOIN cf_order o ON o.id = q.order_id
               WHERE q.order_id = $1 AND o.branch_id = $2

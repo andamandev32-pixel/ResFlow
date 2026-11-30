@@ -109,7 +109,9 @@ async function stationLoad(c, branchId) {
     const r = await c.query(
         `SELECT s.station, count(*)::int AS n
            FROM order_station_status s JOIN cf_order o ON o.id = s.order_id
-          WHERE o.branch_id = $1 AND o.status = ANY($2) AND s.status <> 'READY'
+          WHERE o.branch_id = $1 AND s.status <> 'READY'
+            AND (o.status = ANY($2) OR (o.service_mode = 'OPEN_TABLE'
+                 AND o.status NOT IN ('COMPLETED','CANCELLED','VOIDED','REFUNDED')))
           GROUP BY s.station`, [branchId, IN_PROGRESS]);
 
     const load = {};
@@ -203,12 +205,8 @@ function registerReports(app, deps) {
         const c = await pool.connect();
         try {
             const orders = (await c.query(
-                `SELECT o.*, COALESCE(ss.m, '{}'::jsonb) AS station_status
-                   FROM cf_order o
-                   LEFT JOIN LATERAL (
-                       SELECT jsonb_object_agg(station, status) AS m
-                         FROM order_station_status WHERE order_id = o.id
-                   ) ss ON true
+                `SELECT o.*, ${S.ORDER_KITCHEN_SQL}
+                   FROM cf_order o ${S.ORDER_KITCHEN_JOIN}
                   WHERE o.shift_id = $1 AND o.branch_id = $2
                   ORDER BY o.created_at`, [req.params.id, branchId()])).rows;
             const ids = orders.map((o) => o.id);

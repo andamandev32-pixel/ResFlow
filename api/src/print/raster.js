@@ -155,7 +155,7 @@ const dateTime = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium
 /* ══════════════════════════════════════════════════════════════════
    สลิปครัว (§19) — สะกดเต็มคำเสมอ ไม่ว่ากระดาษจะแคบแค่ไหน
    ══════════════════════════════════════════════════════════════════ */
-function kitchenSlip({ order, items, station, stationLabel, width = '58mm' }) {
+function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo }) {
     const W = WIDTH[width] || WIDTH['58mm'];
     const s = createSheet(W);
     const big = W >= 576 ? 30 : 26;
@@ -169,6 +169,13 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm' }) {
     const kiosk = pick(order, 'kioskId', 'kiosk_id');
     s.line((dining === 'TAKE_AWAY' ? 'กลับบ้าน' : 'กินที่ร้าน') +
            (kiosk ? ' · ' + kiosk : ''), { size: 20 });
+    // โต๊ะ: บิลเปิดโต๊ะพิมพ์ "โต๊ะ A3 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขโต๊ะ/ป้าย พิมพ์ "ส่งที่ 12"
+    const table = pick(order, 'tableLabel', 'table_label');
+    const openTable = pick(order, 'serviceMode', 'service_mode') === 'OPEN_TABLE';
+    if (table || openTable) {
+        const txt = openTable ? `โต๊ะ ${table || '—'} · รอบ ${roundNo || 1}` : `ส่งที่ ${table}`;
+        s.line(txt, { size: big, bold: true });
+    }
     s.rule({ dashed: true });
 
     for (const it of items) {

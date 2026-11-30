@@ -100,6 +100,33 @@ function toShift(r) {
     };
 }
 
+/**
+ * SQL ส่วนครัวของออเดอร์ — ใช้ต่อท้าย FROM cf_order o ทุกที่ที่ส่งออเดอร์ให้หน้าเว็บ
+ *   station_status: สถานะรวมต่อสถานี (ทุกรอบพร้อม = READY · มีรอบกำลังทำ = PREPARING · ไม่งั้น QUEUED)
+ *   rounds: รายรอบ [{roundNo, channel, createdAt, subtotal, stations:{สถานี: สถานะ}}]
+ * บิลจ่ายก่อนมีรอบเดียว (ไม่มีแถว order_round) จึงได้ rounds = [] และ station_status แบบเดิม
+ */
+const ORDER_KITCHEN_SQL = `
+    COALESCE(ss.m, '{}'::jsonb) AS station_status, COALESCE(rd.rounds, '[]'::jsonb) AS rounds`;
+const ORDER_KITCHEN_JOIN = `
+    LEFT JOIN LATERAL (
+        SELECT jsonb_object_agg(station, st) AS m FROM (
+            SELECT station,
+                   CASE WHEN bool_and(status = 'READY') THEN 'READY'
+                        WHEN bool_or(status = 'PREPARING') THEN 'PREPARING' ELSE 'QUEUED' END AS st
+              FROM order_station_status WHERE order_id = o.id GROUP BY station) x
+    ) ss ON true
+    LEFT JOIN LATERAL (
+        SELECT jsonb_agg(jsonb_build_object(
+                   'roundNo', r.round_no, 'channel', r.channel, 'createdAt', r.created_at,
+                   'subtotal', r.subtotal,
+                   'stations', COALESCE((SELECT jsonb_object_agg(s.station, s.status)
+                                           FROM order_station_status s
+                                          WHERE s.order_id = r.order_id AND s.round_no = r.round_no), '{}'::jsonb))
+               ORDER BY r.round_no) AS rounds
+          FROM order_round r WHERE r.order_id = o.id
+    ) rd ON true`;
+
 /** ออเดอร์ — เวลา 10 คอลัมน์ยุบกลับเป็น ts map และสถานีกลับเป็น stationStatus map */
 function toOrder(r) {
     return {
@@ -109,6 +136,14 @@ function toOrder(r) {
         paymentMethod: r.payment_method,
         subtotal: num(r.subtotal), discount: num(r.discount), total: num(r.total),
         stationStatus: r.station_status || {},
+        rounds: (r.rounds || []).map((x) => ({
+            roundNo: x.roundNo, channel: x.channel, createdAt: x.createdAt,
+            subtotal: Number(x.subtotal || 0), stations: x.stations || {},
+        })),
+        channel: r.channel || 'KIOSK',
+        serviceMode: r.service_mode || 'PAY_FIRST',
+        tableLabel: r.table_label || null,
+        tableSessionId: r.table_session_id || null,
         reprintCount: r.reprint_count,
         ts: compact({
             createdAt: iso(r.created_at), paidAt: iso(r.paid_at), sentAt: iso(r.sent_at),
@@ -125,7 +160,7 @@ function toOrderItem(r) {
     return {
         id: r.id, orderId: r.order_id, productId: r.product_id,
         nameSnapshot: r.name_snapshot, serveType: r.serve_type, qty: r.qty,
-        unitPrice: num(r.unit_price), station: r.station,
+        unitPrice: num(r.unit_price), station: r.station, roundNo: r.round_no || 1,
         mods: (r.mods || []).map((m) => ({
             groupId: m.groupId, optionId: m.optionId, label: m.label,
             shortLabel: m.shortLabel, priceDelta: Number(m.priceDelta || 0),
@@ -156,7 +191,7 @@ function toAudit(r) {
     };
 }
 
-module.exports = {
+module.exports = { ORDER_KITCHEN_SQL, ORDER_KITCHEN_JOIN,
     compact, iso, num,
     toUser, toDevice, toCategory, toProduct, toGroup, toOption, toRule,
     toShift, toOrder, toOrderItem, toPayment, toAudit,

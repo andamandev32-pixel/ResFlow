@@ -221,7 +221,10 @@ const CFOrders = {
     /**
      * สร้างออเดอร์ใหม่จากตะกร้าของคีออสก์ (§9)
      * cart = [{ productId, serveType, qty, mods:[{groupId,optionId,label,shortLabel,priceDelta}] }]
-     * คืน orderId · ออเดอร์เริ่มที่ ORDER_CONFIRMED แล้วผู้เรียกค่อย transition ไปตามวิธีชำระ
+     * คืน orderId · ออเดอร์เริ่มที่ ORDER_CONFIRMED
+     * opts.submitAs = 'WAITING_CASH' | 'WAITING_PAYMENT' → ส่งไปรอชำระในคำสั่งเดียวกัน
+     *   โหมด api ทำในทรานแซกชันเดียวที่เซิร์ฟเวอร์ (retry ด้วย clientUuid เดิมไม่ 409)
+     * opts.tableLabel = เลขโต๊ะ/ป้ายตั้งโต๊ะที่ลูกค้ากรอก (ค่าตั้ง tableTagMode)
      */
     create(cart, opts) {
         opts = opts || {};
@@ -242,6 +245,8 @@ const CFOrders = {
                 paymentMethod: opts.paymentMethod || 'CASH',
                 kioskId: opts.kioskId || null,
                 expectTotal: opts.expectTotal,      // ไม่ตรงกับที่เซิร์ฟเวอร์คิด = ปฏิเสธ
+                submitAs: opts.submitAs || undefined,
+                tableLabel: opts.tableLabel || undefined,
             }).then((res) => res.orderId).catch((err) => { _fail(err); return null; });
         }
 
@@ -303,6 +308,9 @@ const CFOrders = {
                 'KIOSK', 'ลูกค้าสั่งเองที่ ' + (opts.kioskId || 'KIOSK-01'), opts.kioskId);
         }, 'order-create');
 
+        if (orderId && opts.submitAs) {
+            this.transition(orderId, opts.submitAs, { byId: 'KIOSK', device: opts.kioskId });
+        }
         return orderId;
     },
 

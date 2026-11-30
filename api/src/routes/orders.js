@@ -109,23 +109,10 @@ async function branchCode(c, branchId) {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   สร้างออเดอร์
+   คิดราคาตะกร้า — ทางเดียวที่ทุกช่องทางใช้ (คีออสก์ POS พนักงาน แท็บเล็ตโต๊ะ QR)
+   คิดใหม่จากฐานเสมอ ไม่เชื่อตัวเลขจาก client
    ══════════════════════════════════════════════════════════════════ */
-async function createOrder(c, branchId, input, ctx) {
-    const cart = Array.isArray(input.cart) ? input.cart : [];
-    if (!cart.length) throw new ApiError(400, 'ตะกร้าว่าง');
-
-    const clientUuid = input.clientUuid;
-    if (!clientUuid || !/^[0-9a-f-]{36}$/i.test(clientUuid)) {
-        throw new ApiError(400, 'ต้องส่ง clientUuid เพื่อกันออเดอร์ซ้ำ');
-    }
-
-    // กดซ้ำ / retry เพราะ Wi-Fi สะดุด ต้องได้ออเดอร์ใบเดิม ไม่ใช่ใบใหม่
-    const dup = await c.query(
-        'SELECT id, order_no FROM cf_order WHERE branch_id = $1 AND client_uuid = $2',
-        [branchId, clientUuid]);
-    if (dup.rows.length) return { orderId: dup.rows[0].id, orderNo: dup.rows[0].order_no, duplicate: true };
-
+async function priceCart(c, branchId, cart) {
     const rules = await ruleData(c, branchId);
 
     /* ── คิดราคาใหม่จากฐาน ไม่เชื่อตัวเลขจาก client ── */
@@ -187,14 +174,11 @@ async function createOrder(c, branchId, input, ctx) {
             serveType: l.serveType, qty, unitPrice, station: row.station, mods: modRows,
         });
     }
+    return { lines, subtotal };
+}
 
-    // client ส่งยอดที่มันคำนวณมาด้วยได้ — ไม่ตรงเมื่อไหร่แปลว่าคนละเวอร์ชันหรือถูกแก้
-    if (input.expectTotal != null && Math.abs(Number(input.expectTotal) - subtotal) > 0.001) {
-        throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบตะกร้าอีกครั้ง',
-            { serverTotal: subtotal });
-    }
-
-    /* ── ออกเลขออเดอร์แบบ atomic ── */
+/** ออกเลขออเดอร์แบบ atomic — บิลจ่ายก่อนกับบิลเปิดโต๊ะใช้ลำดับเดียวกัน */
+async function nextOrderNo(c, branchId) {
     const bdate = businessDate();
     const seq = await c.query(
         `INSERT INTO order_seq (branch_id, business_date, last_no) VALUES ($1, $2, 1)
@@ -204,6 +188,59 @@ async function createOrder(c, branchId, input, ctx) {
     const orderNo = 'A' + String(seq.rows[0].last_no).padStart(3, '0');
     // O-<สาขา>-<ปปดดวว>-A001 · เลขคิว A001 ซ้ำได้ข้ามสาขาและข้ามวัน แต่ id ต้องไม่ซ้ำที่ HQ
     const orderId = 'O-' + (await branchCode(c, branchId)) + '-' + bdate.slice(2).replace(/-/g, '') + '-' + orderNo;
+    return { bdate, orderNo, orderId };
+}
+
+/** ช่องทางที่สั่ง — คีออสก์ตัดสินจากเครื่อง พนักงานเลือก POS / STAFF */
+function channelOf(ctx, requested) {
+    if (!ctx.user && ctx.device) {
+        return ctx.device.kind === 'TABLE' ? 'TABLE_TABLET' : 'KIOSK';
+    }
+    return ['POS', 'STAFF'].includes(requested) ? requested : 'POS';
+}
+
+/** ป้ายโต๊ะ/ป้ายตั้งโต๊ะที่ลูกค้ากรอก — สั้น ๆ พิมพ์ลงสลิปครัวได้ */
+function cleanTableLabel(v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return null;
+    if (t.length > 12 || !/^[0-9A-Za-zก-๙ -]+$/.test(t)) throw new ApiError(400, 'เลขโต๊ะ/ป้ายไม่ถูกต้อง');
+    return t;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   สร้างออเดอร์ (บิลจ่ายก่อน)
+   input.submitAs = 'WAITING_CASH' | 'WAITING_PAYMENT' → สร้างแล้วส่งไปรอชำระในทรานแซกชันเดียว
+   ส่งซ้ำด้วย clientUuid เดิมได้ผลเดิม ไม่ 409 (เดิมต้องยิงสองครั้ง ครั้งที่สองพังเมื่อ retry)
+   ══════════════════════════════════════════════════════════════════ */
+async function createOrder(c, branchId, input, ctx) {
+    const cart = Array.isArray(input.cart) ? input.cart : [];
+    if (!cart.length) throw new ApiError(400, 'ตะกร้าว่าง');
+
+    const clientUuid = input.clientUuid;
+    if (!clientUuid || !/^[0-9a-f-]{36}$/i.test(clientUuid)) {
+        throw new ApiError(400, 'ต้องส่ง clientUuid เพื่อกันออเดอร์ซ้ำ');
+    }
+
+    // กดซ้ำ / retry เพราะ Wi-Fi สะดุด ต้องได้ออเดอร์ใบเดิม ไม่ใช่ใบใหม่
+    const dup = await c.query(
+        'SELECT id, order_no FROM cf_order WHERE branch_id = $1 AND client_uuid = $2',
+        [branchId, clientUuid]);
+    if (dup.rows.length) {
+        const d = dup.rows[0];
+        await submitIfAsked(c, branchId, d.id, input.submitAs, ctx);
+        return { orderId: d.id, orderNo: d.order_no, duplicate: true };
+    }
+    const tableLabel = cleanTableLabel(input.tableLabel);
+
+    const { lines, subtotal } = await priceCart(c, branchId, cart);
+
+    // client ส่งยอดที่มันคำนวณมาด้วยได้ — ไม่ตรงเมื่อไหร่แปลว่าคนละเวอร์ชันหรือถูกแก้
+    if (input.expectTotal != null && Math.abs(Number(input.expectTotal) - subtotal) > 0.001) {
+        throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบตะกร้าอีกครั้ง',
+            { serverTotal: subtotal });
+    }
+
+    const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
 
     const shift = (await c.query(
         "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
@@ -211,11 +248,13 @@ async function createOrder(c, branchId, input, ctx) {
     await c.query(
         `INSERT INTO cf_order (id, branch_id, order_no, business_date, client_uuid, shift_id,
                                kiosk_id, dining_option, status, payment_method,
-                               subtotal, discount, total, rev)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ORDER_CONFIRMED',$9,$10,0,$10,nextval('global_rev'))`,
+                               subtotal, discount, total, rev, channel, service_mode, table_label)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ORDER_CONFIRMED',$9,$10,0,$10,nextval('global_rev'),
+                 $11,'PAY_FIRST',$12)`,
         [orderId, branchId, orderNo, bdate, clientUuid, shift ? shift.id : null,
          input.kioskId || null, input.diningOption === 'TAKE_AWAY' ? 'TAKE_AWAY' : 'DINE_IN',
-         input.paymentMethod === 'QR' ? 'QR' : 'CASH', subtotal]);
+         input.paymentMethod === 'QR' ? 'QR' : 'CASH', subtotal,
+         channelOf(ctx, input.channel), tableLabel]);
 
     for (const l of lines) {
         const itemId = `${orderId}-I${l.lineNo}`;
@@ -241,8 +280,19 @@ async function createOrder(c, branchId, input, ctx) {
         payload: { lines: lines.length, total: subtotal },
     });
     await touch(c, branchId, 'orders', orderId, 'insert');
+    await submitIfAsked(c, branchId, orderId, input.submitAs, ctx);
 
     return { orderId, orderNo, total: subtotal };
+}
+
+/** ส่งไปรอชำระ ถ้าผู้เรียกขอมา — ถึงแล้วก็ไม่ทำซ้ำ (retry ปลอดภัย) */
+async function submitIfAsked(c, branchId, orderId, submitAs, ctx) {
+    if (!submitAs) return;
+    if (!['WAITING_CASH', 'WAITING_PAYMENT'].includes(submitAs)) {
+        throw new ApiError(400, 'submitAs ต้องเป็น WAITING_CASH หรือ WAITING_PAYMENT');
+    }
+    const st = (await c.query('SELECT status FROM cf_order WHERE id = $1', [orderId])).rows[0].status;
+    if (st === 'ORDER_CONFIRMED') await transition(c, branchId, orderId, submitAs, {}, ctx);
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -256,7 +306,8 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
     const o = r.rows[0];
     if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
 
-    if (!CFFlow.canGo(o.status, newStatus)) {
+    const openTable = o.service_mode === 'OPEN_TABLE';
+    if (!CFFlow.canGo(o.status, newStatus, o.service_mode)) {
         throw new ApiError(409,
             `เปลี่ยนสถานะจาก "${o.status}" ไปเป็น "${newStatus}" ไม่ได้`,
             { from: o.status });
@@ -265,6 +316,13 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
     const reason = String(opts.reason || '').trim();
     if (CFFlow.needsReason(newStatus) && !reason) {
         throw new ApiError(400, 'ต้องระบุเหตุผลก่อนทำรายการนี้');
+    }
+    // บิลเปิดโต๊ะที่มีรายการแล้ว อาหารออกไปแล้ว — "ยกเลิก" ไม่ได้ ต้อง "ยกเลิกบิล" พร้อมเหตุผล
+    if (openTable && newStatus === 'CANCELLED') {
+        const n = Number((await c.query(
+            "SELECT count(*)::int AS n FROM order_item WHERE order_id = $1 AND item_status <> 'VOID'",
+            [orderId])).rows[0].n);
+        if (n > 0) throw new ApiError(409, 'บิลนี้มีรายการแล้ว — ใช้ "ยกเลิกบิล" พร้อมเหตุผลแทน');
     }
 
     const stampCol = {
@@ -288,12 +346,35 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
 
     /* ── ผลพลอยได้ที่ต้องอยู่ในทรานแซกชันเดียวกัน ── */
 
-    // ชำระแล้ว → บันทึกการชำระ + ส่งเข้าครัวทันที (§44 "Verify Before Forward")
+    if (newStatus === 'WAITING_CASH' || newStatus === 'WAITING_PAYMENT') {
+        await c.query('UPDATE cf_order SET payment_method = $2 WHERE id = $1',
+            [orderId, newStatus === 'WAITING_CASH' ? 'CASH' : 'QR']);
+    }
+    if (newStatus === 'BILL_REQUESTED') {
+        await c.query('UPDATE cf_order SET bill_requested_at = now() WHERE id = $1', [orderId]);
+        await c.query("UPDATE table_session SET status = 'BILL_REQUESTED' WHERE order_id = $1 AND status <> 'CLOSED'", [orderId]);
+    }
+    if (newStatus === 'OPEN_TAB') {
+        await c.query("UPDATE table_session SET status = 'OPEN' WHERE order_id = $1 AND status <> 'CLOSED'", [orderId]);
+    }
+
+    // ชำระแล้ว → บันทึกการชำระ แล้ว
+    //   จ่ายก่อน: ส่งเข้าครัวทันที (§44 "Verify Before Forward")
+    //   เปิดโต๊ะ: อาหารออกไปครบแล้ว → ปิดบิลและปิดโต๊ะ
     if (newStatus === 'PAID') {
         await c.query('UPDATE cf_order SET cashier_id = $2 WHERE id = $1',
             [orderId, ctx.actorUserId || null]);
         await settlePayment(c, branchId, o, opts, ctx);
-        await sendToKitchen(c, branchId, o, ctx);
+        if (openTable) {
+            await touch(c, branchId, 'orders', orderId, 'update');
+            return transition(c, branchId, orderId, 'COMPLETED', {}, ctx);
+        }
+        await sendToKitchen(c, branchId, o, ctx, 1);
+    }
+
+    // บิลเปิดโต๊ะจบแล้ว (จ่ายครบ / ยกเลิก) → ปิดโต๊ะ และเปลี่ยน QR ของโต๊ะ
+    if (openTable && ['COMPLETED', 'CANCELLED', 'VOIDED'].includes(newStatus)) {
+        await closeSession(c, orderId);
     }
 
     // ยกเลิก / คืนเงิน → เอารายการออกจากบอร์ดครัว
@@ -308,6 +389,17 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
 
     await touch(c, branchId, 'orders', orderId, 'update');
     return { ok: true, status: newStatus };
+}
+
+/** ปิดโต๊ะของบิลนี้ + หมุน token ของ QR บนโต๊ะ (QR ที่ลูกค้าถ่ายไว้ใช้สั่งต่อไม่ได้) */
+async function closeSession(c, orderId) {
+    const r = await c.query(
+        `UPDATE table_session SET status = 'CLOSED', closed_at = now()
+          WHERE order_id = $1 AND status <> 'CLOSED' RETURNING table_id`, [orderId]);
+    for (const row of r.rows) {
+        await c.query('UPDATE dining_table SET qr_token = $2 WHERE id = $1',
+            [row.table_id, crypto.randomBytes(12).toString('base64url')]);
+    }
 }
 
 async function settlePayment(c, branchId, order, opts, ctx) {
@@ -368,20 +460,36 @@ async function settlePayment(c, branchId, order, opts, ctx) {
     await touch(c, branchId, 'payments', paymentId, existing ? 'update' : 'insert');
 }
 
-async function sendToKitchen(c, branchId, order, ctx) {
+/**
+ * ส่ง "รอบ" หนึ่งเข้าครัว — ทางเดียวที่ของเข้าครัว ทั้งบิลจ่ายก่อน (รอบ 1 ตอนจ่ายแล้ว)
+ * และบิลเปิดโต๊ะ (ทุกรอบ ทันทีที่สั่ง) · สถานะของบิลเปลี่ยนเฉพาะบิลจ่ายก่อน
+ */
+async function sendToKitchen(c, branchId, order, ctx, roundNo) {
+    const rn = roundNo || 1;
     const stations = (await c.query(
-        'SELECT DISTINCT station FROM order_item WHERE order_id = $1', [order.id])).rows;
+        'SELECT DISTINCT station FROM order_item WHERE order_id = $1 AND round_no = $2',
+        [order.id, rn])).rows;
 
     for (const s of stations) {
         await c.query(
-            `INSERT INTO order_station_status (order_id, station, status, printed_at)
-             VALUES ($1, $2, 'QUEUED', now())
-             ON CONFLICT (order_id, station) DO NOTHING`, [order.id, s.station]);
+            `INSERT INTO order_station_status (order_id, round_no, station, status, printed_at)
+             VALUES ($1, $2, $3, 'QUEUED', now())
+             ON CONFLICT (order_id, round_no, station) DO NOTHING`, [order.id, rn, s.station]);
         // สลิปครัวเข้าคิวในทรานแซกชันเดียวกับที่ออเดอร์เข้าครัว
         // ถ้าออเดอร์ถูก rollback ตั๋วต้องไม่ถูกพิมพ์ตามไปด้วย
-        await queueKitchenSlip(c, branchId, order, s.station);
+        await queueKitchenSlip(c, branchId, order, s.station, rn);
     }
-    await c.query("UPDATE order_item SET item_status = 'QUEUED' WHERE order_id = $1", [order.id]);
+    await c.query("UPDATE order_item SET item_status = 'QUEUED' WHERE order_id = $1 AND round_no = $2",
+        [order.id, rn]);
+
+    if (order.service_mode === 'OPEN_TABLE') {
+        await audit(c, branchId, {
+            eventType: 'ROUND_SENT', orderId: order.id, actorKind: 'SYSTEM',
+            deviceId: ctx.deviceId, ip: ctx.ip,
+            payload: { round: rn, stations: stations.map((x) => x.station) },
+        });
+        return;
+    }
     await c.query(
         `UPDATE cf_order SET prev_status = status, status = 'SENT_TO_KITCHEN',
                 sent_at = now(), rev = nextval('global_rev'), updated_at = now()
@@ -399,7 +507,7 @@ async function sendToKitchen(c, branchId, order, ctx) {
    ══════════════════════════════════════════════════════════════════ */
 
 /** ดึงรายการของสถานีเดียวพร้อมตัวเลือก — สลิปครัวแยกใบต่อสถานี */
-async function itemsForStation(c, orderId, station) {
+async function itemsForStation(c, orderId, station, roundNo) {
     const r = await c.query(
         `SELECT i.*, COALESCE(m.mods, '[]'::jsonb) AS mods
            FROM order_item i
@@ -409,7 +517,8 @@ async function itemsForStation(c, orderId, station) {
                  FROM order_item_modifier WHERE order_item_id = i.id
            ) m ON true
           WHERE i.order_id = $1 AND ($2::text IS NULL OR i.station = $2)
-          ORDER BY i.line_no`, [orderId, station || null]);
+            AND ($3::int IS NULL OR i.round_no = $3)
+          ORDER BY i.line_no`, [orderId, station || null, roundNo || null]);
     return r.rows;
 }
 
@@ -418,7 +527,7 @@ async function itemsForStation(c, orderId, station) {
  * เก็บ byte ที่พร้อมส่งไว้ในคิว ไม่ใช่วาดตอนจะพิมพ์ เพราะถ้าเมนูถูกแก้ระหว่าง
  * ที่ตั๋วยังค้างคิว สิ่งที่พิมพ์ออกมาต้องเป็นสิ่งที่ลูกค้าสั่ง ไม่ใช่เมนูเวอร์ชันใหม่
  */
-async function queueKitchenSlip(c, branchId, order, station) {
+async function queueKitchenSlip(c, branchId, order, station, roundNo) {
     try {
         const { kitchenSlip } = require('../print/raster');
         const escpos = require('../print/escpos');
@@ -426,11 +535,11 @@ async function queueKitchenSlip(c, branchId, order, station) {
 
         const printer = await printerFor(c, branchId, station);
         const width = (printer && printer.paper_width) || '58mm';
-        const items = await itemsForStation(c, order.id, station);
+        const items = await itemsForStation(c, order.id, station, roundNo);
         if (!items.length) return null;
 
         const label = (CF_STATIONS[station] && CF_STATIONS[station].label) || station;
-        const doc = kitchenSlip({ order, items, station, stationLabel: label, width });
+        const doc = kitchenSlip({ order, items, station, stationLabel: label, width, roundNo });
         const payload = escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height });
 
         return await enqueue(c, branchId, {
@@ -447,24 +556,36 @@ async function queueKitchenSlip(c, branchId, order, station) {
 /* ══════════════════════════════════════════════════════════════════
    สถานีทำเสร็จ (§21)
    ══════════════════════════════════════════════════════════════════ */
-async function setStationReady(c, branchId, orderId, station, ctx) {
+async function setStationReady(c, branchId, orderId, station, ctx, roundNo) {
     const o = (await c.query(
         'SELECT * FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
         [orderId, branchId])).rows[0];
     if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
-    if (!['SENT_TO_KITCHEN', 'PREPARING'].includes(o.status)) {
+    const openTable = o.service_mode === 'OPEN_TABLE';
+    // บิลเปิดโต๊ะ: ครัวทำต่อได้แม้ลูกค้ากำลังเรียกเก็บเงิน — สถานะบิลไม่เกี่ยวกับครัว
+    if (openTable ? ['CANCELLED', 'VOIDED', 'REFUNDED'].includes(o.status)
+                  : !['SENT_TO_KITCHEN', 'PREPARING'].includes(o.status)) {
         throw new ApiError(409, 'ออเดอร์นี้ไม่ได้อยู่ในขั้นตอนการผลิต');
     }
 
+    // ไม่ระบุรอบ = รอบเก่าสุดของสถานีนี้ที่ยังไม่เสร็จ
+    let rn = roundNo != null ? parseInt(roundNo, 10) : null;
+    if (rn == null) {
+        rn = (await c.query(
+            `SELECT min(round_no) AS r FROM order_station_status
+              WHERE order_id = $1 AND station = $2 AND status <> 'READY'`, [orderId, station])).rows[0].r;
+        if (rn == null) throw new ApiError(409, 'สถานีนี้กดพร้อมไปแล้ว');
+    }
+
     const upd = await c.query(
-        `UPDATE order_station_status SET status = 'READY', ready_at = now(), ready_by = $3
-          WHERE order_id = $1 AND station = $2 AND status <> 'READY' RETURNING station`,
-        [orderId, station, ctx.actorUserId || null]);
+        `UPDATE order_station_status SET status = 'READY', ready_at = now(), ready_by = $4
+          WHERE order_id = $1 AND station = $2 AND round_no = $3 AND status <> 'READY' RETURNING station`,
+        [orderId, station, rn, ctx.actorUserId || null]);
     if (!upd.rows.length) throw new ApiError(409, 'สถานีนี้กดพร้อมไปแล้ว');
 
     await c.query(
-        "UPDATE order_item SET item_status = 'READY' WHERE order_id = $1 AND station = $2",
-        [orderId, station]);
+        "UPDATE order_item SET item_status = 'READY' WHERE order_id = $1 AND station = $2 AND round_no = $3",
+        [orderId, station, rn]);
 
     // ★ ออเดอร์เป็น READY ต่อเมื่อ "ทุกสถานี" พร้อม — เช็คในทรานแซกชันเดียวกับที่เขียน
     //   จึงไม่มีทางที่สองสถานีกดพร้อมกันแล้วทั้งคู่คิดว่าตัวเองไม่ใช่คนสุดท้าย
@@ -473,7 +594,7 @@ async function setStationReady(c, branchId, orderId, station, ctx) {
           WHERE order_id = $1 AND status <> 'READY'`, [orderId])).rows[0].n);
 
     const next = remaining === 0 ? 'READY' : 'PREPARING';
-    if (o.status !== next) {
+    if (!openTable && o.status !== next) {
         await c.query(
             `UPDATE cf_order SET prev_status = status, status = $2,
                     ${next === 'READY' ? 'ready_at' : 'preparing_at'} = now(),
@@ -488,11 +609,11 @@ async function setStationReady(c, branchId, orderId, station, ctx) {
     await audit(c, branchId, {
         eventType: 'STATION_READY', orderId,
         actorKind: ctx.actorKind, actorUserId: ctx.actorUserId, deviceId: ctx.deviceId,
-        ip: ctx.ip, payload: { station, remaining },
+        ip: ctx.ip, payload: { station, round: rn, remaining },
     });
     await touch(c, branchId, 'orders', orderId, 'update');
 
-    return { ok: true, station, remaining, orderStatus: next };
+    return { ok: true, station, round: rn, remaining, orderStatus: openTable ? o.status : next };
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -596,7 +717,7 @@ function registerOrders(app, { pool, tx, query, branchId }) {
         const ctx = await context(req);
         requirePerm(ctx, 'KITCHEN');
         const out = await tx((c) =>
-            setStationReady(c, branchId(), req.params.id, req.params.station, ctx));
+            setStationReady(c, branchId(), req.params.id, req.params.station, ctx, (req.body || {}).roundNo));
         publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
         return out;
     }));
@@ -708,9 +829,11 @@ function registerOrders(app, { pool, tx, query, branchId }) {
     }));
 
     return { context, requirePerm, requireKioskOrUser, handle,
-             audit, touch, ApiError, businessDate, settingsOf, branchCode };
+             audit, touch, ApiError, businessDate, settingsOf, branchCode,
+             priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf };
 }
 
 module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
-                   audit, touch, ApiError, businessDate, settingsOf, branchCode };
+                   audit, touch, ApiError, businessDate, settingsOf, branchCode,
+                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData };

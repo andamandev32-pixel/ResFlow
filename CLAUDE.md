@@ -32,6 +32,17 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
   - อ่านผ่าน `settingsOf()` / `effectiveSettings()` เท่านั้น ห้าม SELECT app_setting ตรง (จะข้ามล็อกของ HQ)
   - หน้าเว็บส่งเฉพาะคีย์ที่ผู้ใช้เปลี่ยน — ส่งทั้งฟอร์มจะตรึงค่าไว้ที่ชั้นสาขาโดยไม่ตั้งใจ
   - ส่ง `null` = ล้างค่าที่ตั้งทับ กลับไปใช้ชั้นบน
+
+## รูปแบบบริการ (P2 · migration 005)
+- บิลมี `service_mode`: `PAY_FIRST` (จ่ายก่อนแล้วเข้าครัว) / `OPEN_TABLE` (เปิดโต๊ะ สั่งหลายรอบ จ่ายตอนปิด)
+  - ผังสถานะ: `CFFlow.canGo(status, to, serviceMode)` — **ต้องส่งโหมดเสมอ** ไม่งั้นได้ผังจ่ายก่อน
+- **ครัวรู้จักแค่ "รอบ"**: สถานะครัวคือ `order_station_status (order_id, round_no, station)`
+  - บิลจ่ายก่อน = รอบเดียว (1) · ของเข้าครัวผ่าน `sendToKitchen(c, br, order, ctx, roundNo)` ตัวเดียว
+  - บิลเปิดโต๊ะ: สถานะบิลไม่เปลี่ยนตามครัว (OPEN_TAB → BILL_REQUESTED → รอชำระ → PAID → COMPLETED เอง)
+- ทุกช่องทางคิดราคาผ่าน `priceCart()` ใน `routes/orders.js` · สั่งเพิ่มผ่าน `addRound()` ใน `routes/tables.js`
+- ส่งซ้ำต้องได้ผลเดิม: บิลใช้ `clientUuid` + `submitAs` (สร้างพร้อมส่งไปรอชำระในคำขอเดียว) · รอบใช้ `clientUuid` ต่อบิล
+- QR บนโต๊ะ (`/api/t/:token`): token เปลี่ยนทุกครั้งที่ปิดโต๊ะ (`closeSession`) · ต้องเปิด `allowTableQr`
+  · จำกัดอัตราในหน่วยความจำ · `qr_token` อยู่ในรายการคอลัมน์ลับของ outbox และไม่ส่งใน bootstrap
 - env ใช้ prefix `RF_` · DB `resflow` พอร์ต 5435 (กันชนกับ cafeflow 5433 และ smartcheckout 5434)
 - ราคาเป็น sparse map: คีย์ที่ไม่มี = ไม่ขายแบบนั้น ไม่ใช่ราคา 0
 - กติกาหน้าเว็บที่ยกมาจาก cafeflow อยู่ใน `app/README.md` — ที่พลาดบ่อย:

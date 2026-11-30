@@ -43,6 +43,9 @@
     const DEFS = {
         /* ── รูปแบบบริการ (P2) ── */
         serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },
+        // จ่ายก่อนแล้วนั่งรอ: ถามเลขโต๊ะ/เลขป้ายตั้งโต๊ะ ให้พนักงานยกไปถูกที่ · ตั้งรายเครื่องได้ (คีออสก์หน้าร้านกลับบ้านไม่ต้องถาม)
+        tableTagMode:         { label: 'ถามเลขโต๊ะ/ป้ายตั้งโต๊ะ', def: 'OFF', check: oneOf('OFF', 'TABLE_NO', 'TAG_NO'), layers: ALL },
+        allowTableQr:         { label: 'ให้ลูกค้าสั่งผ่าน QR บนโต๊ะ', def: false, check: bool, layers: HQ_BRANCH },
 
         /* ── ชำระเงิน ── */
         qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },

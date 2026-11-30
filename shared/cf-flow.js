@@ -29,6 +29,25 @@
         SERVED:          ['COMPLETED'],
         COMPLETED:       ['REFUNDED'],
         CANCELLED: [], VOIDED: [], REFUNDED: [],
+
+        /* ── บิลเปิดโต๊ะ (OPEN_TABLE) ── รอบที่สั่งเข้าครัวเองทันที ไม่ผ่านสถานะของบิล
+           ยกเลิกได้เฉพาะบิลที่ยังไม่มีรายการ (เซิร์ฟเวอร์ตรวจ) · มีรายการแล้วต้อง VOIDED พร้อมเหตุผล */
+        OPEN_TAB:        ['BILL_REQUESTED', 'CANCELLED', 'VOIDED'],
+        BILL_REQUESTED:  ['OPEN_TAB', 'WAITING_CASH', 'WAITING_PAYMENT', 'VOIDED'],
+    };
+
+    /**
+     * ส่วนที่ต่างไปของบิลเปิดโต๊ะ — ทับ CF_FLOW เฉพาะคีย์ที่ระบุ
+     * อาหารออกไปแล้ว จึงไม่มี "ยกเลิก" ระหว่างรอชำระ มีแต่ถอยกลับไปเรียกเก็บเงินใหม่
+     * จ่ายแล้วปิดบิลเลย (COMPLETED) ไม่ส่งเข้าครัวซ้ำ
+     */
+    const CF_FLOW_OPEN_TABLE = {
+        WAITING_CASH:    ['PAID', 'BILL_REQUESTED'],
+        WAITING_PAYMENT: ['PAID', 'PAYMENT_REVIEW', 'PAYMENT_TIMEOUT', 'BILL_REQUESTED'],
+        PAYMENT_TIMEOUT: ['PAYMENT_REVIEW', 'BILL_REQUESTED'],
+        PAYMENT_REVIEW:  ['PAID', 'PAYMENT_FAILED', 'BILL_REQUESTED'],
+        PAYMENT_FAILED:  ['WAITING_PAYMENT', 'BILL_REQUESTED'],
+        PAID:            ['COMPLETED', 'REFUNDED'],
     };
 
     /** สถานะที่ต้องมีเหตุผลกำกับเสมอ — ระบบตรวจสอบย้อนหลังได้ */
@@ -48,6 +67,8 @@
         READY:           'พร้อมรับ',
         SERVED:          'ส่งมอบลูกค้า',
         COMPLETED:       'ปิดรายการ',
+        OPEN_TAB:        'เปิดบิลต่อ (สั่งเพิ่ม)',
+        BILL_REQUESTED:  'เรียกเก็บเงิน',
         CANCELLED:       'ยกเลิกออเดอร์',
         VOIDED:          'ยกเลิกบิล',
         REFUNDED:        'คืนเงิน',
@@ -63,18 +84,24 @@
         CANCELLED: 'cancelledAt', VOIDED: 'voidedAt', REFUNDED: 'refundedAt',
     };
 
-    /** สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง */
-    function nextStates(status) { return CF_FLOW[status] || []; }
-    function canGo(status, to) { return nextStates(status).indexOf(to) !== -1; }
+    /**
+     * สถานะถัดไปที่ถูกกฎ — ใช้ generate ปุ่ม จึงไม่มีปุ่มที่กดแล้วพัง
+     * @param {string} [mode] 'PAY_FIRST' (ค่าเริ่ม) | 'OPEN_TABLE'
+     */
+    function nextStates(status, mode) {
+        if (mode === 'OPEN_TABLE' && CF_FLOW_OPEN_TABLE[status]) return CF_FLOW_OPEN_TABLE[status];
+        return CF_FLOW[status] || [];
+    }
+    function canGo(status, to, mode) { return nextStates(status, mode).indexOf(to) !== -1; }
     function needsReason(status) { return CF_REASON_REQUIRED.indexOf(status) !== -1; }
     function stampFor(status) { return CF_STAMP[status] || null; }
 
     /** สถานะที่ถือว่าจบแล้ว ไม่มีทางไปต่อ */
-    function isTerminal(status) { return nextStates(status).length === 0; }
+    function isTerminal(status, mode) { return nextStates(status, mode).length === 0; }
 
     // ค่าคงที่ขึ้นต้น CF_ ปล่อยเป็น global ได้ (ชื่อเฉพาะพอ) ส่วนฟังก์ชันรวมเป็น CFFlow
     return {
-        CF_FLOW, CF_REASON_REQUIRED, CF_ACTION_LABEL, CF_STAMP,
+        CF_FLOW, CF_FLOW_OPEN_TABLE, CF_REASON_REQUIRED, CF_ACTION_LABEL, CF_STAMP,
         CFFlow: { nextStates, canGo, needsReason, stampFor, isTerminal },
     };
 });

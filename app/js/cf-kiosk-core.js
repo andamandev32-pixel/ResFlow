@@ -743,19 +743,18 @@ const CFKiosk = {
             this._clientUuid = this._clientUuid || (window.crypto && crypto.randomUUID
                 ? crypto.randomUUID() : 'cu-' + Date.now() + '-' + Math.random().toString(36).slice(2));
 
+            // สร้าง + ส่งไปรอชำระในคำสั่งเดียว — เดิมยิงสองครั้ง ถ้าครั้งที่สองหลุด
+            // การกดซ้ำจะได้ 409 และออเดอร์ค้างที่ "ยืนยันแล้ว" ไม่มีใครเห็น
             const orderId = await CFOrders.create(this.state.cart, {
                 kioskId: this.state.deviceId,
                 paymentMethod: method,
                 diningOption: this.state.dining || 'DINE_IN',
                 clientUuid: this._clientUuid,
                 expectTotal: this.cartTotal(),
+                submitAs: method === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
+                tableLabel: this.state.tableLabel || undefined,
             });
             if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
-
-            const ok = await CFOrders.transition(orderId,
-                method === 'CASH' ? 'WAITING_CASH' : 'WAITING_PAYMENT',
-                { byId: 'KIOSK', device: this.state.deviceId });
-            if (ok === false) { this.toast('ส่งออเดอร์ไม่สำเร็จ'); return; }
 
             this.state.cart = [];
             this.state.orderId = orderId;

@@ -19,8 +19,11 @@ const history = [];
 const HISTORY_MAX = 500;
 let seq = 0;
 
-function registerStream(app, getBranchId) {
-    app.get('/api/stream', (req, reply) => {
+function registerStream(app, getBranchId, isAllowed) {
+    app.get('/api/stream', async (req, reply) => {
+        if (isAllowed && !(await isAllowed(req))) {
+            return reply.code(401).send({ error: 'ต้องเข้าสู่ระบบ หรือจับคู่อุปกรณ์ก่อน' });
+        }
         const branchId = getBranchId();
 
         reply.raw.writeHead(200, {
@@ -56,7 +59,10 @@ function registerStream(app, getBranchId) {
     });
 
     /** ให้ client ที่ SSE ตายไล่เก็บย้อนหลังได้ */
-    app.get('/api/changes', async (req) => {
+    app.get('/api/changes', async (req, reply) => {
+        if (isAllowed && !(await isAllowed(req))) {
+            return reply.code(401).send({ error: 'ต้องเข้าสู่ระบบ หรือจับคู่อุปกรณ์ก่อน' });
+        }
         const since = parseInt(req.query.since || '0', 10);
         const branchId = getBranchId();
         return {

@@ -99,6 +99,55 @@ const DashPage = {
     /* ══════════════════════════════════════════════════════
        DRAWER — อุปกรณ์ (§30)
        ══════════════════════════════════════════════════════ */
+    /* ══════════════════════════════════════════════════════
+       เชื่อมต่อส่วนกลาง (HQ · P6) — ผู้จัดการเห็นสถานะซิงก์ และจับคู่ด้วยรหัสจากหน้า HQ
+       token ประจำสาขาอยู่ฝั่งเซิร์ฟเวอร์เท่านั้น หน้านี้ไม่เคยเห็น
+       ══════════════════════════════════════════════════════ */
+    async openHqLink() {
+        if (CFStore.mode !== 'api') { showToast('การเชื่อมส่วนกลางใช้ได้เมื่อเปิดผ่านเครื่องแม่ข่ายของสาขา', 'info'); return; }
+        let s;
+        try { s = await CFApi.get('/api/sync/status'); }
+        catch (err) { showToast(err.message || 'อ่านสถานะไม่สำเร็จ', 'error'); return; }
+        const e = CFApp.esc;
+        const ago = (t) => (t ? new Date(t).toLocaleString('th-TH') : 'ยังไม่เคย');
+        const status = s.paired
+            ? `<div class="ds-note" style="margin-bottom:12px">
+                   <b>เชื่อมกับส่วนกลางแล้ว</b> · รหัสสาขา <b>${e(s.branchCode || '')}</b><br>
+                   ส่วนกลาง: ${e(s.hqUrl || '')}<br>
+                   ส่งข้อมูลล่าสุด: ${e(ago(s.lastPushAt))} · รับเมนูกลางล่าสุด: ${e(ago(s.lastPullAt))}<br>
+                   ค้างส่ง ${CFApp.int(s.pending)} แถว${s.lastError ? `<br><span style="color:#B42318">ปัญหาล่าสุด: ${e(s.lastError)}</span>` : ''}
+               </div>`
+            : '<div class="ds-note" style="margin-bottom:12px">ยังไม่ได้เชื่อมกับส่วนกลาง — ขอรหัสจับคู่จากผู้ดูแลส่วนกลาง (หน้า HQ › สาขา)</div>';
+        Drawer.open({
+            title: 'เชื่อมต่อส่วนกลาง (HQ)', width: '500px',
+            contentHtml: status + `
+                <div class="ds-section-label">${s.paired ? 'จับคู่ใหม่' : 'จับคู่'}</div>
+                <div class="sip-field"><label class="sip-label" for="hqUrl">ที่อยู่ส่วนกลาง</label>
+                    <input class="sip-input" id="hqUrl" value="${e(s.hqUrl || '')}" placeholder="https://hq.example.com"></div>
+                <div class="sip-field"><label class="sip-label" for="hqCode">รหัสจับคู่ 8 ตัว</label>
+                    <input class="sip-input" id="hqCode" maxlength="8" autocomplete="off"
+                           oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"></div>
+                <div class="ds-note">การขายในร้านไม่ต้องพึ่งส่วนกลาง — เน็ตหลุดข้อมูลจะกองไว้แล้วส่งตามเอง</div>`,
+            footerHtml: `${s.paired ? '<button class="btn btn-ghost" onclick="DashPage.hqResync()">ส่งข้อมูลทั้งหมดใหม่</button>' : ''}
+                <button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
+                <button class="btn btn-primary" onclick="DashPage.hqPair()"><i data-lucide="link" class="icon-sm"></i> จับคู่</button>`,
+            onOpen: () => refreshIcons(),
+        });
+    },
+    async hqPair() {
+        try {
+            const r = await CFApi.post('/api/sync/pair', {
+                url: document.getElementById('hqUrl').value, code: document.getElementById('hqCode').value });
+            showToast(`เชื่อมเป็นสาขา ${r.branchCode} แล้ว · กำลังส่งข้อมูล ${CFApp.int(r.queued)} แถวขึ้นส่วนกลาง`, 'success', 5000);
+            Drawer.close();
+        } catch (err) { showToast(err.message || 'จับคู่ไม่สำเร็จ', 'error', 6000); }
+    },
+    async hqResync() {
+        if (!confirm('ส่งข้อมูลทั้งหมดของสาขาขึ้นส่วนกลางใหม่? (ใช้เมื่อส่วนกลางข้อมูลไม่ครบ ไม่กระทบการขาย)')) return;
+        try { const r = await CFApi.post('/api/sync/resync', {}); showToast(`ใส่คิวส่ง ${CFApp.int(r.queued)} แถวแล้ว`, 'success'); Drawer.close(); }
+        catch (err) { showToast(err.message || 'ไม่สำเร็จ', 'error'); }
+    },
+
     openDevices() {
         const e = CFApp.esc;
         const api = CFStore.mode === 'api';
@@ -557,6 +606,7 @@ const DashPage = {
         if (q.get('devices') === '1') setTimeout(() => this.openDevices(), 250);
         if (q.get('users') === '1')   setTimeout(() => this.openUsers(), 250);
         if (q.get('kiosk') === '1')   setTimeout(() => this.openKioskSettings(), 250);
+        if (q.get('hq') === '1')      setTimeout(() => this.openHqLink(), 250);
     },
 };
 

@@ -75,6 +75,7 @@ const CF_MENU = [
             { href: 'dashboard.html?kiosk=1',   label: 'ตั้งค่าคีออสก์',        icon: 'settings' },
             { href: 'dashboard.html?devices=1', label: 'อุปกรณ์และเครื่องพิมพ์', icon: 'printer' },
             { href: 'dashboard.html?users=1',   label: 'ผู้ใช้และสิทธิ์',        icon: 'users', roles: 'ADMIN' },
+            { href: 'dashboard.html?hq=1',      label: 'เชื่อมต่อส่วนกลาง',     icon: 'refresh' },
             { sep: 'strong' },
             { href: 'dashboard.html?reset=1',   label: 'รีเซ็ตข้อมูลตัวอย่าง',  icon: 'refresh' },
         ],

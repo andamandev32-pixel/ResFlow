@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResFlow HQ — เข้าสู่ระบบ</title>
+    <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-components.css">
+    <link rel="stylesheet" href="../app/css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/hq.css">
+</head>
+<body class="hq-login-page">
+<main class="hq-login">
+    <div class="hq-login-brand">
+        <span class="hq-login-mark" aria-hidden="true">HQ</span>
+        <div><b>ResFlow HQ</b><span>AndamanTech Smart Operations</span></div>
+    </div>
+    <h1>เข้าสู่ระบบส่วนกลาง</h1>
+    <p class="hq-muted">ดูยอดทุกสาขา ตั้งเมนูและค่าตั้งกลาง</p>
+    <form id="loginForm" novalidate>
+        <div class="sip-field">
+            <label class="sip-label" for="u">ชื่อผู้ใช้</label>
+            <input class="sip-input" id="u" autocomplete="username" required autofocus>
+        </div>
+        <div class="sip-field">
+            <label class="sip-label" for="p">รหัสผ่าน</label>
+            <input class="sip-input" id="p" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="hq-login-msg" id="msg" role="alert"></div>
+        <button class="btn btn-primary hq-login-btn" type="submit" id="btn">เข้าสู่ระบบ</button>
+    </form>
+</main>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const msg = document.getElementById('msg'), btn = document.getElementById('btn');
+    msg.textContent = ''; btn.disabled = true;
+    try {
+        const r = await fetch('/api/hq/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ');
+        sessionStorage.setItem('rf.hq.user', JSON.stringify(j));
+        location.href = 'index.html' + (location.hash || '');
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+});
+</script>
+</body>
+</html>

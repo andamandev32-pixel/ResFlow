@@ -91,6 +91,21 @@ test('ล็อกอิน HQ → เพิ่มสาขา → รหัส�
     assert.equal(me.outboxPending, 0);
 });
 
+test('รายงานรวมและออเดอร์สดอ่านจาก mirror ได้ตัวเลขเดียวกับสาขา', async () => {
+    const day = (await query(`SELECT business_date::text AS d FROM cf_order ORDER BY created_at DESC LIMIT 1`)).rows[0].d;
+    const local = (await query(
+        `SELECT COALESCE(sum(total), 0)::numeric AS s, count(*)::int AS n FROM cf_order
+          WHERE business_date = $1 AND status = ANY($2)`, [day, ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED']])).rows[0];
+    const r = await api('GET', `/api/hq/overview?from=${day}&to=${day}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.totals.bills, local.n);
+    assert.equal(r.body.totals.sales, Number(local.s));
+    const live = await api('GET', `/api/hq/live/${hqBranchId}?hours=24`);
+    assert.equal(live.status, 200);
+    assert.ok(Array.isArray(live.body.orders));
+    assert.equal((await fetch(url + '/api/hq/overview')).status, 401, 'ต้องล็อกอิน');
+});
+
 test('ความลับไม่ขึ้นคลาวด์: ไม่มีรหัสผ่าน/token/qr_token/คีย์ Beam ใน mirror', async () => {
     const bad = (await hqDb.query(
         `SELECT entity, count(*)::int AS n FROM mirror

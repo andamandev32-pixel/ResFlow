@@ -1,0 +1,32 @@
+/**
+ * ResFlow HQ — ตัวสลับมุมมองตาม #hash
+ */
+(function () {
+    'use strict';
+    let timer = null;
+
+    async function show() {
+        const name = (location.hash || '#overview').slice(1).split('?')[0];
+        const view = HQ.views[name] || HQ.views.overview;
+        const host = document.getElementById('hqMain');
+        clearInterval(timer);
+        if (view.stop) view.stop();
+        document.title = view.title + ' — ResFlow HQ';
+        document.querySelectorAll('.mc-nav-link, .mc-nav-item a').forEach((a) => {
+            a.classList.toggle('active', (a.getAttribute('href') || '').endsWith('#' + name));
+        });
+        host.innerHTML = '<div class="hq-empty">กำลังโหลด…</div>';
+        try {
+            if (!HQ.branches.length) await HQ.loadBranches();
+            await view.render(host);
+        } catch (err) {
+            host.innerHTML = HQ.empty('โหลดข้อมูลไม่สำเร็จ', HQ.esc(err.message));
+        }
+        if (window.refreshIcons) refreshIcons();
+        if (view.every) timer = setInterval(() => view.every(host), view.every.ms || 10000);
+    }
+
+    window.addEventListener('hashchange', show);
+    document.addEventListener('DOMContentLoaded', show);
+    HQ.refresh = show;
+})();

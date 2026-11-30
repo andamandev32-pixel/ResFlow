@@ -127,16 +127,34 @@ const MenuPage = {
         // แบบเสิร์ฟที่ใช้พรีวิวกลุ่มตัวเลือก — ไม่ใช่ข้อมูลสินค้า
         this._previewServe = CFApp.serveTypesOf(this.draft)[0] || 'STD';
 
+        // เมนูกลางจาก HQ: สาขาเปลี่ยนได้แค่สถานะหมด (ซิงก์ทางเดียว ห้ามแก้สองที่)
+        this._hqLocked = !!(p && p.source === 'HQ');
+        const lockNote = this._lockNote = this._hqLocked ? `
+            <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
+                <i data-lucide="lock" class="icon-sm"></i>
+                <span>เมนูนี้จัดการจากส่วนกลาง สาขาเปลี่ยนได้เฉพาะสถานะ "หมด" — ชื่อ ราคา และตัวเลือกต้องแก้ที่ระบบส่วนกลาง</span>
+            </div>` : '';
+
         Drawer.open({
             title: p ? 'แก้ไข: ' + CFApp.esc(p.nameTh) : 'เพิ่มรายการสินค้า',
             width: '620px',
-            contentHtml: this.productFormHtml(),
+            contentHtml: lockNote + this.productFormHtml(),
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
                 <button class="btn btn-primary" onclick="MenuPage.save()">
                     <i data-lucide="save" class="icon-sm"></i> บันทึก
                 </button>`,
-            onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); },
+            onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); this.applyHqLock(); },
+        });
+    },
+
+    /** ปิดทุกช่องในฟอร์ม ยกเว้นสวิตช์หมด — เรียกซ้ำหลังวาดฟอร์มใหม่ทุกครั้ง */
+    applyHqLock() {
+        if (!this._hqLocked) return;
+        const host = document.querySelector('.drawer-body') || document;
+        host.querySelectorAll('input, select, textarea, button').forEach((el) => {
+            if (el.id === 'tgSoldOut' || el.closest('.drawer-footer')) return;
+            el.disabled = true;
         });
     },
 
@@ -456,9 +474,10 @@ const MenuPage = {
 
     /** วาดฟอร์มใหม่จาก draft (ค่าทั้งหมดอยู่ใน draft อยู่แล้ว จึงไม่มีอะไรหาย) */
     refreshForm() {
-        Drawer.setContent(this.productFormHtml());
+        Drawer.setContent((this._lockNote || '') + this.productFormHtml());
         refreshIcons();
         CFApp.applyRoleGate();
+        this.applyHqLock();
     },
 
     /** อ่านค่าจาก DOM กลับเข้า draft — เรียกก่อนทุกครั้งที่จะ re-render หรือเปิด drawer ซ้อน */
@@ -606,6 +625,13 @@ const MenuPage = {
         this.captureForm();
         const d = this.draft;
 
+        if (this._hqLocked && CFStore.mode === 'api') {
+            CFStore.cmd('patch', '/api/products/' + encodeURIComponent(d.id) + '/availability',
+                { soldOut: !!d.soldOut })
+                .then(() => { Drawer.close(); showToast('บันทึกสถานะแล้ว', 'success'); })
+                .catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000));
+            return;
+        }
         if (!d.nameTh.trim()) { showToast('ต้องระบุชื่อสินค้า (ไทย)', 'error'); return; }
         const serves = CFApp.serveTypesOf(d);
         if (!serves.length) { showToast('ต้องเปิดขายอย่างน้อยหนึ่งแบบเสิร์ฟ', 'error'); return; }

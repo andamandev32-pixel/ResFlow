@@ -51,6 +51,16 @@ async function resolveBranch() {
         throw new Error(`ไม่พบสาขารหัส "${code}" — รัน npm run seed ก่อน`);
     }
     BRANCH_ID = r.rows[0].id;
+
+    // ฐานหนึ่งก้อน = สาขาเดียว (migration 004) — ชี้ RF_BRANCH_CODE ผิดฐานต้องไม่สตาร์ท
+    // ไม่งั้นออเดอร์ของสาขาหนึ่งจะไปลงฐานของอีกสาขา แล้วซิงก์ขึ้น HQ ผิดที่ทั้งก้อน
+    const node = (await query('SELECT branch_id FROM rf_node')).rows[0];
+    if (!node) {
+        await query('INSERT INTO rf_node (branch_id) VALUES ($1)', [BRANCH_ID]);
+    } else if (node.branch_id !== BRANCH_ID) {
+        const other = (await query('SELECT code FROM branch WHERE id = $1', [node.branch_id])).rows[0];
+        throw new Error(`ฐานนี้เป็นของสาขา "${other ? other.code : node.branch_id}" แต่ตั้ง RF_BRANCH_CODE="${code}" — ตรวจ .env`);
+    }
     return BRANCH_ID;
 }
 
@@ -122,7 +132,7 @@ app.get('/api/bootstrap', async (req, reply) => {
         // อ่านทั้งหมดเป็นภาพ ณ จุดเวลาเดียว — ไม่งั้นได้ออเดอร์ที่ยังไม่มีรายการสินค้า
         // เพราะมีคนสั่งของแทรกระหว่างที่เรากำลังไล่อ่านทีละตาราง
         await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        const snap = await buildSnapshot(client, BRANCH_ID, { hours });
+        const snap = await buildSnapshot(client, BRANCH_ID, { hours, deviceId: dev ? dev.id : null });
         await client.query('COMMIT');
         return snap;
     } catch (err) {

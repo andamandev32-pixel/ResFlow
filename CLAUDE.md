@@ -17,7 +17,21 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
 - `shared/` เป็นตรรกะบริสุทธิ์ (UMD) ใช้ทั้งเบราว์เซอร์ เซิร์ฟเวอร์ และอาร์ติแฟกต์คีออสก์ — ห้ามอ้าง window/document/fetch/localStorage/process
 - สถานีผลิตและหมวดเครื่องดื่มประกาศที่เดียวใน `shared/cf-consts.js` (`CF_STATIONS`, `CF_DRINK_CATEGORIES`, `CF_CATEGORY_STATION`)
   ห้าม hard-code รหัสหมวดหรือสถานีในหน้าเว็บ/route อีก · เพิ่มสถานีต้องแก้ CHECK ในฐานด้วย migration ใหม่
-- migration ที่รันแล้วห้ามแก้ — สร้างไฟล์ใหม่ และไม่ต้องใส่ BEGIN/COMMIT (`migrate.js` ครอบให้)
+- migration ที่รันแล้วห้ามแก้แม้แต่คอมเมนต์ (`migrate.js` เทียบ checksum) — สร้างไฟล์ใหม่ และไม่ต้องใส่ BEGIN/COMMIT
+
+## หลายสาขา (P1 · migration 004)
+- **ฐานหนึ่งก้อน = สาขาเดียว** (`rf_node`) เซิร์ฟเวอร์ที่ `RF_BRANCH_CODE` ไม่ตรงกับฐานจะสตาร์ทไม่ขึ้น — ตั้งใจ
+- **outbox เขียนโดย trigger `rf_outbox` ในฐาน** ห้ามเขียน outbox เองในโค้ด · `touch()` เขียนแค่ change_log ให้ SSE
+  - ตารางใหม่ที่ต้องซิงก์ขึ้น HQ: เพิ่มเข้า specs ใน migration ใหม่ (กุญแจ · คอลัมน์ลับ · คอลัมน์ heartbeat)
+  - คอลัมน์ลับ (รหัสผ่าน token) ต้องอยู่ในรายการตัดออกเสมอ — มีเทสต์ตรวจใน `test/int`
+  - `row_rev` / `updated_at` trigger ตั้งให้ ไม่ต้องใส่ใน UPDATE
+- id ที่คนอ่านมีรหัสสาขา: ออเดอร์ `O-<สาขา>-<ปปดดวว>-A001` · รอบขาย `SH-<สาขา>-…` · สินค้าที่สาขาสร้าง `P-<สาขา>-…`
+- เมนูที่ `source = 'HQ'` สาขาแก้ไม่ได้ (`assertBranchOwned` ใน `routes/admin.js`) ยกเว้นสถานะหมด
+  (`PATCH /api/products/:id/availability`) · route ใหม่ที่แก้เมนูต้องเรียก `assertBranchOwned` ด้วย
+- **ค่าตั้ง**: ประกาศคีย์ใน `shared/rf-settings.js` ก่อนเสมอ (ค่าเริ่มต้น · ตรวจ · ชั้นที่ตั้งได้)
+  - อ่านผ่าน `settingsOf()` / `effectiveSettings()` เท่านั้น ห้าม SELECT app_setting ตรง (จะข้ามล็อกของ HQ)
+  - หน้าเว็บส่งเฉพาะคีย์ที่ผู้ใช้เปลี่ยน — ส่งทั้งฟอร์มจะตรึงค่าไว้ที่ชั้นสาขาโดยไม่ตั้งใจ
+  - ส่ง `null` = ล้างค่าที่ตั้งทับ กลับไปใช้ชั้นบน
 - env ใช้ prefix `RF_` · DB `resflow` พอร์ต 5435 (กันชนกับ cafeflow 5433 และ smartcheckout 5434)
 - ราคาเป็น sparse map: คีย์ที่ไม่มี = ไม่ขายแบบนั้น ไม่ใช่ราคา 0
 - กติกาหน้าเว็บที่ยกมาจาก cafeflow อยู่ใน `app/README.md` — ที่พลาดบ่อย:
@@ -35,7 +49,7 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
 
 ## ตรวจก่อน commit
 ```bash
-cd api && npm test
+cd api && npm test && npm run test:int      # test:int ต้องเปิด docker compose up -d db + migrate + seed
 python tools/build_kiosk_artifact.py --check
 diff -r design-system/design-system design-system-2      # ต้องเงียบ
 ```

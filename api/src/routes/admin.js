@@ -9,7 +9,21 @@ const SHARED = path.resolve(__dirname, '..', '..', '..', 'shared');
 const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
 
 const { publish } = require('./stream');
-const { audit, touch, ApiError, businessDate } = require('./orders');
+const { audit, touch, ApiError, businessDate, branchCode } = require('./orders');
+const { saveSettingsLayer, SettingsError } = require('../settings');
+
+/**
+ * ของที่ส่วนกลางเป็นเจ้าของ (source = 'HQ') สาขาแก้ไม่ได้
+ * ซิงก์เป็นทางเดียว — ถ้าปล่อยให้แก้ได้สองทาง ราคาที่ลูกค้าเห็นกับราคาในบิลจะไม่ตรงกัน
+ * ยกเว้นสถานะ "หมด" ซึ่งเป็นเรื่องหน้างานของแต่ละสาขา ใช้ PATCH /api/products/:id/availability
+ */
+async function assertBranchOwned(c, table, id, branchId, what) {
+    const r = await c.query(`SELECT source FROM ${table} WHERE id = $1 AND branch_id = $2`, [id, branchId]);
+    if (!r.rows.length) throw new ApiError(404, 'ไม่พบ' + what);
+    if (r.rows[0].source === 'HQ') {
+        throw new ApiError(409, what + 'นี้จัดการจากส่วนกลาง — แก้ที่ระบบส่วนกลาง (สาขาเปลี่ยนได้เฉพาะสถานะหมด)');
+    }
+}
 
 const SERVE_TYPES = ['HOT', 'ICED', 'FRAPPE', 'STD'];
 const { CF_STATION_KEYS } = require('../../../shared/cf-consts.js');
@@ -46,7 +60,9 @@ async function saveProduct(c, branchId, id, body, ctx) {
     if (!cat.rows.length) throw new ApiError(400, 'ไม่พบหมวดสินค้า');
 
     const isNew = !id;
-    const pid = id || ('P-' + Date.now().toString(36).toUpperCase());
+    if (!isNew) await assertBranchOwned(c, 'product', id, branchId, 'สินค้า');
+    // สินค้าที่สาขาสร้างเองมีรหัสสาขานำหน้า — ไม่ชนกับเมนูกลางที่ HQ ส่งลงมาทีหลัง
+    const pid = id || ('P-' + (await branchCode(c, branchId)) + '-' + Date.now().toString(36).toUpperCase());
 
     if (isNew) {
         await c.query(
@@ -88,6 +104,7 @@ async function saveProduct(c, branchId, id, body, ctx) {
 
 /** ปิดการขาย — ไม่ลบจริง เพื่อให้ออเดอร์ย้อนหลังยังอ่านชื่อสินค้าได้ */
 async function archiveProduct(c, branchId, id, ctx) {
+    await assertBranchOwned(c, 'product', id, branchId, 'สินค้า');
     const r = await c.query(
         `UPDATE product SET active = false, updated_at = now()
           WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL RETURNING name_th`,
@@ -103,46 +120,51 @@ async function archiveProduct(c, branchId, id, ctx) {
     return { ok: true };
 }
 
+/** หมด / มีของ — สาขาตั้งได้แม้เป็นสินค้าจากเมนูกลาง */
+async function setAvailability(c, branchId, id, soldOut, ctx) {
+    const r = await c.query(
+        `UPDATE product SET sold_out = $3 WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL
+         RETURNING name_th`, [id, branchId, !!soldOut]);
+    if (!r.rows.length) throw new ApiError(404, 'ไม่พบสินค้า');
+    await audit(c, branchId, {
+        eventType: 'PRODUCT_UPDATE', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip,
+        reason: (soldOut ? 'ตั้งเป็นหมด ' : 'กลับมาขาย ') + r.rows[0].name_th,
+        payload: { productId: id, soldOut: !!soldOut },
+    });
+    await touch(c, branchId, 'products', id, 'update');
+    return { ok: true };
+}
+
 /* ══════════════════════════════════════════════════════════════════
    ค่าตั้งค่า
    ══════════════════════════════════════════════════════════════════ */
 
-/** คีย์ที่เป็นข้อมูลสาขา ไม่ใช่ค่าตั้งระบบ — อยู่ในตาราง branch */
-const BRANCH_KEYS = {
-    shopName: 'name_th', address: 'address', taxId: 'tax_id', promptpayId: 'promptpay_id',
-};
+/**
+ * บันทึกค่าตั้ง — ชั้นสาขา (ค่าเริ่ม) หรือชั้นเครื่อง (opts.deviceId)
+ * กติกาตรวจและล็อกของ HQ อยู่ใน api/src/settings.js + shared/rf-settings.js
+ * คีย์ที่ไม่ได้ประกาศในทะเบียนถูกปฏิเสธ (คีย์เก่าที่ส่งมาด้วยถูกตัดทิ้งก่อน)
+ */
+async function saveSettings(c, branchId, body, ctx, opts) {
+    const layer = opts && opts.deviceId ? 'DEVICE' : 'BRANCH';
+    const values = Object.assign({}, body || {});
+    // หน้าเว็บรุ่นเดิมส่งคีย์อ่านอย่างเดียวติดมาด้วย — ตัดออก ไม่ถือเป็นความผิด
+    for (const k of ['branch', 'vatPercent', 'vatRegistered', 'kioskDiningStep']) delete values[k];
 
-async function saveSettings(c, branchId, body, ctx) {
-    const changed = [];
-    for (const [key, value] of Object.entries(body || {})) {
-        if (value === undefined) continue;
-        if (key === 'branch' || key === 'vatPercent' || key === 'vatRegistered') continue;
-
-        if (BRANCH_KEYS[key]) {
-            await c.query(`UPDATE branch SET ${BRANCH_KEYS[key]} = $2 WHERE id = $1`,
-                [branchId, value]);
-        } else {
-            await c.query(
-                `INSERT INTO app_setting (branch_id, key, value, updated_by)
-                 VALUES ($1,$2,$3,$4)
-                 ON CONFLICT (branch_id, key)
-                 DO UPDATE SET value = EXCLUDED.value, updated_at = now(),
-                               updated_by = EXCLUDED.updated_by`,
-                [branchId, key, JSON.stringify(value), ctx.actorUserId || null]);
-        }
-        changed.push(key);
-    }
-
-    // คีย์รุ่นก่อนของโหมดรับสินค้า — ปล่อยค้างไว้จะขัดกับค่าใหม่
-    if (changed.includes('kioskDiningMode')) {
-        await c.query("DELETE FROM app_setting WHERE branch_id = $1 AND key = 'kioskDiningStep'",
-            [branchId]);
+    let changed;
+    try {
+        changed = await saveSettingsLayer(c, branchId, { layer, deviceId: opts && opts.deviceId },
+            values, ctx.actorUserId);
+    } catch (e) {
+        if (e instanceof SettingsError) throw new ApiError(e.status, e.message);
+        throw e;
     }
 
     await audit(c, branchId, {
         eventType: 'SETTINGS_UPDATE', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
-        deviceId: ctx.deviceId, ip: ctx.ip, reason: 'แก้ไขค่าตั้งค่า',
-        payload: { keys: changed },
+        deviceId: ctx.deviceId, ip: ctx.ip,
+        reason: layer === 'DEVICE' ? 'แก้ไขค่าตั้งของเครื่อง ' + opts.deviceId : 'แก้ไขค่าตั้งค่า',
+        payload: { layer, keys: changed, deviceId: (opts && opts.deviceId) || undefined },
     });
     await touch(c, branchId, 'settings', 'settings', 'update');
     return { ok: true, changed };
@@ -186,7 +208,7 @@ async function closeShift(c, branchId, shiftId, body, ctx) {
     const n = Number((await c.query(
         'SELECT count(*)::int AS n FROM shift WHERE branch_id = $1 AND business_date = $2',
         [branchId, bdate])).rows[0].n) + 1;
-    const newId = 'SH-' + bdate.replace(/-/g, '') + '-' + String(n).padStart(2, '0');
+    const newId = 'SH-' + (await branchCode(c, branchId)) + '-' + bdate.replace(/-/g, '') + '-' + String(n).padStart(2, '0');
 
     await c.query(
         `INSERT INTO shift (id, branch_id, business_date, opened_at, opened_by,
@@ -236,6 +258,14 @@ function registerAdmin(app, deps) {
         return out;
     }));
 
+    app.patch('/api/products/:id/availability', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'MENU_EDIT');
+        const out = await tx((c) => setAvailability(c, branchId(), req.params.id, (req.body || {}).soldOut, ctx));
+        publish(branchId(), { entity: 'products', op: 'update', id: req.params.id });
+        return out;
+    }));
+
     app.patch('/api/modifier-groups/:id', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'MENU_EDIT');
@@ -244,6 +274,7 @@ function registerAdmin(app, deps) {
         if (!name) throw new ApiError(400, 'ต้องระบุชื่อกลุ่ม');
 
         await tx(async (c) => {
+            await assertBranchOwned(c, 'modifier_group', req.params.id, branchId(), 'กลุ่มตัวเลือก');
             const r = await c.query(
                 `UPDATE modifier_group SET name_th = $3,
                         type = COALESCE($4, type), required = COALESCE($5, required)
@@ -268,6 +299,15 @@ function registerAdmin(app, deps) {
         requirePerm(ctx, 'MENU_EDIT');     // §29 ไม่มีสิทธิ์แยกสำหรับค่าตั้ง — ใช้ระดับผู้จัดการ
         const out = await tx((c) => saveSettings(c, branchId(), req.body || {}, ctx));
         publish(branchId(), { entity: 'settings', op: 'update', id: 'settings' });
+        return out;
+    }));
+
+    /** ค่าตั้งรายเครื่อง — value null = ล้างค่าที่ตั้งทับ กลับไปใช้ค่าของสาขา */
+    app.patch('/api/devices/:id/settings', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'MENU_EDIT');
+        const out = await tx((c) => saveSettings(c, branchId(), req.body || {}, ctx, { deviceId: req.params.id }));
+        publish(branchId(), { entity: 'settings', op: 'update', id: 'device:' + req.params.id });
         return out;
     }));
 
@@ -297,4 +337,4 @@ function registerAdmin(app, deps) {
     }));
 }
 
-module.exports = { registerAdmin, saveProduct, archiveProduct, saveSettings, closeShift };
+module.exports = { registerAdmin, saveProduct, archiveProduct, setAvailability, saveSettings, closeShift };

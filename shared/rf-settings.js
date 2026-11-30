@@ -1,0 +1,144 @@
+/**
+ * ResFlow — ทะเบียนค่าตั้ง 3 ชั้น (HQ → สาขา → เครื่อง)
+ * ------------------------------------------------------------
+ * ⚠️ ไฟล์ใน shared/ ถูกโหลดทั้งเบราว์เซอร์ เซิร์ฟเวอร์ และอาร์ติแฟกต์คีออสก์
+ *    ต้องเป็นตรรกะบริสุทธิ์ — ห้ามอ้าง window, document, fetch, localStorage, process
+ *
+ * ค่าตั้งใหม่ต้องประกาศที่นี่ก่อนเสมอ: ค่าเริ่มต้น · กติกาตรวจ · ชั้นที่ตั้งได้
+ * เซิร์ฟเวอร์ปฏิเสธคีย์ที่ไม่มีในทะเบียน กันพิมพ์ชื่อคีย์ผิดแล้วค่าหายเงียบ ๆ
+ *
+ * ลำดับการตัดสินค่าจริง (resolve):
+ *   เครื่อง → สาขา → HQ → ค่าเริ่มต้น
+ *   แต่ถ้าแถวชั้น HQ "ล็อก" ไว้ ใช้ค่า HQ เสมอ ชั้นล่างตั้งทับไม่ได้
+ *
+ * ชั้นที่ตั้งได้ (layers):
+ *   HQ      ส่วนกลางกำหนดให้ทุกสาขาหรือบางสาขา (ส่งลงมาตอนซิงก์ — P6)
+ *   BRANCH  ผู้จัดการสาขาตั้งเอง
+ *   DEVICE  ตั้งต่อเครื่อง เช่น คีออสก์ตัวหนึ่งเป็นแนวนอน อีกตัวแนวตั้ง
+ */
+(function (root, factory) {
+    const m = factory();
+    if (typeof module === 'object' && module.exports) module.exports = m;
+    else root.RFSettings = m.RFSettings;
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    const LAYERS = ['HQ', 'BRANCH', 'DEVICE'];
+    const ALL = LAYERS;
+    const HQ_BRANCH = ['HQ', 'BRANCH'];
+
+    /* ── ตัวตรวจ: คืนข้อความผิดพลาดภาษาไทย หรือ null ถ้าผ่าน ── */
+    const int = (min, max) => (v) =>
+        (Number.isInteger(v) && v >= min && v <= max) ? null : `ต้องเป็นจำนวนเต็ม ${min}–${max}`;
+    const num = (min, max) => (v) =>
+        (typeof v === 'number' && isFinite(v) && v >= min && v <= max) ? null : `ต้องเป็นตัวเลข ${min}–${max}`;
+    const oneOf = (...vals) => (v) => vals.includes(v) ? null : 'ต้องเป็นหนึ่งใน ' + vals.join(' / ');
+    const bool = (v) => (typeof v === 'boolean') ? null : 'ต้องเป็นเปิด/ปิด';
+    const str = (max) => (v) => (typeof v === 'string' && v.length <= max) ? null : `ต้องเป็นข้อความไม่เกิน ${max} ตัวอักษร`;
+
+    /**
+     * ทะเบียน — label ใช้แสดงในหน้าตั้งค่าและข้อความผิดพลาด
+     * layers คือชั้นที่ "ตั้งค่าได้" · ชั้น HQ ล็อกได้ทุกคีย์ที่ HQ ตั้งได้
+     */
+    const DEFS = {
+        /* ── รูปแบบบริการ (P2) ── */
+        serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },
+
+        /* ── ชำระเงิน ── */
+        qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },
+        slipMode:             { label: 'การตรวจสลิป', def: 'review', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
+        cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH },
+        cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: HQ_BRANCH },
+
+        /* ── ครัว ── */
+        kdsWarnMin:           { label: 'เตือนเมื่อรอเกิน (นาที)', def: 3, check: int(1, 120), layers: HQ_BRANCH },
+        kdsDangerMin:         { label: 'แจ้งด่วนเมื่อรอเกิน (นาที)', def: 6, check: int(1, 240), layers: HQ_BRANCH },
+
+        /* ── เอกสาร ── */
+        receiptWidth:         { label: 'ขนาดใบเสร็จ', def: '80mm', check: oneOf('58mm', '80mm'), layers: ALL },
+        kitchenSlipWidth:     { label: 'ขนาดสลิปครัว', def: '58mm', check: oneOf('58mm', '80mm'), layers: HQ_BRANCH },
+        closingWidth:         { label: 'ขนาดรายงานปิดรอบ', def: '80mm', check: oneOf('58mm', '80mm', 'A4'), layers: HQ_BRANCH },
+
+        /* ── แบรนด์ ── */
+        brandLogo:            { label: 'โลโก้ร้าน', def: 'img/brand/logo.png', check: str(500), layers: HQ_BRANCH },
+
+        /* ── คีออสก์ (§9, §35) ── ตั้งต่อเครื่องได้ เพราะจอแต่ละจุดต่างกัน */
+        kioskOrientation:     { label: 'แนวจอคีออสก์', def: 'PORTRAIT', check: oneOf('PORTRAIT', 'LANDSCAPE'), layers: ALL },
+        kioskScale:           { label: 'ขนาดตัวอักษรคีออสก์', def: 1, check: num(0.5, 2), layers: ALL },
+        kioskFrame:           { label: 'กรอบจำลองบนจอคอม', def: true, check: bool, layers: ALL },
+        kioskDiningMode:      { label: 'การถามกินที่ร้าน/กลับบ้าน', def: 'ASK', check: oneOf('ASK', 'DINE_IN', 'TAKE_AWAY'), layers: ALL },
+        kioskUpsell:          { label: 'หน้าแนะนำเมนูก่อนชำระ', def: true, check: bool, layers: ALL },
+        kioskImages:          { label: 'แสดงรูปสินค้า', def: true, check: bool, layers: ALL },
+        kioskIdleSec:         { label: 'กลับหน้าแรกเมื่อไม่มีคนใช้ (วินาที)', def: 90, check: int(20, 600), layers: ALL },
+        kioskDoneSec:         { label: 'ปิดหน้าสรุปออเดอร์ (วินาที)', def: 12, check: int(3, 120), layers: ALL },
+    };
+
+    /** คีย์ที่เป็นข้อมูลสาขา (ตาราง branch) ไม่ใช่ค่าตั้ง — ทะเบียนนี้ไม่ดูแล */
+    const BRANCH_FIELDS = ['shopName', 'branch', 'address', 'taxId', 'vatPercent', 'vatRegistered', 'promptpayId'];
+
+    /** คีย์เก่าที่เลิกใช้แล้ว — ยอมรับตอนอ่าน ไม่ยอมรับตอนบันทึก */
+    const LEGACY = ['kioskDiningStep'];
+
+    function defaults() {
+        const out = {};
+        for (const k of Object.keys(DEFS)) out[k] = DEFS[k].def;
+        return out;
+    }
+
+    /**
+     * ตรวจค่าที่จะบันทึกลงชั้นหนึ่ง
+     * @returns {string|null} ข้อความผิดพลาดภาษาไทย
+     */
+    function validate(key, value, layer) {
+        const d = DEFS[key];
+        if (!d) return `ไม่รู้จักค่าตั้ง "${key}"`;
+        if (!LAYERS.includes(layer)) return 'ชั้นค่าตั้งไม่ถูกต้อง';
+        if (!d.layers.includes(layer)) {
+            const where = { HQ: 'ส่วนกลาง', BRANCH: 'สาขา', DEVICE: 'รายเครื่อง' }[layer];
+            return `"${d.label}" ตั้งที่ระดับ${where}ไม่ได้`;
+        }
+        const err = d.check(value);
+        return err ? `"${d.label}" ${err}` : null;
+    }
+
+    /**
+     * รวมค่าสามชั้นเป็นค่าจริง
+     * @param {{hq?:Object, hqLocked?:Object, branch?:Object, device?:Object}} layers
+     *        hq/branch/device = {key: value} · hqLocked = {key: true}
+     * @returns {{values:Object, meta:Object}}
+     *        meta[key] = {from:'DEFAULT'|'HQ'|'BRANCH'|'DEVICE', locked:boolean}
+     *        ค่าในชั้นล่างที่ผิดกติกา (เช่นค่าเก่าที่เลิกรองรับ) ถูกข้าม ไม่ทำให้ทั้งก้อนพัง
+     */
+    function resolve(layers) {
+        const L = layers || {};
+        const hq = L.hq || {}, locked = L.hqLocked || {}, br = L.branch || {}, dev = L.device || {};
+        const values = {}, meta = {};
+
+        for (const [k, d] of Object.entries(DEFS)) {
+            let v = d.def, from = 'DEFAULT';
+            const ok = (x, layer) => x !== undefined && d.layers.includes(layer) && !d.check(x);
+
+            if (ok(hq[k], 'HQ')) { v = hq[k]; from = 'HQ'; }
+            const isLocked = from === 'HQ' && !!locked[k];
+            if (!isLocked) {
+                if (ok(br[k], 'BRANCH')) { v = br[k]; from = 'BRANCH'; }
+                if (ok(dev[k], 'DEVICE')) { v = dev[k]; from = 'DEVICE'; }
+            }
+            values[k] = v;
+            meta[k] = { from, locked: isLocked };
+        }
+        return { values, meta };
+    }
+
+    /** ชั้นนี้ยังตั้งคีย์นี้ได้ไหม (ไม่ติดล็อกของ HQ) */
+    function canSet(key, layer, hqLocked) {
+        const d = DEFS[key];
+        if (!d || !d.layers.includes(layer)) return false;
+        if (layer !== 'HQ' && hqLocked && hqLocked[key]) return false;
+        return true;
+    }
+
+    return {
+        RFSettings: { LAYERS, DEFS, BRANCH_FIELDS, LEGACY, defaults, validate, resolve, canSet },
+    };
+});

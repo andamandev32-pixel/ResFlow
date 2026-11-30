@@ -19,6 +19,7 @@ const { CFPricing } = require(path.join(SHARED, 'cf-pricing.js'));
 const { CFRulesCore } = require(path.join(SHARED, 'cf-rules.js'));
 const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
 const { CF_STATIONS } = require(path.join(SHARED, 'cf-consts.js'));
+const { effectiveSettings } = require('../settings');
 
 const { publish } = require('./stream');
 const { currentUser } = require('./auth');
@@ -63,9 +64,8 @@ async function audit(c, branchId, row) {
 /**
  * บอกทุกจอว่ามีอะไรเปลี่ยน — เขียน change_log ที่ /api/stream กับ /api/changes อ่าน
  *
- * ⚠️ ยังไม่ได้เขียนลง `outbox` (ตารางสร้างไว้แล้วแต่ยังไม่มีใครอ่าน)
- *    จะต่อพร้อมกับ sync-worker ตอนทำส่วนซิงก์ขึ้นคลาวด์ — เขียนไว้ก่อนตอนนี้
- *    จะได้แค่แถวที่กองสะสมโดยไม่มีใครมาเก็บ
+ * outbox (คิวซิงก์ขึ้น HQ) ไม่ได้เขียนที่นี่ — trigger rf_outbox ในฐาน (migration 004)
+ * เขียนให้ทุกแถวที่เปลี่ยนในทรานแซกชันเดียวกันอยู่แล้ว ไม่ว่าจะมาจากเส้นทางไหน
  */
 async function touch(c, branchId, entity, id, op) {
     const rev = Number((await c.query("SELECT nextval('global_rev') AS v")).rows[0].v);
@@ -93,11 +93,19 @@ async function ruleData(c, branchId) {
     };
 }
 
-async function settingsOf(c, branchId) {
-    const out = {};
-    for (const r of (await c.query('SELECT key, value FROM app_setting WHERE branch_id = $1',
-        [branchId])).rows) out[r.key] = r.value;
-    return out;
+/** ค่าตั้งที่ใช้จริงของสาขา (รวมชั้น HQ + ล็อกแล้ว) — ห้าม SELECT app_setting ตรง */
+async function settingsOf(c, branchId, deviceId) {
+    return (await effectiveSettings(c, branchId, deviceId)).settings;
+}
+
+/** รหัสสาขา (เช่น MAIN) ใช้นำหน้า id ที่คนอ่าน — HQ เห็นหลายสาขาปนกันต้องแยกออก */
+const _codeCache = new Map();
+async function branchCode(c, branchId) {
+    if (!_codeCache.has(branchId)) {
+        const r = await c.query('SELECT code FROM branch WHERE id = $1', [branchId]);
+        _codeCache.set(branchId, r.rows.length ? r.rows[0].code : 'X');
+    }
+    return _codeCache.get(branchId);
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -188,7 +196,8 @@ async function createOrder(c, branchId, input, ctx) {
          DO UPDATE SET last_no = order_seq.last_no + 1
          RETURNING last_no`, [branchId, bdate]);
     const orderNo = 'A' + String(seq.rows[0].last_no).padStart(3, '0');
-    const orderId = 'O-' + bdate.slice(2).replace(/-/g, '') + '-' + orderNo;
+    // O-<สาขา>-<ปปดดวว>-A001 · เลขคิว A001 ซ้ำได้ข้ามสาขาและข้ามวัน แต่ id ต้องไม่ซ้ำที่ HQ
+    const orderId = 'O-' + (await branchCode(c, branchId)) + '-' + bdate.slice(2).replace(/-/g, '') + '-' + orderNo;
 
     const shift = (await c.query(
         "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
@@ -693,9 +702,9 @@ function registerOrders(app, { pool, tx, query, branchId }) {
     }));
 
     return { context, requirePerm, requireKioskOrUser, handle,
-             audit, touch, ApiError, businessDate, settingsOf };
+             audit, touch, ApiError, businessDate, settingsOf, branchCode };
 }
 
 module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
-                   audit, touch, ApiError, businessDate, settingsOf };
+                   audit, touch, ApiError, businessDate, settingsOf, branchCode };

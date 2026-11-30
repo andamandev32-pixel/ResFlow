@@ -12,6 +12,7 @@
 'use strict';
 const S = require('../serialize/snapshot');
 const { snapshotReports } = require('./reports');
+const { effectiveSettings } = require('../settings');
 
 /** อุปกรณ์ที่ไม่ส่งสัญญาณเกินเท่านี้ถือว่าออฟไลน์ (§30 บอกให้เต้นทุก 10–30 วิ) */
 const ONLINE_CUTOFF_MS = 90 * 1000;
@@ -91,20 +92,9 @@ async function buildSnapshot(c, branchId, opts) {
         `SELECT * FROM audit_log WHERE branch_id = $1
           ORDER BY ts DESC, id DESC LIMIT $2`, [branchId, auditLimit]);
 
-    /* ── ค่าตั้ง: KV กลับเป็น object เดียว + ข้อมูลสาขา ── */
-    const branch = (await q('SELECT * FROM branch WHERE id = $1', [branchId]))[0];
-    const settings = {
-        shopName: branch.name_th,
-        branch: branch.code,
-        address: branch.address,
-        taxId: branch.tax_id,
-        vatPercent: Number(branch.vat_percent),
-        vatRegistered: branch.vat_registered,
-        promptpayId: branch.promptpay_id || '',
-    };
-    for (const r of await q('SELECT key, value FROM app_setting WHERE branch_id = $1', [branchId])) {
-        settings[r.key] = r.value;
-    }
+    /* ── ค่าตั้ง: รวม HQ → สาขา → เครื่อง แล้วแบนเป็น object เดียว + ข้อมูลสาขา ──
+       settingsMeta บอกว่าแต่ละคีย์มาจากชั้นไหนและล็อกไหม ให้หน้าตั้งค่าปิดช่องที่แก้ไม่ได้ */
+    const { settings, meta: settingsMeta } = await effectiveSettings(c, branchId, opts && opts.deviceId);
 
     // ตัวเลขรายงานคิดที่เซิร์ฟเวอร์แล้วแนบมาด้วย — หน้าเว็บจึงอ่านได้แบบ synchronous
     // และไม่ต้องคำนวณเองจาก cache ที่มีแค่ 24 ชั่วโมง (ซึ่งจะผิดแบบเงียบ ๆ)
@@ -116,6 +106,7 @@ async function buildSnapshot(c, branchId, opts) {
         meta: { rev, branchId, serverTime: new Date().toISOString(), window: { hours } },
         reports,
         settings,
+        settingsMeta,
         users: users.map(S.toUser),
         devices: devices.map((d) => S.toDevice(d, ONLINE_CUTOFF_MS)),
         categories: categories.map(S.toCategory),

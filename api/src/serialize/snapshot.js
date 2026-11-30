@@ -52,7 +52,8 @@ function toDevice(r, onlineCutoffMs) {
 }
 
 function toCategory(r) {
-    return { id: r.id, nameTh: r.name_th, nameEn: r.name_en, sort: r.sort, active: r.active };
+    return { id: r.id, nameTh: r.name_th, nameEn: r.name_en, sort: r.sort, active: r.active,
+             source: r.source || 'BRANCH' };
 }
 
 /**
@@ -66,6 +67,7 @@ function toProduct(r) {
         id: r.id, groupTh: r.group_th, nameTh: r.name_th, nameEn: r.name_en,
         categoryId: r.category_id, prices, station: r.station,
         active: r.active, soldOut: r.sold_out,
+        source: r.source || 'BRANCH',     // HQ = เมนูกลาง สาขาแก้ได้แค่สถานะหมด
     };
     if (r.recommended) p.recommended = true;      // โค้ดเดิมเช็คด้วย truthiness
     if (r.image_url) p.imageUrl = r.image_url;
@@ -74,7 +76,7 @@ function toProduct(r) {
 }
 
 function toGroup(r) {
-    return { id: r.id, nameTh: r.name_th, type: r.type, required: r.required };
+    return { id: r.id, nameTh: r.name_th, type: r.type, required: r.required, source: r.source || 'BRANCH' };
 }
 function toOption(r) {
     return {

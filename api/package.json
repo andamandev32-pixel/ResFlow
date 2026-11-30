@@ -12,6 +12,7 @@
     "seed": "node src/db/seed.js",
     "reset": "node src/db/migrate.js --reset && node src/db/seed.js",
     "test": "node --test test/*.test.js",
+    "test:int": "node --test --test-concurrency=1 test/int/*.int.test.js",
     "fetch-tessdata": "node src/db/fetch-tessdata.js"
   },
   "dependencies": {

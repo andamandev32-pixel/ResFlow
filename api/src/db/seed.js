@@ -24,8 +24,7 @@ const { CF_SEED } = require(path.resolve(__dirname, '..', '..', '..', 'app', 'js
 const DEMO = process.argv.includes('--demo');
 const FORCE = process.argv.includes('--force');
 
-/** คีย์ค่าตั้งที่เป็นข้อมูลของสาขา ไม่ใช่ค่าตั้งระบบ — ย้ายไปอยู่ตาราง branch */
-const BRANCH_KEYS = ['shopName', 'branch', 'address', 'taxId', 'vatPercent'];
+const { RFSettings } = require(path.resolve(__dirname, '..', '..', '..', 'shared', 'rf-settings.js'));
 
 async function seed(c) {
     const db = CF_SEED(new Date());
@@ -40,6 +39,13 @@ async function seed(c) {
          RETURNING id`,
         [process.env.RF_BRANCH_CODE || 'MAIN', s.shopName, s.address, s.taxId,
          s.vatPercent || 7, process.env.RF_PROMPTPAY_ID || null])).rows[0].id;
+
+    /* ── ผูกฐานนี้กับสาขา — ต้องมาก่อนแถวอื่น เพราะ trigger outbox ใช้หาสาขาของตารางลูก ── */
+    const node = (await c.query('SELECT branch_id FROM rf_node')).rows[0];
+    if (node && node.branch_id !== branchId) {
+        throw new Error('ฐานนี้ผูกกับสาขาอื่นอยู่แล้ว — ห้าม seed สาขาที่สองลงฐานเดียวกัน (ฐานหนึ่ง = สาขาเดียว)');
+    }
+    if (!node) await c.query('INSERT INTO rf_node (branch_id) VALUES ($1)', [branchId]);
 
     /* ── ผู้ใช้ — รหัสผ่านต้องเป็น hash ตั้งแต่แถวแรกที่ลงฐาน ── */
     for (const u of db.users) {
@@ -124,25 +130,30 @@ async function seed(c) {
             [r.id, branchId, r.groupId, r.serveType || null, r.categoryId || null, r.sort || 0]);
     }
 
-    /* ── ค่าตั้ง — เก็บเป็น key/value ── */
+    /* ── ค่าตั้งชั้นสาขา — เฉพาะคีย์ที่มีในทะเบียน shared/rf-settings.js และต่างจากค่าเริ่มต้น
+          ค่าที่เท่าค่าเริ่มต้นไม่ต้องเก็บ จะได้เห็นชัดว่าสาขาตั้งอะไรเองบ้าง ── */
     let settingRows = 0;
     for (const [key, value] of Object.entries(s)) {
-        if (BRANCH_KEYS.includes(key)) continue;       // ไปอยู่ตาราง branch แล้ว
+        const d = RFSettings.DEFS[key];
+        if (!d || JSON.stringify(value) === JSON.stringify(d.def)) continue;
+        const err = RFSettings.validate(key, value, 'BRANCH');
+        if (err) throw new Error('seed: ' + err);
         await c.query(
-            `INSERT INTO app_setting (branch_id, key, value) VALUES ($1,$2,$3)
-             ON CONFLICT (branch_id, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+            `INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,$2,'BRANCH',$3)
+             ON CONFLICT (branch_id, key, layer) DO UPDATE SET value = EXCLUDED.value`,
             [branchId, key, JSON.stringify(value)]);
         settingRows++;
     }
 
     /* ── รอบขายที่เปิดอยู่ ── */
     const today = new Date().toISOString().slice(0, 10);
+    const code = process.env.RF_BRANCH_CODE || 'MAIN';
     await c.query(
         `INSERT INTO shift (id, branch_id, business_date, opened_at, opened_by,
                             opening_cash, status)
          VALUES ($1,$2,$3,now(),$4,$5,'OPEN')
          ON CONFLICT (id) DO NOTHING`,
-        [`SH-${today.replace(/-/g, '')}-01`, branchId, today, 'U-3', 2000]);
+        [`SH-${code}-${today.replace(/-/g, '')}-01`, branchId, today, 'U-3', 2000]);
 
     return { branchId, priceRows, settingRows,
              products: db.products.length, users: db.users.length };

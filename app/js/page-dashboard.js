@@ -167,6 +167,7 @@ const DashPage = {
        ══════════════════════════════════════════════════════ */
     openKioskSettings() {
         this._kd = Object.assign({}, CF_KIOSK_DEFAULTS, CFStore.settings());
+        this._kd0 = Object.assign({}, this._kd);     // ค่าตอนเปิด — ใช้หาว่าผู้ใช้เปลี่ยนอะไรจริง
         Drawer.open({
             title: 'ตั้งค่าเครื่องคีออสก์',
             width: '580px',
@@ -176,12 +177,34 @@ const DashPage = {
                 <button class="btn btn-primary" onclick="DashPage.saveKioskSettings()">
                     <i data-lucide="save" class="icon-sm"></i> บันทึก
                 </button>`,
-            onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); },
+            onOpen: () => {
+                refreshIcons(); CFApp.applyRoleGate();
+                // ช่องของคีย์ที่ส่วนกลางล็อก — ปิดไว้ให้เห็นค่าแต่แก้ไม่ได้
+                this.lockedKeys().forEach((k) => {
+                    ['kn-', 'kt-'].forEach((pre) => {
+                        const el = document.getElementById(pre + k);
+                        if (el) { el.disabled = true; el.title = 'ส่วนกลางล็อกไว้'; }
+                    });
+                });
+            },
         });
+    },
+
+    /** คีย์ที่ส่วนกลางล็อกไว้ (มีเฉพาะโหมด api — โหมดเดโมไม่มี HQ) */
+    lockedKeys() {
+        const meta = (CFStore.db && CFStore.db.settingsMeta) || {};
+        return Object.keys(meta).filter((k) => meta[k] && meta[k].locked);
     },
 
     kioskSettingsHtml() {
         const d = this._kd;
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode/.test(k));
+        const lockNote = locked.length ? `
+            <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
+                <i data-lucide="lock" class="icon-sm"></i>
+                <span>ส่วนกลางล็อกค่าเหล่านี้ไว้ แก้ที่สาขาไม่ได้: ${locked.map((k) =>
+                    CFApp.esc((RFSettings.DEFS[k] || {}).label || k)).join(' · ')}</span>
+            </div>` : '';
         const tg = (key, label, note) => `
             <div class="sip-field">
                 <button type="button" class="ds-toggle ${d[key] !== false ? 'is-on' : ''}"
@@ -196,7 +219,7 @@ const DashPage = {
                 <input class="sip-input" id="kn-${key}" type="number" min="5" step="5" value="${d[key]}">
             </div>`;
 
-        return `
+        return lockNote + `
             <div class="ds-section-label">การวางจอ</div>
             <div class="sip-field">
                 <label class="sip-label">แนวการติดตั้ง</label>
@@ -339,8 +362,15 @@ const DashPage = {
             // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
                 .concat(['kioskDiningMode', 'qrTimeoutSec', 'promptpayId', 'slipMode']);
+            const locked = new Set(this.lockedKeys());
             const patch = {};
-            keys.forEach((k) => { if (d[k] !== undefined) patch[k] = d[k]; });
+            // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา
+            // แล้ววันที่ส่วนกลางเปลี่ยนค่าเริ่มต้น สาขานี้จะไม่ได้ค่าใหม่โดยไม่มีใครรู้ตัว
+            const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+            keys.forEach((k) => {
+                if (d[k] !== undefined && !locked.has(k) && !same(d[k], this._kd0[k])) patch[k] = d[k];
+            });
+            if (!Object.keys(patch).length) { Drawer.close(); showToast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
             CFStore.cmd('patch', '/api/settings', patch)
                 .then(() => {
                     Drawer.close();

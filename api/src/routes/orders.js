@@ -167,6 +167,12 @@ async function createOrder(c, branchId, input, ctx) {
             });
         }
 
+        // เรียงตามลำดับกลุ่มของกฎ (แบบ → เส้น → น้ำจิ้ม …) ไม่ใช่ลำดับที่ลูกค้าแตะ
+        // สลิปครัวพิมพ์ตามลำดับนี้ พ่อครัวต้องเห็น น้ำ/แห้ง กับเส้น ก่อนเสมอ
+        const gOrder = CFRulesCore.groupsFor(l.serveType, row.category_id, rules).map((g) => g.id);
+        const optSort = (m) => (rules.modifierOptions.find((o) => o.id === m.optionId) || {}).sort || 0;
+        modRows.sort((a, b) => (gOrder.indexOf(a.groupId) - gOrder.indexOf(b.groupId)) || (optSort(a) - optSort(b)));
+
         // ★ ต้องตรวจ "หลัง" เติม groupId แล้วเท่านั้น — ไม่งั้นกลุ่มบังคับจะดูเหมือนยังไม่ถูกเลือก
         //   ทั้งที่ลูกค้าเลือกมาแล้ว (ตัวตรวจจับคู่ mod กับกลุ่มด้วย groupId)
         const problems = CFRulesCore.validate(l.serveType, row.category_id, modRows, rules);

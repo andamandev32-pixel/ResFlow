@@ -1,5 +1,5 @@
 /**
- * ResFlow — SEED DATA (เดโมร้านสุกี้ช้างเผือก)
+ * ResFlow — SEED DATA (เดโมร้านสุกี้ช้างเผือก · สุกี้จานเดียว น้ำ/แห้ง)
  * ------------------------------------------------------------
  * CF_SEED(now) คืนฐานข้อมูลเดโมชุดใหม่ทุกครั้ง
  * เป็น "ฟังก์ชัน" ไม่ใช่ค่าคงที่ เพื่อให้ timestamp อิงเวลาที่ seed จริง
@@ -45,48 +45,58 @@ function CF_SEED(now) {
         { id: 'KIOSK-03',   type: 'KIOSK',   name: 'คีออสก์ 03',      ip: '192.168.1.23', assignedStation: null,  assignedCashier: 'CASHIER-01', lastSeen: iso(42),  status: 'OFFLINE' },
         { id: 'CASHIER-01', type: 'CASHIER', name: 'เคาน์เตอร์ 01',   ip: '192.168.1.31', assignedStation: null,  assignedCashier: null,         lastSeen: iso(0),   status: 'ONLINE' },
         { id: 'BAR-KDS',    type: 'KDS',     name: 'จอครัว — บาร์',   ip: '192.168.1.41', assignedStation: 'BAR', assignedCashier: null,         lastSeen: iso(0),   status: 'ONLINE' },
-        { id: 'PREP-KDS',   type: 'KDS',     name: 'จอครัว — ครัวเย็น', ip: '192.168.1.42', assignedStation: 'PREP', assignedCashier: null,        lastSeen: iso(0),   status: 'ONLINE' },
         { id: 'HOT-KDS',    type: 'KDS',     name: 'จอครัว — ครัวร้อน', ip: '192.168.1.43', assignedStation: 'KITCHEN', assignedCashier: null,     lastSeen: iso(0),   status: 'ONLINE' },
         { id: 'BAR-PRN',    type: 'PRINTER', name: 'เครื่องพิมพ์บาร์', ip: '192.168.1.51', assignedStation: 'BAR', assignedCashier: null,         lastSeen: iso(1),   status: 'ONLINE' },
         { id: 'DISPLAY-01', type: 'DISPLAY', name: 'จอแสดงคิว',       ip: '192.168.1.61', assignedStation: null,  assignedCashier: null,         lastSeen: iso(95),  status: 'OFFLINE' },
     ];
 
-    /* ── หมวดเมนู (§10) — ร้านสุกี้ ───────────────────────── */
+    /* ── หมวดเมนู (§10) — ร้านสุกี้จานเดียว (น้ำ/แห้ง) ───────── */
     const categories = [
-        { id: 'C-SET',     nameTh: 'ชุดสุกี้',          nameEn: 'Suki Sets',       sort: 1,  active: true },
-        { id: 'C-MEAT',    nameTh: 'เนื้อ หมู ไก่',      nameEn: 'Meat',            sort: 2,  active: true },
-        { id: 'C-SEA',     nameTh: 'ทะเล',              nameEn: 'Seafood',         sort: 3,  active: true },
-        { id: 'C-VEG',     nameTh: 'ผักและเห็ด',        nameEn: 'Vegetables',      sort: 4,  active: true },
-        { id: 'C-BALL',    nameTh: 'ลูกชิ้น เกี๊ยว',     nameEn: 'Balls & Wontons', sort: 5,  active: true },
-        { id: 'C-SOUP',    nameTh: 'น้ำซุป',            nameEn: 'Broth',           sort: 6,  active: true },
-        { id: 'C-NOODLE',  nameTh: 'ข้าวและเส้น',       nameEn: 'Rice & Noodles',  sort: 7,  active: true },
-        { id: 'C-APP',     nameTh: 'ของทานเล่น',        nameEn: 'Appetizers',      sort: 8,  active: true },
-        { id: 'C-DRINK',   nameTh: 'เครื่องดื่ม',        nameEn: 'Drinks',          sort: 9,  active: true },
-        { id: 'C-DESSERT', nameTh: 'ของหวาน',           nameEn: 'Desserts',        sort: 10, active: true },
+        { id: 'C-SUKI',    nameTh: 'สุกี้',              nameEn: 'Suki',            sort: 1, active: true },
+        { id: 'C-SUKI-SP', nameTh: 'สุกี้พิเศษ',          nameEn: 'Special Suki',    sort: 2, active: true },
+        { id: 'C-SIDE',    nameTh: 'ข้าวและของเพิ่ม',     nameEn: 'Rice & Add-ons',  sort: 3, active: true },
+        { id: 'C-APP',     nameTh: 'ของทานเล่น',         nameEn: 'Appetizers',      sort: 4, active: true },
+        { id: 'C-DRINK',   nameTh: 'เครื่องดื่ม',         nameEn: 'Drinks',          sort: 5, active: true },
+        { id: 'C-DESSERT', nameTh: 'ของหวาน',            nameEn: 'Desserts',        sort: 6, active: true },
     ];
 
     /* ── กลุ่มตัวเลือก + ตัวเลือก (§11) ──────────────────────
-       ผูกกับ "แบบเสิร์ฟ" และ "หมวด" ด้วยกฎ ไม่ hard-code ต่อสินค้า */
+       สุกี้จานเดียว: พ่อครัวตัดสินใจจาก "แบบ" กับ "เส้น" ก่อนอย่างอื่น
+       ลำดับกลุ่ม (sort ของกฎ) = ลำดับที่ขึ้นบนสลิปครัว — เซิร์ฟเวอร์เรียงให้ตามนี้เสมอ */
     const modifierGroups = [
-        { id: 'MG-SOUP',    nameTh: 'น้ำซุป',          type: 'SINGLE', required: true },
-        { id: 'MG-SAUCE',   nameTh: 'น้ำจิ้มสุกี้',     type: 'SINGLE', required: true },
-        { id: 'MG-PORTION', nameTh: 'ขนาด',           type: 'SINGLE', required: false },
-        { id: 'MG-SWEET',   nameTh: 'ระดับความหวาน',   type: 'SINGLE', required: true },
-        { id: 'MG-ICE',     nameTh: 'น้ำแข็ง',         type: 'SINGLE', required: true },
+        { id: 'MG-STYLE',  nameTh: 'แบบ',            type: 'SINGLE', required: true },
+        { id: 'MG-NOODLE', nameTh: 'เส้น',            type: 'SINGLE', required: true },
+        { id: 'MG-SAUCE',  nameTh: 'น้ำจิ้ม',          type: 'SINGLE', required: true },
+        { id: 'MG-SIZE',   nameTh: 'ขนาด',           type: 'SINGLE', required: false },
+        { id: 'MG-ADD',    nameTh: 'เพิ่ม',            type: 'MULTI',  required: false },
+        { id: 'MG-NO',     nameTh: 'ไม่ใส่',           type: 'MULTI',  required: false },
+        { id: 'MG-SWEET',  nameTh: 'ระดับความหวาน',   type: 'SINGLE', required: true },
+        { id: 'MG-ICE',    nameTh: 'น้ำแข็ง',         type: 'SINGLE', required: true },
     ];
 
     const modifierOptions = [
-        { id: 'MO-SP-ORI', groupId: 'MG-SOUP', nameTh: 'น้ำซุปสุกี้ต้นตำรับ', shortLabel: 'ซุปต้นตำรับ', priceDelta: 0,  isDefault: true,  sort: 1 },
-        { id: 'MO-SP-BON', groupId: 'MG-SOUP', nameTh: 'น้ำซุปกระดูกหมู',    shortLabel: 'ซุปกระดูก',   priceDelta: 0,  isDefault: false, sort: 2 },
-        { id: 'MO-SP-TY',  groupId: 'MG-SOUP', nameTh: 'น้ำซุปต้มยำ',        shortLabel: 'ซุปต้มยำ',    priceDelta: 20, isDefault: false, sort: 3 },
+        { id: 'MO-ST-SOUP', groupId: 'MG-STYLE', nameTh: 'สุกี้น้ำ',  shortLabel: 'น้ำ',  priceDelta: 0, isDefault: true,  sort: 1 },
+        { id: 'MO-ST-DRY',  groupId: 'MG-STYLE', nameTh: 'สุกี้แห้ง', shortLabel: 'แห้ง', priceDelta: 0, isDefault: false, sort: 2 },
+
+        { id: 'MO-ND-GLASS', groupId: 'MG-NOODLE', nameTh: 'วุ้นเส้น',   shortLabel: 'วุ้นเส้น', priceDelta: 0, isDefault: true,  sort: 1 },
+        { id: 'MO-ND-EGG',   groupId: 'MG-NOODLE', nameTh: 'บะหมี่',     shortLabel: 'บะหมี่',   priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-ND-NONE',  groupId: 'MG-NOODLE', nameTh: 'ไม่ใส่เส้น', shortLabel: 'ไม่เส้น',  priceDelta: 0, isDefault: false, sort: 3 },
 
         { id: 'MO-SC-NO',   groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มไม่เผ็ด',  shortLabel: 'ไม่เผ็ด',  priceDelta: 0, isDefault: false, sort: 1 },
         { id: 'MO-SC-MILD', groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดน้อย', shortLabel: 'เผ็ดน้อย', priceDelta: 0, isDefault: true,  sort: 2 },
         { id: 'MO-SC-MID',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดกลาง', shortLabel: 'เผ็ดกลาง', priceDelta: 0, isDefault: false, sort: 3 },
         { id: 'MO-SC-HOT',  groupId: 'MG-SAUCE', nameTh: 'น้ำจิ้มเผ็ดมาก',  shortLabel: 'เผ็ดมาก',  priceDelta: 0, isDefault: false, sort: 4 },
 
-        { id: 'MO-PT-N', groupId: 'MG-PORTION', nameTh: 'จานปกติ',                  shortLabel: 'ปกติ',  priceDelta: 0,  isDefault: true,  sort: 1 },
-        { id: 'MO-PT-L', groupId: 'MG-PORTION', nameTh: 'จานพิเศษ (เพิ่มครึ่งจาน)', shortLabel: 'พิเศษ', priceDelta: 40, isDefault: false, sort: 2 },
+        { id: 'MO-SZ-N', groupId: 'MG-SIZE', nameTh: 'ธรรมดา', shortLabel: 'ธรรมดา', priceDelta: 0,  isDefault: true,  sort: 1 },
+        { id: 'MO-SZ-L', groupId: 'MG-SIZE', nameTh: 'พิเศษ',  shortLabel: 'พิเศษ',  priceDelta: 20, isDefault: false, sort: 2 },
+
+        { id: 'MO-AD-MEAT', groupId: 'MG-ADD', nameTh: 'เพิ่มเนื้อสัตว์', shortLabel: '+เนื้อ', priceDelta: 30, isDefault: false, sort: 1 },
+        { id: 'MO-AD-EGG',  groupId: 'MG-ADD', nameTh: 'เพิ่มไข่',       shortLabel: '+ไข่',   priceDelta: 10, isDefault: false, sort: 2 },
+        { id: 'MO-AD-VEG',  groupId: 'MG-ADD', nameTh: 'เพิ่มผัก',       shortLabel: '+ผัก',   priceDelta: 10, isDefault: false, sort: 3 },
+
+        { id: 'MO-NO-EGG',   groupId: 'MG-NO', nameTh: 'ไม่ใส่ไข่',          shortLabel: 'ไม่ไข่',     priceDelta: 0, isDefault: false, sort: 1 },
+        { id: 'MO-NO-MG',    groupId: 'MG-NO', nameTh: 'ไม่ใส่ผักบุ้ง',      shortLabel: 'ไม่ผักบุ้ง', priceDelta: 0, isDefault: false, sort: 2 },
+        { id: 'MO-NO-HERB',  groupId: 'MG-NO', nameTh: 'ไม่ใส่ต้นหอมผักชี', shortLabel: 'ไม่ผักชี',   priceDelta: 0, isDefault: false, sort: 3 },
 
         { id: 'MO-S0',   groupId: 'MG-SWEET', nameTh: 'หวาน 0%',   shortLabel: 'ห.0%',   priceDelta: 0, isDefault: false, sort: 1 },
         { id: 'MO-S50',  groupId: 'MG-SWEET', nameTh: 'หวาน 50%',  shortLabel: 'ห.50%',  priceDelta: 0, isDefault: false, sort: 2 },
@@ -98,28 +108,31 @@ function CF_SEED(now) {
     ];
 
     /**
-     * กฎ §11 — ผูกกับ "แบบเสิร์ฟ" (serveType) หรือ "หมวด" (categoryId)
-     *   ชุดสุกี้ → น้ำซุป · น้ำจิ้ม
-     *   เนื้อ หมู ไก่ → ขนาดจาน
+     * กฎ §11 — ผูกกับ "หมวด" (categoryId) หรือ "แบบเสิร์ฟ" (serveType)
+     *   สุกี้ทุกหมวด → แบบ · เส้น · น้ำจิ้ม · ขนาด · เพิ่ม · ไม่ใส่ (ตามลำดับนี้บนสลิปครัว)
      *   เครื่องดื่มเย็น → หวาน · น้ำแข็ง · ร้อน → หวาน
      */
-    const modifierRules = [
-        { id: 'R-S1', categoryId: 'C-SET',  groupId: 'MG-SOUP',    sort: 1 },
-        { id: 'R-S2', categoryId: 'C-SET',  groupId: 'MG-SAUCE',   sort: 2 },
-        { id: 'R-M1', categoryId: 'C-MEAT', groupId: 'MG-PORTION', sort: 1 },
-        { id: 'R-I1', serveType: 'ICED',    groupId: 'MG-SWEET',   sort: 1 },
-        { id: 'R-I2', serveType: 'ICED',    groupId: 'MG-ICE',     sort: 2 },
-        { id: 'R-H1', serveType: 'HOT',     groupId: 'MG-SWEET',   sort: 1 },
-    ];
+    const modifierRules = [];
+    ['C-SUKI', 'C-SUKI-SP'].forEach((cat, ci) => {
+        ['MG-STYLE', 'MG-NOODLE', 'MG-SAUCE', 'MG-SIZE', 'MG-ADD', 'MG-NO'].forEach((g, gi) => {
+            modifierRules.push({ id: `R-${ci + 1}${gi + 1}`, categoryId: cat, groupId: g, sort: gi + 1 });
+        });
+    });
+    modifierRules.push(
+        { id: 'R-I1', serveType: 'ICED', groupId: 'MG-SWEET', sort: 1 },
+        { id: 'R-I2', serveType: 'ICED', groupId: 'MG-ICE',   sort: 2 },
+        { id: 'R-H1', serveType: 'HOT',  groupId: 'MG-SWEET', sort: 1 },
+    );
 
     /* ══════════════════════════════════════════════════════
-       PRODUCTS — เมนูตัวอย่างร้านสุกี้
+       PRODUCTS — เมนูตัวอย่างร้านสุกี้จานเดียว
        ------------------------------------------------------
        ⚠️ ชื่อและราคาเป็นตัวอย่างสำหรับเดโม — ต้องให้ร้านยืนยันเมนูจริง
+       สุกี้หนึ่งจาน = เลือกเนื้อสัตว์ (สินค้า) แล้วเลือกน้ำ/แห้ง เส้น ความเผ็ด (ตัวเลือก)
        PS(id, groupTh, nameTh, nameEn, categoryId, ราคา, สถานี)  ของที่มีราคาเดียว
        P(id, groupTh, nameTh, nameEn, categoryId, [ร้อน, เย็น, ปั่น], สถานี)  เครื่องดื่ม
        null = ไม่มีขายแบบนั้น (ห้ามแปลงเป็น 0)
-       สถานี: KITCHEN ครัวร้อน (ซุป ของทอด) · PREP ครัวเย็น/จัดจาน (ของสด) · BAR · DESSERT
+       สถานี: KITCHEN ครัวร้อน (ผัด/ลวกสุกี้ ของทอด) · BAR · DESSERT
        ══════════════════════════════════════════════════════ */
     const products = [];
     const P = (id, groupTh, nameTh, nameEn, categoryId, [hot, iced, frappe], station, extra) => {
@@ -140,69 +153,42 @@ function CF_SEED(now) {
     };
     const REC = { recommended: true };
 
-    /* ── ชุดสุกี้ — หม้อ + น้ำซุป + ของรวม ── */
-    PS('P-ST1', 'ชุดสุกี้', 'ชุดสุกี้ช้างเผือก (หมู)',  'Chang Phueak Suki Set (Pork)', 'C-SET', 259, 'KITCHEN', REC);
-    PS('P-ST2', 'ชุดสุกี้', 'ชุดสุกี้รวมมิตร',          'Mixed Suki Set',               'C-SET', 299, 'KITCHEN', REC);
-    PS('P-ST3', 'ชุดสุกี้', 'ชุดสุกี้ทะเล',             'Seafood Suki Set',             'C-SET', 349, 'KITCHEN', REC);
-    PS('P-ST4', 'ชุดสุกี้', 'ชุดสุกี้เนื้อวากิว',        'Wagyu Suki Set',               'C-SET', 459, 'KITCHEN');
+    /* ── สุกี้ ── */
+    PS('P-SK1', 'สุกี้', 'สุกี้หมู',     'Pork Suki',         'C-SUKI', 59, 'KITCHEN', REC);
+    PS('P-SK2', 'สุกี้', 'สุกี้ไก่',     'Chicken Suki',      'C-SUKI', 59, 'KITCHEN');
+    PS('P-SK3', 'สุกี้', 'สุกี้หมูนุ่ม',  'Tender Pork Suki',  'C-SUKI', 69, 'KITCHEN', REC);
+    PS('P-SK4', 'สุกี้', 'สุกี้เนื้อ',    'Beef Suki',         'C-SUKI', 89, 'KITCHEN');
 
-    /* ── เนื้อ หมู ไก่ ── */
-    PS('P-MT1', 'เนื้อสัตว์', 'หมูสไลซ์',        'Sliced Pork',       'C-MEAT',  89, 'PREP', REC);
-    PS('P-MT2', 'เนื้อสัตว์', 'หมูนุ่มหมัก',      'Marinated Pork',    'C-MEAT',  89, 'PREP');
-    PS('P-MT3', 'เนื้อสัตว์', 'เนื้อสไลซ์',       'Sliced Beef',       'C-MEAT', 129, 'PREP');
-    PS('P-MT4', 'เนื้อสัตว์', 'เนื้อวากิวสไลซ์',   'Sliced Wagyu',      'C-MEAT', 259, 'PREP');
-    PS('P-MT5', 'เนื้อสัตว์', 'ไก่หมัก',          'Marinated Chicken', 'C-MEAT',  79, 'PREP');
-    PS('P-MT6', 'เนื้อสัตว์', 'สันคอหมู',         'Pork Collar',       'C-MEAT',  99, 'PREP');
+    /* ── สุกี้พิเศษ ── */
+    PS('P-SS1', 'สุกี้พิเศษ', 'สุกี้ทะเล',              'Seafood Suki',             'C-SUKI-SP',  99, 'KITCHEN', REC);
+    PS('P-SS2', 'สุกี้พิเศษ', 'สุกี้กุ้ง',               'Shrimp Suki',              'C-SUKI-SP', 109, 'KITCHEN');
+    PS('P-SS3', 'สุกี้พิเศษ', 'สุกี้รวมมิตร',            'Mixed Suki',               'C-SUKI-SP', 119, 'KITCHEN', REC);
+    PS('P-SS4', 'สุกี้พิเศษ', 'สุกี้ทะเลรวมมิตรจัมโบ้',   'Jumbo Mixed Seafood Suki', 'C-SUKI-SP', 149, 'KITCHEN');
 
-    /* ── ทะเล ── */
-    PS('P-SE1', 'ทะเล', 'กุ้งสด',       'Fresh Shrimp', 'C-SEA', 129, 'PREP', REC);
-    PS('P-SE2', 'ทะเล', 'ปลาหมึก',      'Squid',        'C-SEA',  99, 'PREP');
-    PS('P-SE3', 'ทะเล', 'หอยแมลงภู่',   'Mussels',      'C-SEA',  89, 'PREP');
-    PS('P-SE4', 'ทะเล', 'ปลาดอลลี่',    'Dory Fish',    'C-SEA',  89, 'PREP');
-
-    /* ── ผักและเห็ด ── */
-    PS('P-VG1', 'ผัก', 'ผักรวม',        'Mixed Vegetables', 'C-VEG', 59, 'PREP');
-    PS('P-VG2', 'ผัก', 'ผักกาดขาว',     'Napa Cabbage',     'C-VEG', 39, 'PREP');
-    PS('P-VG3', 'ผัก', 'เห็ดรวม',       'Mixed Mushrooms',  'C-VEG', 69, 'PREP');
-    PS('P-VG4', 'ผัก', 'ผักบุ้ง',        'Morning Glory',    'C-VEG', 39, 'PREP');
-    PS('P-VG5', 'ผัก', 'ข้าวโพดอ่อน',   'Baby Corn',        'C-VEG', 39, 'PREP');
-
-    /* ── ลูกชิ้น เกี๊ยว ── */
-    PS('P-BL1', 'ลูกชิ้น', 'ลูกชิ้นปลา',  'Fish Balls',    'C-BALL', 49, 'PREP');
-    PS('P-BL2', 'ลูกชิ้น', 'ลูกชิ้นหมู',  'Pork Balls',    'C-BALL', 49, 'PREP');
-    PS('P-BL3', 'ลูกชิ้น', 'เกี๊ยวกุ้ง',   'Shrimp Wonton', 'C-BALL', 69, 'PREP', REC);
-    PS('P-BL4', 'ลูกชิ้น', 'ไข่ไก่',      'Egg',           'C-BALL', 15, 'PREP');
-    PS('P-BL5', 'ลูกชิ้น', 'เต้าหู้ไข่',   'Egg Tofu',      'C-BALL', 39, 'PREP');
-
-    /* ── น้ำซุป (เติม/เปลี่ยน) ── */
-    PS('P-SP1', 'น้ำซุป', 'น้ำซุปสุกี้ต้นตำรับ', 'Original Suki Broth', 'C-SOUP', 39, 'KITCHEN');
-    PS('P-SP2', 'น้ำซุป', 'น้ำซุปกระดูกหมู',    'Pork Bone Broth',     'C-SOUP', 49, 'KITCHEN');
-    PS('P-SP3', 'น้ำซุป', 'น้ำซุปต้มยำ',        'Tom Yum Broth',       'C-SOUP', 49, 'KITCHEN');
-
-    /* ── ข้าวและเส้น ── */
-    PS('P-ND1', 'ข้าว เส้น', 'วุ้นเส้น',          'Glass Noodles',        'C-NOODLE', 25, 'PREP');
-    PS('P-ND2', 'ข้าว เส้น', 'บะหมี่หยก',         'Jade Noodles',         'C-NOODLE', 25, 'PREP');
-    PS('P-ND3', 'ข้าว เส้น', 'ข้าวสวย',           'Steamed Rice',         'C-NOODLE', 15, 'KITCHEN');
-    PS('P-ND4', 'ข้าว เส้น', 'ชุดข้าวต้มปิดท้าย',   'Rice Porridge Finish', 'C-NOODLE', 49, 'KITCHEN');
+    /* ── ข้าวและของเพิ่ม ── */
+    PS('P-SD1', 'ของเพิ่ม', 'ข้าวสวย',      'Steamed Rice',   'C-SIDE', 10, 'KITCHEN');
+    PS('P-SD2', 'ของเพิ่ม', 'ไข่ดาว',       'Fried Egg',      'C-SIDE', 10, 'KITCHEN');
+    PS('P-SD3', 'ของเพิ่ม', 'เกี๊ยวกุ้ง',     'Shrimp Wonton',  'C-SIDE', 39, 'KITCHEN');
+    PS('P-SD4', 'ของเพิ่ม', 'ลูกชิ้นปลา',    'Fish Balls',     'C-SIDE', 29, 'KITCHEN');
 
     /* ── ของทานเล่น ── */
-    PS('P-AP1', 'ของทานเล่น', 'เกี๊ยวซ่า',     'Gyoza',         'C-APP', 79, 'KITCHEN');
-    PS('P-AP2', 'ของทานเล่น', 'ไก่ทอด',       'Fried Chicken', 'C-APP', 89, 'KITCHEN');
-    PS('P-AP3', 'ของทานเล่น', 'เฟรนช์ฟรายส์', 'French Fries',  'C-APP', 59, 'KITCHEN');
+    PS('P-AP1', 'ของทานเล่น', 'เกี๊ยวทอด',     'Fried Wonton',  'C-APP', 49, 'KITCHEN');
+    PS('P-AP2', 'ของทานเล่น', 'ไก่ทอด',       'Fried Chicken', 'C-APP', 69, 'KITCHEN');
+    PS('P-AP3', 'ของทานเล่น', 'เฟรนช์ฟรายส์', 'French Fries',  'C-APP', 49, 'KITCHEN');
 
     /* ── เครื่องดื่ม ── */
-    P('P-DR1', 'เครื่องดื่ม', 'ชาเขียวเย็น',  'Iced Green Tea',    'C-DRINK', [null, 45, null]);
-    P('P-DR2', 'เครื่องดื่ม', 'ชาไทยเย็น',    'Thai Iced Tea',     'C-DRINK', [null, 45, null]);
-    P('P-DR3', 'เครื่องดื่ม', 'น้ำเก๊กฮวย',    'Chrysanthemum Tea', 'C-DRINK', [35, 35, null]);
-    P('P-DR4', 'เครื่องดื่ม', 'น้ำลำไย',      'Longan Drink',      'C-DRINK', [null, 35, null]);
-    PS('P-DR5', 'เครื่องดื่ม', 'น้ำอัดลม',     'Soft Drink',        'C-DRINK', 30, 'BAR');
-    PS('P-DR6', 'เครื่องดื่ม', 'น้ำดื่ม',      'Drinking Water',    'C-DRINK', 15, 'BAR');
+    P('P-DR1', 'เครื่องดื่ม', 'ชาเขียวเย็น',  'Iced Green Tea',    'C-DRINK', [null, 35, null]);
+    P('P-DR2', 'เครื่องดื่ม', 'ชาไทยเย็น',    'Thai Iced Tea',     'C-DRINK', [null, 35, null]);
+    P('P-DR3', 'เครื่องดื่ม', 'น้ำเก๊กฮวย',    'Chrysanthemum Tea', 'C-DRINK', [25, 25, null]);
+    P('P-DR4', 'เครื่องดื่ม', 'น้ำลำไย',      'Longan Drink',      'C-DRINK', [null, 25, null]);
+    PS('P-DR5', 'เครื่องดื่ม', 'น้ำอัดลม',     'Soft Drink',        'C-DRINK', 20, 'BAR');
+    PS('P-DR6', 'เครื่องดื่ม', 'น้ำดื่ม',      'Drinking Water',    'C-DRINK', 10, 'BAR');
 
     /* ── ของหวาน ── */
-    PS('P-DS1', 'ของหวาน', 'ไอศกรีมกะทิ',   'Coconut Ice Cream',       'C-DESSERT', 49, 'DESSERT');
-    PS('P-DS2', 'ของหวาน', 'บัวลอยน้ำขิง',   'Bua Loy in Ginger Syrup', 'C-DESSERT', 49, 'DESSERT');
-    PS('P-DS3', 'ของหวาน', 'ทับทิมกรอบ',    'Tub Tim Grob',            'C-DESSERT', 49, 'DESSERT');
-    PS('P-DS4', 'ของหวาน', 'เฉาก๊วยนมสด',   'Grass Jelly with Milk',   'C-DESSERT', 45, 'DESSERT', { soldOut: true });
+    PS('P-DS1', 'ของหวาน', 'ไอศกรีมกะทิ',   'Coconut Ice Cream',       'C-DESSERT', 39, 'DESSERT');
+    PS('P-DS2', 'ของหวาน', 'บัวลอยน้ำขิง',   'Bua Loy in Ginger Syrup', 'C-DESSERT', 39, 'DESSERT');
+    PS('P-DS3', 'ของหวาน', 'ทับทิมกรอบ',    'Tub Tim Grob',            'C-DESSERT', 39, 'DESSERT');
+    PS('P-DS4', 'ของหวาน', 'เฉาก๊วยนมสด',   'Grass Jelly with Milk',   'C-DESSERT', 35, 'DESSERT', { soldOut: true });
 
     /* ── รอบการขาย (§27) ──────────────────────────────────── */
     const shifts = [{
@@ -295,16 +281,21 @@ function CF_SEED(now) {
     };
 
     /* ── รอชำระเงินสด (§24) ── */
+    // สุกี้หนึ่งจานต้องมี แบบ · เส้น · น้ำจิ้ม เสมอ (กลุ่มบังคับ)
+    const SUKI = (style, noodle, sauce, extra) =>
+        ['MO-ST-' + style, 'MO-ND-' + noodle, 'MO-SC-' + sauce].concat(extra || []);
+    const ICED = ['MO-S50', 'MO-I-N'];
+
     mkOrder({ no: 'A118', minsAgo: 3, kiosk: 'KIOSK-02', status: 'WAITING_CASH', method: 'CASH',
-        items: [['P-ST1', 'STD', 1, ['MO-SP-ORI', 'MO-SC-MID']], ['P-DR1', 'ICED', 2, ['MO-S50', 'MO-I-N']]] });
+        items: [['P-SK1', 'STD', 1, SUKI('SOUP', 'GLASS', 'MID')], ['P-DR1', 'ICED', 2, ICED]] });
     mkOrder({ no: 'A119', minsAgo: 2, kiosk: 'KIOSK-01', status: 'WAITING_CASH', method: 'CASH',
-        items: [['P-MT1', 'STD', 2, ['MO-PT-N']], ['P-VG1', 'STD', 1, []]] });
+        items: [['P-SK3', 'STD', 2, SUKI('DRY', 'EGG', 'MILD', ['MO-AD-EGG'])], ['P-SD1', 'STD', 2, []]] });
     mkOrder({ no: 'A120', minsAgo: 1, kiosk: 'KIOSK-02', status: 'WAITING_CASH', method: 'CASH',
         items: [['P-AP1', 'STD', 1, []], ['P-DR2', 'ICED', 1, ['MO-S100', 'MO-I-N']]] });
 
     /* ── รอตรวจสอบการชำระ (§16) ── */
     const rv = mkOrder({ no: 'A117', minsAgo: 9, kiosk: 'KIOSK-01', status: 'PAYMENT_REVIEW', method: 'QR',
-        items: [['P-ST2', 'STD', 1, ['MO-SP-TY', 'MO-SC-HOT']], ['P-DS1', 'STD', 1, []]] });
+        items: [['P-SS3', 'STD', 1, SUKI('SOUP', 'GLASS', 'HOT', ['MO-SZ-L'])], ['P-DS1', 'STD', 1, []]] });
     pay(rv, { method: 'QR', amount: totalOf(rv), ref: 'TX20261130-88421', bank: 'KBANK', txAt: iso(8), status: 'REVIEW', createdAt: iso(9) });
     audit(rv, 'PAYMENT_TIMEOUT', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 8, 'SYSTEM', 'เกิน 60 วินาที');
     audit(rv, 'STATUS_CHANGE', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW', 8, 'U-3', 'ลูกค้าแจ้งว่าชำระแล้ว');
@@ -312,7 +303,7 @@ function CF_SEED(now) {
     /* ── กำลังทำอยู่ที่ครัว ── */
     const k1 = mkOrder({ no: 'A114', minsAgo: 7, kiosk: 'KIOSK-01', status: 'PREPARING', method: 'QR',
         cashierId: 'U-3',
-        items: [['P-ST3', 'STD', 1, ['MO-SP-ORI', 'MO-SC-MILD']], ['P-DR3', 'HOT', 1, ['MO-S50']]],
+        items: [['P-SS1', 'STD', 1, SUKI('DRY', 'GLASS', 'MILD')], ['P-DR3', 'HOT', 1, ['MO-S50']]],
         ts: { paidAt: iso(6), sentAt: iso(6) } });
     pay(k1, { method: 'QR', amount: totalOf(k1), ref: 'TX20261130-88390', bank: 'SCB', txAt: iso(6), verifiedBy: 'SYSTEM', createdAt: iso(6) });
     audit(k1, 'PAYMENT_VERIFIED', 'WAITING_PAYMENT', 'PAID', 6, 'SYSTEM', 'ตรวจสลิปอัตโนมัติ');
@@ -320,12 +311,13 @@ function CF_SEED(now) {
 
     const k2 = mkOrder({ no: 'A115', minsAgo: 5, kiosk: 'KIOSK-02', status: 'PREPARING', method: 'CASH',
         cashierId: 'U-3',
-        items: [['P-MT3', 'STD', 1, ['MO-PT-L']], ['P-SE1', 'STD', 1, []], ['P-DR1', 'ICED', 1, ['MO-S50', 'MO-I-L']]],
+        items: [['P-SK4', 'STD', 1, SUKI('SOUP', 'NONE', 'NO', ['MO-NO-MG'])], ['P-SK2', 'STD', 1, SUKI('SOUP', 'GLASS', 'MILD')],
+                ['P-DR1', 'ICED', 1, ['MO-S50', 'MO-I-L']]],
         stationStatus: { BAR: 'READY' },
         ts: { paidAt: iso(4), sentAt: iso(4) } });
     pay(k2, cashPay(k2, 4));
     audit(k2, 'PAYMENT_RECEIVED', 'WAITING_CASH', 'PAID', 4, 'U-3', 'รับเงินสด');
-    audit(k2, 'STATION_READY', null, null, 2, 'U-4', 'บาร์พร้อมแล้ว — รอครัวเย็น');
+    audit(k2, 'STATION_READY', null, null, 2, 'U-4', 'บาร์พร้อมแล้ว — รอครัวร้อน');
 
     const k3 = mkOrder({ no: 'A116', minsAgo: 11, kiosk: 'KIOSK-01', status: 'PREPARING', method: 'CASH',
         cashierId: 'U-3', items: [['P-AP2', 'STD', 2, []]],
@@ -335,16 +327,16 @@ function CF_SEED(now) {
 
     /* ── พร้อมเสิร์ฟ ── */
     const readySpecs = [
-        [['P-DR2', 'ICED', 1, ['MO-S50', 'MO-I-N']]],
-        [['P-BL3', 'STD', 2, []]],
-        [['P-ND3', 'STD', 2, []], ['P-AP3', 'STD', 1, []]],
+        [['P-SK1', 'STD', 1, SUKI('DRY', 'GLASS', 'MID')], ['P-DR2', 'ICED', 1, ICED]],
+        [['P-SD3', 'STD', 2, []]],
+        [['P-SS2', 'STD', 1, SUKI('SOUP', 'EGG', 'MILD')], ['P-AP3', 'STD', 1, []]],
     ];
     readySpecs.forEach((items, i) => {
         const mins = 15 + i * 2;
         const id = mkOrder({ no: 'A' + (111 + i), minsAgo: mins, kiosk: i % 2 ? 'KIOSK-02' : 'KIOSK-01',
             status: 'READY', method: i % 2 ? 'CASH' : 'QR', cashierId: 'U-3',
             items,
-            stationStatus: { BAR: 'READY', PREP: 'READY', KITCHEN: 'READY' },
+            stationStatus: { BAR: 'READY', KITCHEN: 'READY' },
             itemStatus: 'READY',
             ts: { paidAt: iso(mins - 0.7 - i * 0.4), sentAt: iso(mins - 0.7 - i * 0.4), readyAt: iso(2 + i) } });
         pay(id, i % 2
@@ -355,14 +347,14 @@ function CF_SEED(now) {
 
     /* ── เสร็จสิ้นแล้ว (ให้ dashboard/closing มียอดจริง) ── */
     const menuPool = [
-        [['P-ST1', 'STD', 1, ['MO-SP-ORI', 'MO-SC-MILD']], ['P-DR6', 'STD', 2, []]],
-        [['P-ST2', 'STD', 1, ['MO-SP-BON', 'MO-SC-MID']], ['P-MT1', 'STD', 1, ['MO-PT-N']]],
-        [['P-MT3', 'STD', 1, ['MO-PT-N']], ['P-VG1', 'STD', 1, []], ['P-ND1', 'STD', 1, []]],
-        [['P-ST3', 'STD', 1, ['MO-SP-TY', 'MO-SC-HOT']], ['P-DR2', 'ICED', 2, ['MO-S50', 'MO-I-N']]],
-        [['P-SE1', 'STD', 1, []], ['P-BL3', 'STD', 1, []]],
+        [['P-SK1', 'STD', 1, SUKI('SOUP', 'GLASS', 'MILD')], ['P-DR6', 'STD', 1, []]],
+        [['P-SK3', 'STD', 2, SUKI('DRY', 'GLASS', 'MID')]],
+        [['P-SS1', 'STD', 1, SUKI('SOUP', 'EGG', 'HOT')], ['P-SD1', 'STD', 1, []]],
+        [['P-SS3', 'STD', 1, SUKI('DRY', 'GLASS', 'MILD', ['MO-SZ-L'])], ['P-DR2', 'ICED', 2, ICED]],
+        [['P-SK2', 'STD', 1, SUKI('SOUP', 'NONE', 'NO')], ['P-SD3', 'STD', 1, []]],
         [['P-AP1', 'STD', 1, []], ['P-DS2', 'STD', 2, []]],
-        [['P-ST4', 'STD', 1, ['MO-SP-ORI', 'MO-SC-NO']], ['P-DS1', 'STD', 1, []]],
-        [['P-MT5', 'STD', 2, ['MO-PT-L']], ['P-DR3', 'ICED', 1, ['MO-S50', 'MO-I-N']]],
+        [['P-SS4', 'STD', 1, SUKI('SOUP', 'GLASS', 'MID', ['MO-AD-MEAT'])], ['P-DS1', 'STD', 1, []]],
+        [['P-SK4', 'STD', 2, SUKI('DRY', 'EGG', 'MILD')], ['P-DR3', 'ICED', 1, ICED]],
     ];
     for (let i = 0; i < 24; i++) {
         // i=0 คือใหม่สุด (40 นาทีก่อน) จึงได้เลขสูงสุด — เลขออเดอร์ไล่ตามเวลาจริง
@@ -377,7 +369,7 @@ function CF_SEED(now) {
         const id = mkOrder({ no, minsAgo: mins, kiosk: i % 2 ? 'KIOSK-02' : 'KIOSK-01',
             status: 'COMPLETED', method, cashierId: 'U-3',
             items: menuPool[i % menuPool.length],
-            stationStatus: { BAR: 'READY', KITCHEN: 'READY', PREP: 'READY', DESSERT: 'READY' },
+            stationStatus: { BAR: 'READY', KITCHEN: 'READY', DESSERT: 'READY' },
             itemStatus: 'READY',
             ts: { paidAt: iso(mins - tWait), sentAt: iso(mins - tWait),
                   readyAt: iso(mins - tWait - tPrep), servedAt: iso(mins - tWait - tPrep - tPick) } });
@@ -388,15 +380,15 @@ function CF_SEED(now) {
 
     /* ── ยกเลิก + คืนเงิน (ให้ closing มีรายการหักจริง) ── */
     const cx = mkOrder({ no: 'A105', minsAgo: 33, kiosk: 'KIOSK-03', status: 'CANCELLED', method: 'CASH',
-        items: [['P-DR4', 'ICED', 1, ['MO-S50', 'MO-I-N']]], cancelReason: 'ลูกค้ายกเลิก — รอนานเกินไป' });
+        items: [['P-DR4', 'ICED', 1, ICED]], cancelReason: 'ลูกค้ายกเลิก — รอนานเกินไป' });
     audit(cx, 'STATUS_CHANGE', 'WAITING_CASH', 'CANCELLED', 30, 'U-3', 'ลูกค้ายกเลิก — รอนานเกินไป');
 
     const rf = mkOrder({ no: 'A080', minsAgo: 256, kiosk: 'KIOSK-01', status: 'REFUNDED', method: 'QR',
-        cashierId: 'U-3', items: [['P-MT4', 'STD', 1, ['MO-PT-N']]],
-        cancelReason: 'จัดจานผิดรายการ — คืนเงินเต็มจำนวน',
+        cashierId: 'U-3', items: [['P-SS2', 'STD', 1, SUKI('SOUP', 'GLASS', 'MILD')]],
+        cancelReason: 'ทำผิดแบบ (สั่งแห้ง ได้น้ำ) — คืนเงินเต็มจำนวน',
         ts: { paidAt: iso(255) } });
     pay(rf, { method: 'QR', amount: totalOf(rf), ref: 'TX20261130-87055', bank: 'KBANK', txAt: iso(255), verifiedBy: 'SYSTEM', status: 'REFUNDED', createdAt: iso(255) });
-    audit(rf, 'STATUS_CHANGE', 'COMPLETED', 'REFUNDED', 240, 'U-2', 'จัดจานผิดรายการ — คืนเงินเต็มจำนวน');
+    audit(rf, 'STATUS_CHANGE', 'COMPLETED', 'REFUNDED', 240, 'U-2', 'ทำผิดแบบ (สั่งแห้ง ได้น้ำ) — คืนเงินเต็มจำนวน');
 
     /* ── เรียงเหตุการณ์ใหม่ล่าสุดอยู่บน ── */
     auditLogs.sort((a, b) => (a.ts < b.ts ? 1 : -1));

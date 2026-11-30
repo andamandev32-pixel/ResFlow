@@ -120,7 +120,7 @@ const MenuPage = {
             ? Object.assign({}, p, { prices: Object.assign({}, p.prices) })
             : {
                 id: null, nameTh: '', nameEn: '', groupTh: '',
-                categoryId: 'C-SET', prices: { STD: 0 },
+                categoryId: 'C-SUKI', prices: { STD: 0 },
                 imageUrl: '', artKey: '',
                 station: 'KITCHEN', active: true, soldOut: false,
             };
@@ -448,7 +448,7 @@ const MenuPage = {
 
     previewServe(k) { this.captureForm(); this._previewServe = k; this.refreshForm(); },
 
-    /** เปลี่ยนหมวด → กฎเปลี่ยน (ชุดสุกี้มีน้ำซุป/น้ำจิ้ม, เนื้อมีขนาดจาน) และแนะนำสถานีให้ */
+    /** เปลี่ยนหมวด → กฎเปลี่ยน (สุกี้มีน้ำ/แห้ง เส้น น้ำจิ้ม) และแนะนำสถานีให้ */
     setCategory(cid) {
         this.captureForm();
         this.draft.categoryId = cid;

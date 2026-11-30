@@ -51,10 +51,16 @@ test('สร้างออเดอร์ → id มีรหัสสาขา
         const mark = await lastOutbox(c);
         const out = await createOrder(c, br, {
             clientUuid: '22222222-2222-4222-8222-222222222222', diningOption: 'DINE_IN',
-            paymentMethod: 'CASH', expectTotal: 299 + 20,
-            cart: [{ productId: 'P-ST2', serveType: 'STD', qty: 1,
-                     mods: [{ optionId: 'MO-SP-TY' }, { optionId: 'MO-SC-MID' }] }],
+            paymentMethod: 'CASH', expectTotal: 119 + 20,
+            // ส่งตัวเลือกสลับลำดับ (เหมือนลูกค้าแตะไม่เรียง) — เซิร์ฟเวอร์ต้องเรียงใหม่ให้สลิปครัว
+            cart: [{ productId: 'P-SS3', serveType: 'STD', qty: 1,
+                     mods: [{ optionId: 'MO-SZ-L' }, { optionId: 'MO-SC-MID' },
+                            { optionId: 'MO-ND-GLASS' }, { optionId: 'MO-ST-DRY' }] }],
         }, CTX);
+        const labels = (await c.query(
+            `SELECT m.label FROM order_item_modifier m JOIN order_item i ON i.id = m.order_item_id
+              WHERE i.order_id = $1 ORDER BY m.sort`, [out.orderId])).rows.map((r) => r.label);
+        assert.deepEqual(labels, ['สุกี้แห้ง', 'วุ้นเส้น', 'น้ำจิ้มเผ็ดกลาง', 'พิเศษ']);
         assert.match(out.orderId, /^O-MAIN-\d{6}-A\d{3}$/);
 
         const rows = await outboxSince(c, mark);
@@ -66,7 +72,7 @@ test('สร้างออเดอร์ → id มีรหัสสาขา
         assert.equal(o.entity_id, out.orderId);
         assert.equal(o.op, 'insert');
         assert.equal(o.branch_id, br);
-        assert.equal(Number(o.payload.total), 319);    // numeric → ตัวเลข JSON
+        assert.equal(Number(o.payload.total), 139);    // numeric → ตัวเลข JSON
         // ตารางลูกที่ไม่มี branch_id ได้สาขาจาก rf_node
         assert.ok(rows.filter((r) => r.entity === 'order_item').every((r) => r.branch_id === br));
     });
@@ -74,11 +80,11 @@ test('สร้างออเดอร์ → id มีรหัสสาขา
 
 test('row_rev ขยับทุกครั้งที่แก้ และ updated_at ถูกตั้งโดย trigger', async () => {
     await inTx(async (c) => {
-        const before = (await c.query("SELECT row_rev FROM product WHERE id = 'P-ST1'")).rows[0];
-        await c.query("UPDATE product SET recommended = NOT recommended WHERE id = 'P-ST1'");
-        const after = (await c.query("SELECT row_rev, updated_at FROM product WHERE id = 'P-ST1'")).rows[0];
+        const before = (await c.query("SELECT row_rev FROM product WHERE id = 'P-SK1'")).rows[0];
+        await c.query("UPDATE product SET recommended = NOT recommended WHERE id = 'P-SK1'");
+        const after = (await c.query("SELECT row_rev, updated_at FROM product WHERE id = 'P-SK1'")).rows[0];
         assert.ok(Number(after.row_rev) > Number(before.row_rev));
-        const ob = (await c.query("SELECT row_rev FROM outbox WHERE entity = 'product' AND entity_id = 'P-ST1' ORDER BY id DESC LIMIT 1")).rows[0];
+        const ob = (await c.query("SELECT row_rev FROM outbox WHERE entity = 'product' AND entity_id = 'P-SK1' ORDER BY id DESC LIMIT 1")).rows[0];
         assert.equal(ob.row_rev, after.row_rev);
     });
 });
@@ -103,7 +109,7 @@ test('heartbeat ของอุปกรณ์ไม่ท่วม outbox · UP
     await inTx(async (c) => {
         const mark = await lastOutbox(c);
         await c.query("UPDATE device SET last_seen_at = now(), ip = '10.0.0.9' WHERE id = 'KIOSK-01'");
-        await c.query("UPDATE product SET name_th = name_th WHERE id = 'P-ST1'");
+        await c.query("UPDATE product SET name_th = name_th WHERE id = 'P-SK1'");
         assert.equal((await outboxSince(c, mark)).length, 0);
     });
 });
@@ -123,12 +129,12 @@ test('ลบแถว → outbox บันทึก delete พร้อมกุ
 test('เมนูกลาง (source=HQ): สาขาแก้ไม่ได้ แต่ตั้งหมดได้', async () => {
     await inTx(async (c) => {
         const br = await branchOf(c);
-        await c.query("UPDATE product SET source = 'HQ' WHERE id = 'P-ST1'");
+        await c.query("UPDATE product SET source = 'HQ' WHERE id = 'P-SK1'");
         await assert.rejects(
-            saveProduct(c, br, 'P-ST1', { nameTh: 'ชื่อใหม่', categoryId: 'C-SET', station: 'KITCHEN', prices: { STD: 1 } }, CTX),
+            saveProduct(c, br, 'P-SK1', { nameTh: 'ชื่อใหม่', categoryId: 'C-SUKI', station: 'KITCHEN', prices: { STD: 1 } }, CTX),
             (e) => e.status === 409 && /ส่วนกลาง/.test(e.message));
-        await setAvailability(c, br, 'P-ST1', true, CTX);
-        const p = (await c.query("SELECT sold_out, name_th FROM product WHERE id = 'P-ST1'")).rows[0];
+        await setAvailability(c, br, 'P-SK1', true, CTX);
+        const p = (await c.query("SELECT sold_out, name_th FROM product WHERE id = 'P-SK1'")).rows[0];
         assert.equal(p.sold_out, true);
         assert.notEqual(p.name_th, 'ชื่อใหม่');
     });
@@ -138,7 +144,7 @@ test('สินค้าที่สาขาสร้างเองมีร�
     await inTx(async (c) => {
         const br = await branchOf(c);
         const out = await saveProduct(c, br, null,
-            { nameTh: 'ลูกชิ้นกุ้ง', categoryId: 'C-BALL', station: 'PREP', prices: { STD: 59 } }, CTX);
+            { nameTh: 'ลูกชิ้นกุ้ง', categoryId: 'C-SIDE', station: 'KITCHEN', prices: { STD: 39 } }, CTX);
         assert.match(out.id, /^P-MAIN-/);
     });
 });

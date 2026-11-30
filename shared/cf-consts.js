@@ -17,7 +17,7 @@
 
     /**
      * สถานีผลิต — สินค้าทุกตัวต้องผูกกับสถานีเสมอ (§18)
-     * ร้านสุกี้: ของสดจัดจานที่ครัวเย็น (PREP) ซุปและของทอดที่ครัวร้อน (KITCHEN)
+     * ร้านสุกี้จานเดียว: ทุกจานผัด/ลวกที่ครัวร้อน (KITCHEN) · PREP ไว้ให้สาขาใหญ่แยกงานเตรียม
      * ลำดับของคีย์ = ลำดับที่แสดงในรายงานและหน้า KDS
      * ⚠️ เพิ่ม/ลดสถานีต้องแก้ CHECK ในฐานข้อมูลด้วย (ดู db/migrations/003_resflow_stations.sql)
      */
@@ -38,8 +38,7 @@
 
     /** สถานีที่แนะนำเมื่อเลือกหมวดในหน้าแก้เมนู — ผู้จัดการเปลี่ยนเองได้ */
     const CF_CATEGORY_STATION = {
-        'C-SET': 'KITCHEN', 'C-SOUP': 'KITCHEN', 'C-NOODLE': 'KITCHEN', 'C-APP': 'KITCHEN',
-        'C-MEAT': 'PREP', 'C-SEA': 'PREP', 'C-VEG': 'PREP', 'C-BALL': 'PREP',
+        'C-SUKI': 'KITCHEN', 'C-SUKI-SP': 'KITCHEN', 'C-SIDE': 'KITCHEN', 'C-APP': 'KITCHEN',
         'C-DRINK': 'BAR', 'C-DESSERT': 'DESSERT',
     };
 
@@ -78,8 +77,8 @@
 
     /** รูปแบบการรับสินค้า — ป้าย/ภาพอยู่ที่เดียว หน้าอื่นจะได้ไม่เขียนสตริงซ้ำ */
     const CF_DINING = {
-        DINE_IN:   { label: 'กินที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-SET' },
-        TAKE_AWAY: { label: 'กลับบ้าน',   en: 'Take away', icon: 'cart',  art: 'takeaway', tint: 'C-NOODLE' },
+        DINE_IN:   { label: 'กินที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-SUKI' },
+        TAKE_AWAY: { label: 'กลับบ้าน',   en: 'Take away', icon: 'cart',  art: 'takeaway', tint: 'C-SIDE' },
     };
     /** โหมดที่ตั้งได้จากหลังบ้าน — ร้านกลับบ้านอย่างเดียวไม่ต้องให้ลูกค้าตอบคำถามที่มีคำตอบเดียว */
     const CF_DINING_MODES = [

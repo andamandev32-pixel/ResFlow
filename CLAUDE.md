@@ -90,6 +90,17 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
   - ตัวเล่น `app/js/rf-voice.js`: ไฟล์ `app/audio/<th|en>/<id>.mp3` → เสียงสังเคราะห์ของเครื่อง → กริ่ง (เฉพาะ cue ที่ `chime`)
   - `/api/voice/files` บอกว่ามีไฟล์ไหน (ไม่ลองโหลดไฟล์ที่ไม่มี) · คีออสก์เล่นตอนเข้าหน้าผ่าน `cueFor()` ไม่เล่นตอนวาดซ้ำ
 
+## คลาวด์ HQ (P6) — docs/HQ.md
+- `hq/` เป็นบริการแยก (ฐาน `resflow_hq`) · สาขาเชื่อมออกเสมอ: ส่ง outbox (`api/src/sync/worker.js`) · ดึงเมนู/ค่าตั้งกลาง
+  (`apply-config.js`) · long-poll รับงาน relay (`sync/relay.js`)
+- token ประจำสาขาอยู่ใน `rf_node.hq_token` เท่านั้น — ห้าม log ห้ามส่งให้หน้าเว็บ (`/api/sync/status` ไม่มี token)
+- **ทุกตารางที่ซิงก์ต้องติด trigger rf_outbox** — resync อ่านรายการตารางและคอลัมน์ลับจาก trigger เอง
+- ของ HQ (`source='HQ'` / `layer='HQ'`) สาขาแก้ไม่ได้ยกเว้น `sold_out` · apply-config ไม่แตะ `sold_out`
+- รายงาน HQ นับ "ขายแล้ว" ด้วยรายการสถานะเดียวกับ `api/src/routes/reports.js` — แก้ที่หนึ่งต้องแก้อีกที่
+- relay: มือถือผ่าน HQ ได้เฉพาะเส้นทางใน `shared/rf-relay-paths.js` (สองฝั่งตรวจ) · Beam webhook เป็นแค่สัญญาณ
+  ให้สาขา `pollCharge` เอง ห้ามเชื่อ payload · คิว HTTP อยู่ในหน่วยความจำ → HQ เครื่องเดียว
+- พารามิเตอร์ `timeout` ของ `/relay/v1/wait` เป็น **วินาที** (เคยพลาดเป็นมิลลิวินาที → สาขาวนถี่ไม่หยุด)
+
 ## สีและแบรนด์
 - **หน้าที่ลูกค้าเห็น** (kiosk, จอคิว, เมนูโต๊ะ) และหน้าเข้าสู่ระบบ ใช้สีร้านจาก `app/css/rf-brand.css` ไฟล์เดียว
   สุกี้ช้างเผือกเป็นโทนขาวแดง แดงหลัก `#D7210B` ดูดจากโลโก้ `app/img/brand/logo.png`
@@ -100,6 +111,8 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
 ## ตรวจก่อน commit
 ```bash
 cd api && npm test && npm run test:int      # test:int ต้องเปิด docker compose up -d db + migrate + seed
+# ⚠️ หยุดเซิร์ฟเวอร์สาขาที่ชี้ฐานพัฒนาก่อน — เทสต์ HQ จับคู่ฐานกับ HQ ทดสอบชั่วคราว (เทสต์ตรวจและหยุดเองถ้าเจอ)
+# ต้องมีฐาน resflow_hq_test และ resflow_b2 (migrate + seed ด้วย RF_BRANCH_CODE=SIAM) — ดู docs/HQ.md
 python tools/build_kiosk_artifact.py --check
 diff -r design-system/design-system design-system-2      # ต้องเงียบ
 ```

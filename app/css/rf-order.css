@@ -165,4 +165,9 @@
 .rf-pos-host { height: calc(100vh - 190px); min-height: 520px; }
 .rf-pos-extra { display: grid; gap: 8px; }
 .rf-pos-extra .ds-segbar { width: 100%; }
+.rf-pay-qr { width: min(280px, 80vw); height: auto; image-rendering: pixelated; }
+.rf-pay-tap { display: grid; place-items: center; width: 96px; height: 96px; margin: 8px auto; border-radius: 50%;
+              background: var(--primary-bg); color: var(--primary-dark); }
+.rf-pay-tap svg { width: 48px; height: 48px; }
+.rf-pay-state { margin-top: 10px; display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); }
 .rf-pos-qr svg { width: min(280px, 80vw); height: auto; }

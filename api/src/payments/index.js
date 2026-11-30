@@ -73,14 +73,15 @@ async function startCharge(branchId, p) {
         const o = (await c.query('SELECT * FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
             [p.orderId, branchId])).rows[0];
         if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
-        // บิลเปิดโต๊ะที่เรียกเก็บเงินแล้ว / ล้มครั้งก่อน → เข้าสู่ "รอชำระ" ก่อน
-        for (const from of ['OPEN_TAB', 'BILL_REQUESTED', 'PAYMENT_FAILED']) {
-            const cur = (await c.query('SELECT status FROM cf_order WHERE id = $1', [o.id])).rows[0].status;
-            if (cur !== from) continue;
-            const next = from === 'OPEN_TAB' ? 'BILL_REQUESTED' : 'WAITING_PAYMENT';
-            await transition(c, branchId, o.id, next, {}, ctx);
-            if (next === 'BILL_REQUESTED') await transition(c, branchId, o.id, 'WAITING_PAYMENT', {}, ctx);
-        }
+        // พาบิลเข้าสู่ "รอชำระ" ก่อน: เปิดโต๊ะที่ยังกินอยู่ / เรียกเก็บเงินแล้ว / ล้มครั้งก่อน
+        // / บิลเปิดโต๊ะที่เลือกเงินสดไว้แล้วเปลี่ยนใจมาแตะบัตร (ถอยกลับไปเรียกเก็บเงินก่อน)
+        const steps = {
+            OPEN_TAB: ['BILL_REQUESTED', 'WAITING_PAYMENT'],
+            BILL_REQUESTED: ['WAITING_PAYMENT'],
+            PAYMENT_FAILED: ['WAITING_PAYMENT'],
+            WAITING_CASH: o.service_mode === 'OPEN_TABLE' ? ['BILL_REQUESTED', 'WAITING_PAYMENT'] : [],
+        }[o.status] || [];
+        for (const st of steps) await transition(c, branchId, o.id, st, {}, ctx);
         const st = (await c.query('SELECT status, total FROM cf_order WHERE id = $1', [o.id])).rows[0];
         if (st.status !== 'WAITING_PAYMENT') {
             throw new ApiError(409, `บิลอยู่ในสถานะที่เริ่มจ่ายไม่ได้ (${st.status})`);

@@ -105,7 +105,9 @@ const DashPage = {
         const rows = CFStore.all('devices').map((d) => {
             const online = d.status === 'ONLINE';
             // จับคู่ได้เฉพาะเครื่องที่รับออเดอร์/แสดงผล — เครื่องพิมพ์ไม่ได้เปิดเบราว์เซอร์
-            const pairable = api && ['KIOSK', 'KDS', 'DISPLAY'].includes(d.type);
+            const pairable = api && ['KIOSK', 'KDS', 'DISPLAY', 'TABLE'].includes(d.type);
+            // เครื่อง Beam Bolt ผูกได้กับจุดที่รับเงิน — คีออสก์ และเครื่องเคาน์เตอร์
+            const boltable = api && ['KIOSK', 'CASHIER'].includes(d.type);
             return `<tr>
                 <td>
                     <div class="td-name">${e(d.name)}</div>
@@ -117,7 +119,13 @@ const DashPage = {
                 <td class="cf-nowrap">${pairable ? `
                     <button class="btn btn-outline btn-sm" onclick="DashPage.pairDevice('${d.id}')">
                         <i data-lucide="link" class="icon-sm"></i> จับคู่
-                    </button>` : '<span class="text-muted">—</span>'}</td>
+                    </button>` : ''}
+                    ${boltable ? (d.boltPaired
+                        ? `<button class="btn btn-outline btn-sm" title="ผูกเครื่อง Beam Bolt แล้ว" onclick="DashPage.unpairBolt('${d.id}')">
+                               <i data-lucide="credit-card" class="icon-sm"></i> Bolt: ผูกแล้ว · เลิกผูก</button>`
+                        : `<button class="btn btn-outline btn-sm" onclick="DashPage.pairBolt('${d.id}')">
+                               <i data-lucide="credit-card" class="icon-sm"></i> ผูกเครื่อง Bolt</button>`) : ''}
+                    ${!pairable && !boltable ? '<span class="text-muted">—</span>' : ''}</td>
             </tr>`;
         }).join('');
 
@@ -138,6 +146,25 @@ const DashPage = {
             footerHtml: '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>',
             onOpen: () => refreshIcons(),
         });
+    },
+
+    /** ผูกเครื่อง Beam Bolt — กรอกรหัส 6 หลักที่ขึ้นบนเครื่อง Bolt ตอนเข้าโหมด Pairing */
+    async pairBolt(id) {
+        const code = window.prompt('กรอกรหัส 6 หลักที่ขึ้นบนหน้าจอเครื่อง Beam Bolt (โหมด Pairing)');
+        if (!code) return;
+        try {
+            await CFStore.cmd('post', '/api/devices/' + encodeURIComponent(id) + '/bolt-pair', { pairingCode: code.trim() });
+            showToast('ผูกเครื่อง Bolt กับ ' + id + ' แล้ว', 'success');
+            this.openDevices();
+        } catch (err) { showToast(err.message || 'ผูกเครื่องไม่สำเร็จ', 'error', 5000); }
+    },
+    async unpairBolt(id) {
+        if (!window.confirm('เลิกผูกเครื่อง Bolt จาก ' + id + '? เครื่อง Bolt จะออกจากระบบ')) return;
+        try {
+            await CFStore.cmd('delete', '/api/devices/' + encodeURIComponent(id) + '/bolt-pair');
+            showToast('เลิกผูกเครื่อง Bolt แล้ว', 'success');
+            this.openDevices();
+        } catch (err) { showToast(err.message || 'เลิกผูกไม่สำเร็จ', 'error', 5000); }
     },
 
     /**
@@ -198,7 +225,7 @@ const DashPage = {
 
     kioskSettingsHtml() {
         const d = this._kd;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl/.test(k));
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr/.test(k));
         const lockNote = locked.length ? `
             <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
                 <i data-lucide="lock" class="icon-sm"></i>
@@ -295,6 +322,14 @@ const DashPage = {
                     มือถือลูกค้าต้องเข้าถึงเครื่องแม่ข่ายของร้านได้ (ผ่าน Wi-Fi ลูกค้า) · เว้นว่าง = ใช้ที่อยู่ของเครื่องที่เปิดโต๊ะ
                 </div>
             </div>
+
+            <div class="ds-section-label">ช่องทางชำระเงิน</div>
+            ${tg('payBeamQr', 'QR พร้อมเพย์ผ่าน Beam (ระบบยืนยันเอง ไม่ต้องตรวจสลิป)',
+                 'ต้องตั้งค่าบัญชี Beam ในไฟล์ .env ของเครื่องแม่ข่ายก่อน — ดู docs/PAYMENTS-BEAM.md')}
+            ${tg('payBoltCard', 'บัตร / e-wallet ที่เครื่อง Beam Bolt', 'ผูกเครื่อง Bolt กับคีออสก์/เคาน์เตอร์ที่หน้าอุปกรณ์')}
+            ${tg('payStaticQr', 'QR พร้อมเพย์ของร้าน + ตรวจสลิป')}
+            ${tg('staticQrOnlyWhenOffline', 'ใช้ QR ของร้านเฉพาะตอน Beam ใช้ไม่ได้ (เน็ตหลุด)')}
+            ${tg('payCash', 'เงินสดที่เคาน์เตอร์')}
 
             <div class="ds-section-label">การชำระเงิน</div>
             <div class="sip-field">
@@ -401,7 +436,8 @@ const DashPage = {
             // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
                 .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode',
-                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl']);
+                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl',
+                         'payBeamQr', 'payBoltCard', 'payStaticQr', 'staticQrOnlyWhenOffline', 'payCash']);
             const locked = new Set(this.lockedKeys());
             const patch = {};
             // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา

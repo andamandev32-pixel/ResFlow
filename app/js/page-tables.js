@@ -170,12 +170,14 @@ const TablesPage = {
             out.push(B('btn-outline', 'printQr()', 'qr-code', 'แสดง QR'));
             if (hasItems) out.push(B('btn-outline', "go('BILL_REQUESTED')", 'receipt', 'เรียกเก็บเงิน'));
             out.push(B('btn-primary', 'showOrder()', 'plus', 'สั่งเพิ่ม'));
-        } else if (o.status === 'BILL_REQUESTED') {
-            out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
-            out.push(B('btn-outline', "go('OPEN_TAB')", 'rotate-ccw', 'กลับไปสั่งเพิ่ม'));
-            out.push(B('btn-primary', 'showCash()', 'banknote', 'รับเงินสด'));
-        } else if (o.status === 'WAITING_CASH') {
-            out.push(B('btn-outline', "go('BILL_REQUESTED')", 'rotate-ccw', 'ย้อนกลับ'));
+        } else if (o.status === 'BILL_REQUESTED' || o.status === 'WAITING_CASH') {
+            out.push(o.status === 'BILL_REQUESTED'
+                ? B('btn-outline', "go('OPEN_TAB')", 'rotate-ccw', 'กลับไปสั่งเพิ่ม')
+                : B('btn-outline', "go('BILL_REQUESTED')", 'rotate-ccw', 'ย้อนกลับ'));
+            if (o.status === 'BILL_REQUESTED') out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
+            const pm = (this.pm && this.pm.methods) || {};
+            if (pm.beamQr) out.push(B('btn-outline', "payBeam('QR')", 'qr-code', 'QR (Beam)'));
+            if (pm.boltCard && RFPay.boltDevices().length) out.push(B('btn-outline', "payBeam('TERMINAL')", 'credit-card', 'บัตร (Bolt)'));
             out.push(B('btn-primary', 'showCash()', 'banknote', 'รับเงินสด'));
         } else {
             out.push('<div class="ds-note" style="margin:0">บิลนี้อยู่ระหว่างชำระที่แคชเชียร์</div>');
@@ -287,6 +289,22 @@ const TablesPage = {
         refreshIcons();
     },
 
+    /* ── รับเงินผ่าน Beam (QR ให้ลูกค้าสแกนบนจอ / ส่งยอดไปเครื่อง Bolt) ── */
+    async payBeam(channel) {
+        const t = this.table(this.openId);
+        this.view = 'pay';
+        await RFPay.run(t.session.orderId, channel, {
+            boltDeviceId: channel === 'TERMINAL' ? (RFPay.boltDevices()[0] || {}).id : null,
+            onDone: (r) => { showToast(`ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : 'QR'}) — ปิดโต๊ะแล้ว`, 'success', 5000); Drawer.close(); },
+            onBack: () => this.back(),
+        });
+    },
+    async loadMethods() {
+        const bolt = RFPay.boltDevices();
+        this.pm = await RFPay.methods(bolt.length ? bolt[0].id : null);
+        if (this.openId && this.view === 'detail') this.refreshDrawer();
+    },
+
     /* ── ใบ QR ของการเข้าร้านครั้งนี้ ── */
     async reprintQr() {
         const t = this.table(this.openId);
@@ -383,6 +401,7 @@ const TablesPage = {
     boot() {
         CFApp.boot({ page: 'tables' });
         this.render();
+        if (CFStore.mode === 'api') { this.loadMethods(); setInterval(() => this.loadMethods(), 30000); }
         CFStore.subscribe(() => this.render());
         // หน้าอื่น (POS) ส่งใบที่สแกนมาให้เปิดต่อ
         const v = new URLSearchParams(location.search).get('visit');

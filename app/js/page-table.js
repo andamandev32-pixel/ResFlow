@@ -65,7 +65,11 @@ const TablePage = {
         const n = tab.items.reduce((s, i) => s + i.qty, 0);
         btn.hidden = billed || !tab.items.length;
         el.hidden = false;
+        // กำลังรอจ่ายอยู่ → ซ่อนปุ่ม (กดซ้ำจะออก QR ใบใหม่ทับใบที่ลูกค้ากำลังสแกน)
+        const canPay = this.token && this.info.canPay && !this.paying
+            && ['BILL_REQUESTED', 'WAITING_PAYMENT', 'PAYMENT_FAILED'].includes(tab.status);
         el.innerHTML = `
+            ${canPay ? `<button type="button" class="rf-tp-pay" onclick="TablePage.payNow()">จ่ายด้วย QR พร้อมเพย์ · ฿${this.money(tab.total)}</button>` : ''}
             ${billed ? '<div class="rf-tp-banner is-bill">เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ หรือยื่นใบ QR ที่แคชเชียร์ได้เลย</div>'
                      : '<div class="rf-tp-banner">ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้</div>'}
             <button type="button" class="rf-tp-tabbar" onclick="TablePage.toggleTab()" aria-expanded="${this.showTab}">
@@ -106,6 +110,41 @@ const TablePage = {
         this.panel.setMessage('');
         this.flash(`ส่งรอบ ${out.roundNo} เข้าครัวแล้ว`);
         return true;
+    },
+
+    /** ลูกค้าจ่ายบิลเองด้วย QR ของ Beam — จ่ายแล้วบิลปิดเอง ใบ QR ใช้ไม่ได้อีก */
+    async payNow() {
+        let ch;
+        try { ch = await this.api('POST', this.base() + '/pay', {}); }
+        catch (err) { alert(err.message); return; }
+        this.paying = ch;
+        this.renderTab();
+        const main = document.getElementById('tpMain');
+        main.innerHTML = `<div class="rf-tp-msg">
+            <b>สแกนจ่ายด้วยแอปธนาคาร</b>
+            ${ch.display && ch.display.imageBase64
+                ? `<img class="rf-tp-qr" alt="QR พร้อมเพย์" src="data:image/png;base64,${ch.display.imageBase64}">`
+                : '<p>แสดง QR ไม่ได้ — ยื่นใบนี้ที่แคชเชียร์</p>'}
+            <p>ยอด <b>฿${this.money(ch.amount)}</b> · บันทึกภาพหน้าจอแล้วสแกนจากแอปธนาคารได้</p>
+            <p class="rf-tp-wait" id="tpPayState">รอการชำระ… จ่ายแล้วหน้านี้จะเปลี่ยนเอง</p></div>`;
+        clearInterval(this._payT);
+        this._payT = setInterval(async () => {
+            try {
+                const r = await this.api('GET', this.base() + '/pay/' + encodeURIComponent(ch.chargeId));
+                const st = document.getElementById('tpPayState');
+                if (r.status === 'SUCCEEDED') {
+                    clearInterval(this._payT);
+                    main.innerHTML = '<div class="rf-tp-msg"><b>ชำระเงินเรียบร้อย ขอบคุณที่ใช้บริการ</b><p>บิลปิดแล้ว · ใบ QR นี้ใช้ต่อไม่ได้</p></div>';
+                    document.getElementById('tpTab').hidden = true;
+                    document.getElementById('tpBillBtn').hidden = true;
+                } else if (r.status !== 'PENDING') {
+                    clearInterval(this._payT);
+                    this.paying = null;
+                    if (st) st.textContent = 'ชำระไม่สำเร็จหรือหมดเวลา — กดจ่ายใหม่ หรือยื่นใบนี้ที่แคชเชียร์';
+                    this.loadInfo().catch(() => {});
+                }
+            } catch (err) { /* ถามรอบหน้าใหม่ */ }
+        }, 2500);
     },
 
     /** ไม่มีแผงสั่งอาหาร — เปิดรายการในบิลไว้เลยและดึงสถานะซ้ำ */

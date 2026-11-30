@@ -68,6 +68,7 @@
         post: (p, b, o) => request('POST', p, b, o),
         put:  (p, b, o) => request('PUT', p, b, o),
         patch:(p, b, o) => request('PATCH', p, b, o),
+        delete:(p, o)   => request('DELETE', p, undefined, o),
 
         /**
          * ส่งไฟล์เดียวแบบ multipart — ไม่ใส่ Content-Type เอง

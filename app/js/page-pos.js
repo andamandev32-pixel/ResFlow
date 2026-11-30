@@ -30,7 +30,15 @@ const PosPage = {
         Drawer.open({
             title: 'รับเงิน · ฿' + CFApp.money(total),
             width: '460px',
-            contentHtml: `
+            contentHtml: this.cashHtml(total),
+            footerHtml: this.footerHtml(null),
+            onOpen: () => { refreshIcons(); this.loadMethods(); },
+            onClose: () => { this.pending = null; },
+        });
+        return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
+    },
+    cashHtml(total) {
+        return `
                 <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(total)}</b></div>
                 <div class="sip-field">
                     <label class="sip-label" for="posRecv">รับเงินสดมา (บาท)</label>
@@ -38,15 +46,56 @@ const PosPage = {
                            value="${Math.ceil(total / 100) * 100}" oninput="PosPage.change()">
                 </div>
                 <div class="rf-tab-total"><span>เงินทอน</span><b id="posChange">฿${CFApp.money(Math.ceil(total / 100) * 100 - total)}</b></div>
-                <div class="ds-note" style="margin-top:12px">ลูกค้าจะโอนจ่าย: กด "QR พร้อมเพย์" ระบบออก QR ตามยอดให้ลูกค้าสแกน จ่ายแล้วบิลเข้าครัวเอง</div>`,
-            footerHtml: `
-                <button class="btn btn-outline" onclick="PosPage.payQr()"><i data-lucide="qr-code" class="icon-sm"></i> QR พร้อมเพย์</button>
-                <button class="btn btn-primary" onclick="PosPage.payCash()"><i data-lucide="banknote" class="icon-sm"></i> รับเงินสด</button>`,
-            onOpen: () => refreshIcons(),
-            onClose: () => { this.pending = null; },
-        });
-        return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
+                <div class="ds-note" style="margin-top:12px">ลูกค้าจะโอนจ่าย: กด "QR พร้อมเพย์" ระบบออก QR ตามยอดให้ลูกค้าสแกน จ่ายแล้วบิลเข้าครัวเอง</div>`;
     },
+
+    /** ปุ่มรับเงินตามช่องทางที่ใช้ได้ตอนนี้ (Beam ล่ม → ปุ่ม Beam หาย QR ของร้านกลับมา) */
+    footerHtml(m) {
+        const pm = (m && m.methods) || { cash: true, staticQr: true };
+        const bolt = RFPay.boltDevices();
+        const B = (cls, fn, icon, label) => `<button class="btn ${cls}" onclick="PosPage.${fn}"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`;
+        return [
+            pm.beamQr ? B('btn-outline', "payBeam('QR')", 'qr-code', 'QR (Beam)') : '',
+            pm.boltCard && bolt.length ? B('btn-outline', "payBeam('TERMINAL')", 'credit-card', 'บัตรที่เครื่อง Bolt') : '',
+            pm.staticQr ? B('btn-outline', 'payQr()', 'qr-code', pm.beamQr ? 'QR ของร้าน' : 'QR พร้อมเพย์') : '',
+            pm.cash !== false ? B('btn-primary', 'payCash()', 'banknote', 'รับเงินสด') : '',
+        ].join('');
+    },
+    async loadMethods() {
+        const bolt = RFPay.boltDevices();
+        const m = await RFPay.methods(bolt.length ? bolt[0].id : null);
+        if (!this.pending) return;
+        Drawer.setFooter(this.footerHtml(m));
+        if (m.methods.boltCard && bolt.length > 1 && !document.getElementById('posBolt')) {
+            const host = document.querySelector('.drawer-body');
+            if (host) host.insertAdjacentHTML('beforeend', `<div class="sip-field" style="margin-top:12px">
+                <label class="sip-label" for="posBolt">เครื่อง Bolt ที่จะส่งยอดไป</label>
+                <select class="sip-input" id="posBolt">${bolt.map((d) => `<option value="${CFApp.esc(d.id)}">${CFApp.esc(d.name || d.id)}</option>`).join('')}</select></div>`);
+        }
+        refreshIcons();
+    },
+
+    /** จ่ายผ่าน Beam: สร้างบิลรอชำระ (กดซ้ำได้บิลเดิม) แล้วรอผลจาก Beam */
+    async payBeam(channel) {
+        const p = this.pending;
+        try {
+            const bill = await this.createBill('WAITING_PAYMENT');
+            const sel = document.getElementById('posBolt');
+            const boltDeviceId = channel === 'TERMINAL' ? (sel ? sel.value : (RFPay.boltDevices()[0] || {}).id) : null;
+            await RFPay.run(bill.orderId, channel, {
+                boltDeviceId,
+                onDone: (r) => this.done(`บิล ${bill.orderNo} ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : r.method === 'EWALLET' ? 'e-wallet' : 'QR'}) · ส่งเข้าครัวแล้ว`),
+                // ล้ม/ยกเลิก → กลับหน้าเลือกวิธีรับเงินของบิลเดิม (เงินสดหลังจากนี้ก็ใช้บิลเดียวกัน)
+                onBack: () => {
+                    this.pending = p;
+                    Drawer.setTitle('รับเงิน · ฿' + CFApp.money(p.total));
+                    Drawer.setContent(this.cashHtml(p.total));
+                    this.loadMethods();
+                },
+            });
+        } catch (err) { showToast(err.message || 'รับเงินไม่สำเร็จ', 'error', 5000); }
+    },
+
     change() {
         const v = Number(document.getElementById('posRecv').value) || 0;
         document.getElementById('posChange').textContent = '฿' + CFApp.money(Math.max(0, v - this.pending.total));

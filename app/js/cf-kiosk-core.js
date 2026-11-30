@@ -98,6 +98,7 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     go(name, params) {
         if (this.state.screen === 'qr' && name !== 'qr') this.camStop();
+        if (!['beamqr', 'bolt'].includes(name)) clearInterval(this._chargeT);
         if (this.state.screen && name !== this.state.screen) this.state.stack.push(this.state.screen);
         this.state.screen = name;
         this.state.params = params || {};
@@ -113,7 +114,8 @@ const CFKiosk = {
     },
 
     reset() {
-        clearTimeout(this._idle); clearInterval(this._qr); clearInterval(this._doneT);
+        clearTimeout(this._idle); clearInterval(this._qr); clearInterval(this._doneT); clearInterval(this._chargeT);
+        this.state.charge = null;
         this.camStop();
         this.state.stack = [];
         this.state.cart = [];
@@ -753,25 +755,173 @@ const CFKiosk = {
         this.go('pay');
     },
 
+    /**
+     * ช่องทางที่ใช้ได้ตอนนี้ — มาจากเซิร์ฟเวอร์ (ตามค่าตั้ง + Beam ติดต่อได้ไหม)
+     * โหมดเดโม/อาร์ติแฟกต์ไม่มีเซิร์ฟเวอร์ → เงินสด + QR แบบเดิม
+     */
+    payMethods() {
+        const m = this.state.payMethods;
+        if (!this.canQr() || !m) return { cash: true, staticQr: true, beamQr: false, boltCard: false };
+        return m;
+    },
+    loadMethods(force) {
+        if (!this.canQr() || !window.CFApi) return Promise.resolve();
+        if (!force && this._pmAt && Date.now() - this._pmAt < 15000) return Promise.resolve();
+        this._pmAt = Date.now();
+        return CFApi.get('/api/payments/methods').then((r) => {
+            const before = JSON.stringify(this.state.payMethods || null);
+            this.state.payMethods = r.methods;
+            if (this.state.screen === 'pay' && before !== JSON.stringify(r.methods)) this.render();
+        }).catch(() => { /* ใช้ค่าเดิมต่อ */ });
+    },
+
     screen_pay() {
-        const tile = (key, tint) =>
-            `<span class="cfk-media" style="--t1:${tint[0]};--t2:${tint[1]};--art-a:${tint[2]}">
-                <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${key}"/></svg></span>`;
+        setTimeout(() => this.loadMethods(), 0);
+        const m = this.payMethods();
+        const btn = (fn, icon, title, sub) => `
+                <button class="cfk-bigchoice" onclick="CFKiosk.${fn}">
+                    ${CFKioskArt.icon(icon)}<b>${title}</b><small>${sub}</small>
+                </button>`;
+        const choices = [
+            m.beamQr ? btn("submitBeam('QR')", 'qr', 'QR พร้อมเพย์', 'สแกนจ่าย ระบบยืนยันเอง') : '',
+            m.boltCard ? btn("submitBeam('TERMINAL')", 'card', 'บัตร / e-wallet', 'แตะบัตรที่เครื่องข้างจอ') : '',
+            m.staticQr ? btn("submit('QR')", 'qr', m.beamQr ? 'QR พร้อมเพย์ (ร้าน)' : 'QR พร้อมเพย์', 'สแกนจ่ายด้วยมือถือ') : '',
+            m.cash ? btn("submit('CASH')", 'cash', 'เงินสด', 'ชำระที่เคาน์เตอร์') : '',
+        ].join('');
         return `
         ${this.topHtml({ title: 'เลือกวิธีชำระเงิน', back: 'cart', mode: true })}
         <div style="display:grid;grid-template-rows:auto 1fr;min-height:0">
             <div class="cfk-paytotal">
                 <span>ยอดที่ต้องชำระ</span><strong>฿${CFApp.money(this.cartTotal())}</strong>
             </div>
-            <div class="cfk-choices">
-                <button class="cfk-bigchoice" onclick="CFKiosk.submit('CASH')">
-                    ${CFKioskArt.icon('cash')}
-                    <b>เงินสด</b><small>ชำระที่เคาน์เตอร์</small>
-                </button>
-                <button class="cfk-bigchoice" onclick="CFKiosk.submit('QR')">
-                    ${CFKioskArt.icon('qr')}
-                    <b>QR พร้อมเพย์</b><small>สแกนจ่ายด้วยมือถือ</small>
-                </button>
+            <div class="cfk-choices">${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
+                <span>ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน</span></div>`}</div>
+        </div>`;
+    },
+
+    /* ══════════════════════════════════════════════════════
+       จ่ายผ่าน Beam — QR ยืนยันเอง / แตะบัตรที่เครื่อง Bolt
+       เซิร์ฟเวอร์เป็นคนตัดสินว่าจ่ายแล้ว (ถาม Beam เอง) หน้าจอแค่ถามสถานะซ้ำ
+       ══════════════════════════════════════════════════════ */
+    async submitBeam(channel) {
+        if (this._submitting || !this.canQr()) return;
+        this._submitting = true;
+        this.setBusy(true, channel === 'QR' ? 'กำลังสร้าง QR…' : 'กำลังส่งยอดไปที่เครื่อง…');
+        try {
+            this._clientUuid = this._clientUuid || (window.crypto && crypto.randomUUID
+                ? crypto.randomUUID() : 'cu-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+            const orderId = await CFOrders.create(this.state.cart, {
+                kioskId: this.state.deviceId, paymentMethod: channel === 'QR' ? 'QR' : 'CARD',
+                diningOption: this.state.dining || 'DINE_IN', clientUuid: this._clientUuid,
+                expectTotal: this.cartTotal(), submitAs: 'WAITING_PAYMENT',
+                tableLabel: this.state.tableLabel || undefined,
+            });
+            if (!orderId) { this.toast('สร้างออเดอร์ไม่สำเร็จ'); return; }
+            this.state.cart = [];
+            this.state.orderId = orderId;
+            this._clientUuid = null;
+            await this.startCharge(channel);
+        } finally {
+            this._submitting = false;
+            this.setBusy(false);
+        }
+    },
+
+    /** เริ่มเก็บเงินกับบิลที่สร้างแล้ว · Beam ใช้ไม่ได้ → QR ของร้านกับบิลเดิม หรือส่งให้แคชเชียร์ */
+    async startCharge(channel) {
+        try {
+            this.state.charge = await CFApi.post('/api/orders/' + encodeURIComponent(this.state.orderId) + '/charges', { channel });
+            this.go(channel === 'QR' ? 'beamqr' : 'bolt');
+        } catch (err) {
+            this.toast(err.message || 'เริ่มชำระไม่สำเร็จ');
+            // ถามช่องทางใหม่ให้เสร็จก่อนตัดสินใจ — เซิร์ฟเวอร์เพิ่งรู้ว่า Beam ใช้ไม่ได้ จึงเปิด QR ของร้านกลับมา
+            await this.loadMethods(true);
+            // บิลอยู่ที่ "รอชำระ QR" แล้ว (ไปเป็นรอเงินสดไม่ได้) → ใช้ QR ของร้านกับบิลเดิม หรือให้พนักงานตรวจ
+            if (this.payMethods().staticQr) this.go('qr');
+            else await this.qrTimeout();
+        }
+    },
+
+    watchCharge() {
+        clearInterval(this._chargeT);
+        const ch = this.state.charge;
+        if (!ch) return;
+        const tick = async () => {
+            const left = Math.max(0, Math.round((new Date(ch.expiresAt) - Date.now()) / 1000));
+            const el = document.getElementById('cfkLeft');
+            if (el) el.textContent = left;
+            if ((this._chargeN = (this._chargeN || 0) + 1) % 2) return;     // ถามเซิร์ฟเวอร์ทุก 2 วินาที
+            try {
+                const r = await CFApi.get('/api/orders/' + encodeURIComponent(this.state.orderId) + '/charges/' + encodeURIComponent(ch.chargeId));
+                if (!['beamqr', 'bolt'].includes(this.state.screen)) return;
+                if (r.status === 'SUCCEEDED') { clearInterval(this._chargeT); this.go('done', { kind: 'PAID' }); }
+                else if (r.status === 'FAILED') {
+                    clearInterval(this._chargeT);
+                    this.toast(this.state.screen === 'bolt' ? 'ชำระไม่สำเร็จ ลองแตะบัตรใหม่ หรือเลือก QR' : 'ชำระไม่สำเร็จ');
+                    this.render();
+                } else if (r.status === 'EXPIRED' || r.status === 'CANCELED') {
+                    clearInterval(this._chargeT);
+                    this.go('done', { kind: 'TIMEOUT' });
+                }
+            } catch (err) { /* เน็ตสะดุด — ถามรอบหน้าใหม่ */ }
+        };
+        this._chargeN = 0;
+        this._chargeT = setInterval(tick, 1000);
+        tick();
+    },
+
+    /** แจ้งพนักงาน / ยกเลิก: ยกเลิก charge แล้วส่งบิลให้แคชเชียร์ตรวจ (ลูกค้าอาจจ่ายไปแล้วขณะกด) */
+    async beamGiveUp() {
+        clearInterval(this._chargeT);
+        const ch = this.state.charge;
+        if (ch) {
+            await CFApi.post('/api/orders/' + encodeURIComponent(this.state.orderId) + '/charges/' +
+                encodeURIComponent(ch.chargeId) + '/cancel', {}).catch(() => {});
+        }
+        await this.qrTimeout();
+    },
+
+    screen_beamqr() {
+        const ch = this.state.charge;
+        setTimeout(() => this.watchCharge(), 0);
+        const img = ch && ch.display && ch.display.imageBase64
+            ? `<div class="cfk-qr has-qr"><img class="cfk-qr-png" alt="QR พร้อมเพย์" src="data:image/png;base64,${ch.display.imageBase64}"></div>`
+            : `<div class="cfk-qr">${CFKioskArt.icon('alert')}<span>แสดง QR ไม่ได้ — กรุณาแจ้งพนักงาน</span></div>`;
+        const left = ch ? Math.max(0, Math.round((new Date(ch.expiresAt) - Date.now()) / 1000)) : 0;
+        return `
+        ${this.topHtml({ title: 'สแกนเพื่อชำระเงิน', sub: 'ระบบยืนยันเอง ไม่ต้องยกสลิป' })}
+        <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
+            <div class="cfk-center">
+                ${img}
+                <div class="cfk-done-no cfk-payamt">฿${CFApp.money(ch ? ch.amount : 0)}</div>
+                <div class="cfk-note cfk-note-ok">${CFKioskArt.icon('timer')}
+                    <span>เหลือเวลา <b class="cfk-countdown" id="cfkLeft">${left}</b> วินาที · จ่ายแล้วหน้าจอจะเปลี่ยนเอง</span></div>
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.beamGiveUp()">แจ้งพนักงาน</button>
+            </div>
+        </div>`;
+    },
+
+    screen_bolt() {
+        const ch = this.state.charge;
+        setTimeout(() => this.watchCharge(), 0);
+        const left = ch ? Math.max(0, Math.round((new Date(ch.expiresAt) - Date.now()) / 1000)) : 0;
+        const m = this.payMethods();
+        return `
+        ${this.topHtml({ title: 'ชำระที่เครื่องรับบัตร', sub: 'แตะบัตร หรือสแกน QR ที่เครื่องข้างจอ' })}
+        <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
+            <div class="cfk-center">
+                <div class="cfk-done-ico wait">${CFKioskArt.icon('tap')}</div>
+                <div class="cfk-done-label">ยอดที่ต้องชำระ</div>
+                <div class="cfk-done-no">฿${CFApp.money(ch ? ch.amount : 0)}</div>
+                <div class="cfk-note cfk-note-ok">${CFKioskArt.icon('timer')}
+                    <span>เหลือเวลา <b class="cfk-countdown" id="cfkLeft">${left}</b> วินาที · ชำระแล้วหน้าจอจะเปลี่ยนเอง</span></div>
+            </div>
+            <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.beamGiveUp()">แจ้งพนักงาน</button>
+                ${m.beamQr ? `<button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.startCharge('QR')">
+                    ${CFKioskArt.icon('qr')} เปลี่ยนเป็น QR</button>` : ''}
             </div>
         </div>`;
     },

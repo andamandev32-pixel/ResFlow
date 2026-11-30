@@ -576,6 +576,8 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     display: grid; place-items: center;
 }
 .cfk-done-ico .cfk-ic { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
+/* กำลังรอ (ยังไม่สำเร็จ) — สีแบรนด์ ไม่ใช่เขียวของ "สำเร็จ" */
+.cfk-done-ico.wait { background: var(--primary-bg); color: var(--primary-dark); }
 .cfk-done-ico.ok   { background: var(--status-success-soft); color: var(--status-success-strong); }
 .cfk-done-ico.warn { background: var(--brand-amber-50); color: #8A6400; }
 .cfk-done-label { font-size: calc(var(--u) * 1.8); color: var(--text-muted); }
@@ -674,6 +676,8 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 
 /* QR จริงจากเซิร์ฟเวอร์ — ต้องใหญ่พอให้กล้องมือถือจับได้จากระยะยืน
    พื้นขาวรอบโค้ดเป็นส่วนหนึ่งของมาตรฐาน ห้ามตัดทิ้งเพื่อความสวย */
+/* QR ของ Beam มาเป็นรูป PNG — ห้ามย่อแบบเบลอ ให้ขยายแบบจุดคมชัด */
+.cfk-qr-png { width: calc(var(--u) * 26); height: calc(var(--u) * 26); image-rendering: pixelated; display: block; }
 .cfk-qr-img {
     width: calc(var(--u) * 26); height: calc(var(--u) * 26);
     background: #fff; padding: calc(var(--u) * 1.2);

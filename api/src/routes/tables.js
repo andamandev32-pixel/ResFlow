@@ -478,6 +478,8 @@ function registerTables(app, deps) {
                 shop: { name: settings.shopName, logo: settings.brandLogo },
                 tab: await tabSummary(c, t.order_id),
                 canOrder: settings.allowTableQr !== false,
+                // จ่ายบิลเองบนมือถือด้วย QR ของ Beam (ยืนยันเอง ปิดบิลได้ทันที)
+                canPay: !!settings.payBeamQr && require('../payments').beamOnline(),
             };
         });
     }));

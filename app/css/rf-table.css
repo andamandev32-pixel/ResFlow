@@ -40,6 +40,12 @@ body.rf-tp {
 .rf-tp-msg { margin: 40px auto; max-width: 420px; padding: 20px; text-align: center; background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px; }
 .rf-tp-msg b { font-size: 18px; }
 .rf-tp-msg p { color: var(--text-secondary, #444); }
+.rf-tp-pay {
+    width: 100%; min-height: 52px; border-radius: 8px; border: 0; cursor: pointer;
+    background: var(--primary); color: #fff; font: 700 17px var(--font-main);
+}
+.rf-tp-qr { width: min(280px, 76vw); height: auto; image-rendering: pixelated; margin: 8px auto; display: block; }
+.rf-tp-wait { color: var(--text-secondary, #444); }
 .rf-tp-flash {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
     padding: 12px 18px; border-radius: 8px; background: #111; color: #fff; font-weight: 600;

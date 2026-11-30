@@ -160,6 +160,8 @@
 /* ============================================================
    POS (pos.html)
    ============================================================ */
+.rf-scan { min-width: 260px; }
+@media (max-width: 760px) { .rf-scan { min-width: 0; width: 100%; } }
 .rf-pos-host { height: calc(100vh - 190px); min-height: 520px; }
 .rf-pos-extra { display: grid; gap: 8px; }
 .rf-pos-extra .ds-segbar { width: 100%; }

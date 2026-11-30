@@ -7,8 +7,9 @@
  *     แต่ละรอบเข้าครัวทันที — ผ่าน sendToKitchen ตัวเดียวกับบิลจ่ายก่อน
  *   - เรียกเก็บเงิน → รอชำระ → จ่ายแล้วปิดบิลและปิดโต๊ะ (transition ใน orders.js)
  *
- * QR บนโต๊ะใช้ token ที่เปลี่ยนทุกครั้งที่ปิดโต๊ะ (closeSession)
- * จึงสั่งได้เฉพาะระหว่างมื้อนั้น และต้องเปิดค่าตั้ง allowTableQr ก่อน
+ * ใบ QR ประจำการเข้าร้าน: token อยู่ที่ table_session (การเข้าร้านหนึ่งครั้ง = บิลหนึ่งใบ)
+ * พิมพ์แจกลูกค้าตอนเปิดโต๊ะ · ใช้ได้จนปิดบิล · ลูกค้าสแกนดูบิล/เรียกเก็บเงิน (และสั่งเพิ่ม
+ * ถ้าเปิด allowTableQr) · แคชเชียร์สแกนใบเพื่อเรียกบิลขึ้นมาปิด (GET /api/visits/:token)
  */
 'use strict';
 const crypto = require('crypto');
@@ -28,7 +29,7 @@ const CHANNELS = ['KIOSK', 'TABLE_TABLET', 'TABLE_QR', 'STAFF', 'POS'];
 async function listTables(c, branchId) {
     const r = await c.query(
         `SELECT t.*, s.id AS session_id, s.status AS session_status, s.guests, s.opened_at,
-                o.id AS order_id, o.order_no, o.status AS order_status, o.total
+                s.qr_token, o.id AS order_id, o.order_no, o.status AS order_status, o.total
            FROM dining_table t
            LEFT JOIN table_session s ON s.table_id = t.id AND s.status <> 'CLOSED'
            LEFT JOIN cf_order o ON o.id = s.order_id
@@ -70,9 +71,9 @@ async function saveTable(c, branchId, id, body, ctx) {
         const code = await branchCode(c, branchId);
         id = 'T-' + code + '-' + label.replace(/[^0-9A-Za-z]/g, '') + '-' + crypto.randomBytes(2).toString('hex');
         await c.query(
-            `INSERT INTO dining_table (id, branch_id, zone, label, seats, sort, device_id, qr_token, active)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-            [id, branchId, zone, label, seats, sort, deviceId, newToken(), body.active !== false]);
+            `INSERT INTO dining_table (id, branch_id, zone, label, seats, sort, device_id, active)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [id, branchId, zone, label, seats, sort, deviceId, body.active !== false]);
     } else {
         const r = await c.query(
             `UPDATE dining_table SET zone = $3, label = $4, seats = $5, sort = $6, device_id = $7, active = $8
@@ -91,7 +92,34 @@ async function saveTable(c, branchId, id, body, ctx) {
 /* ══════════════════════════════════════════════════════════════════
    เปิดโต๊ะ → บิล OPEN_TAB ที่ยังไม่มีรายการ
    ══════════════════════════════════════════════════════════════════ */
-async function openTable(c, branchId, tableId, body, ctx) {
+/** ลิงก์ใน QR — ใช้ publicBaseUrl ถ้าตั้งไว้ (ที่อยู่ที่มือถือลูกค้าเข้าถึงได้) ไม่งั้นใช้ที่อยู่ของคำขอ */
+function visitUrl(settings, origin, token) {
+    const base = (settings.publicBaseUrl || origin || '').replace(/\/+$/, '');
+    return `${base}/app/table.html?t=${encodeURIComponent(token)}`;
+}
+
+/** เข้าคิวพิมพ์ใบ QR ที่เครื่องพิมพ์เคาน์เตอร์ — พิมพ์ไม่ได้ต้องไม่ทำให้เปิดโต๊ะไม่ได้ */
+async function queueVisitSlip(c, branchId, v, url, settings) {
+    try {
+        const { visitSlip } = require('../print/raster');
+        const escpos = require('../print/escpos');
+        const { enqueue, printerFor } = require('../print/worker');
+        const printer = await printerFor(c, branchId, null);
+        const width = (printer && printer.paper_width) || settings.receiptWidth || '80mm';
+        const doc = visitSlip({ shop: settings.shopName, tableLabel: v.tableLabel, orderNo: v.orderNo,
+                                openedAt: v.openedAt, guests: v.guests, url, width,
+                                allowOrdering: settings.allowTableQr !== false });
+        return await enqueue(c, branchId, {
+            orderId: v.orderId, deviceId: printer ? printer.id : null, docType: 'VISIT_QR', paperWidth: width,
+            payload: escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height }),
+        });
+    } catch (err) {
+        console.error('[print] สร้างใบ QR ไม่สำเร็จ:', err.message);
+        return null;
+    }
+}
+
+async function openTable(c, branchId, tableId, body, ctx, opts) {
     const t = (await c.query(
         'SELECT * FROM dining_table WHERE id = $1 AND branch_id = $2 FOR UPDATE', [tableId, branchId])).rows[0];
     if (!t) throw new ApiError(404, 'ไม่พบโต๊ะ');
@@ -103,6 +131,7 @@ async function openTable(c, branchId, tableId, body, ctx) {
     const shift = (await c.query("SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
     const sessionId = 'TS-' + orderId.slice(2);
     const guests = body.guests != null ? Math.max(1, parseInt(body.guests, 10) || 1) : null;
+    const qrToken = newToken();              // ใบ QR ของการเข้าร้านครั้งนี้
 
     await c.query(
         `INSERT INTO cf_order (id, branch_id, order_no, business_date, client_uuid, shift_id,
@@ -113,10 +142,16 @@ async function openTable(c, branchId, tableId, body, ctx) {
         [orderId, branchId, orderNo, bdate, crypto.randomUUID(), shift ? shift.id : null,
          ctx.user ? (body.channel === 'STAFF' ? 'STAFF' : 'POS') : 'STAFF', sessionId, t.label]);
     await c.query(
-        `INSERT INTO table_session (id, branch_id, table_id, order_id, status, guests, opened_by)
-         VALUES ($1,$2,$3,$4,'OPEN',$5,$6)`,
-        [sessionId, branchId, tableId, orderId, guests, ctx.actorUserId || null]);
-    if (!t.qr_token) await c.query('UPDATE dining_table SET qr_token = $2 WHERE id = $1', [tableId, newToken()]);
+        `INSERT INTO table_session (id, branch_id, table_id, order_id, status, guests, opened_by, qr_token)
+         VALUES ($1,$2,$3,$4,'OPEN',$5,$6,$7)`,
+        [sessionId, branchId, tableId, orderId, guests, ctx.actorUserId || null, qrToken]);
+
+    const settings = await settingsOf(c, branchId);
+    const url = visitUrl(settings, opts && opts.origin, qrToken);
+    const printed = settings.autoPrintVisitQr !== false
+        ? !!(await queueVisitSlip(c, branchId,
+            { orderId, orderNo, tableLabel: t.label, openedAt: new Date(), guests }, url, settings))
+        : false;
 
     await audit(c, branchId, {
         eventType: 'TABLE_OPEN', orderId, newStatus: 'OPEN_TAB',
@@ -124,7 +159,7 @@ async function openTable(c, branchId, tableId, body, ctx) {
         reason: `เปิดโต๊ะ ${t.label}` + (guests ? ` · ${guests} คน` : ''), payload: { tableId, sessionId, guests },
     });
     await touch(c, branchId, 'orders', orderId, 'insert');
-    return { orderId, orderNo, sessionId, tableLabel: t.label };
+    return { orderId, orderNo, sessionId, tableLabel: t.label, qrUrl: url, printed };
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -216,17 +251,30 @@ function rateLimit(key, max) {
     if (hits.size > 5000) hits.clear();      // กันหน่วยความจำโตไม่หยุด
 }
 
-async function tableByToken(c, branchId, token) {
-    if (!token || token.length < 12) throw new ApiError(404, 'ไม่พบโต๊ะ — สแกน QR ใหม่อีกครั้ง');
+/** รับได้ทั้ง token เปล่าและ URL เต็มที่เครื่องสแกนบาร์โค้ดพิมพ์มา */
+function tokenFrom(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/[?&]t=([^&#\s]+)/);
+    return m ? decodeURIComponent(m[1]) : s;
+}
+
+/**
+ * หาการเข้าร้านจาก token บนใบ QR — เฉพาะบิลที่ยังไม่ปิด
+ * opts.ordering = true → ต้องเปิด allowTableQr (การสั่งเพิ่ม) · ดูบิล/เรียกเก็บเงินใช้ได้เสมอ
+ */
+async function visitByToken(c, branchId, raw, opts) {
+    const token = tokenFrom(raw);
+    if (!token || token.length < 12) throw new ApiError(404, 'อ่านใบ QR ไม่ได้ — สแกนใหม่อีกครั้ง');
     const settings = await settingsOf(c, branchId);
-    if (!settings.allowTableQr) throw new ApiError(403, 'ร้านนี้ยังไม่เปิดสั่งผ่าน QR — แจ้งพนักงาน');
+    if (opts && opts.ordering && settings.allowTableQr === false) {
+        throw new ApiError(403, 'สาขานี้ไม่เปิดให้สั่งผ่าน QR — สั่งกับพนักงานได้เลย');
+    }
     const t = (await c.query(
-        `SELECT t.id, t.label, t.zone, s.id AS session_id, s.status AS session_status, s.order_id
-           FROM dining_table t
-           LEFT JOIN table_session s ON s.table_id = t.id AND s.status <> 'CLOSED'
-          WHERE t.qr_token = $1 AND t.branch_id = $2 AND t.active`, [token, branchId])).rows[0];
-    if (!t) throw new ApiError(404, 'QR นี้หมดอายุแล้ว — สแกน QR บนโต๊ะอีกครั้ง');
-    if (!t.session_id) throw new ApiError(409, `โต๊ะ ${t.label} ยังไม่เปิด — แจ้งพนักงานให้เปิดโต๊ะ`);
+        `SELECT t.id, t.label, t.zone, s.id AS session_id, s.status AS session_status, s.order_id,
+                s.guests, s.opened_at
+           FROM table_session s JOIN dining_table t ON t.id = s.table_id
+          WHERE s.qr_token = $1 AND s.branch_id = $2 AND s.status <> 'CLOSED'`, [token, branchId])).rows[0];
+    if (!t) throw new ApiError(404, 'ใบ QR นี้ใช้ไม่ได้แล้ว — บิลปิดไปแล้ว หรือไม่ใช่ใบของร้านนี้');
     return { t, settings };
 }
 
@@ -270,6 +318,7 @@ function registerTables(app, deps) {
     const { context, requirePerm, handle } = deps.helpers;
 
     const anyStaff = (ctx) => { if (!ctx.user) throw new ApiError(401, 'ต้องเข้าสู่ระบบก่อน'); };
+    const originOf = (req) => (req.headers['x-forwarded-proto'] || req.protocol) + '://' + req.headers.host;
 
     app.get('/api/tables', handle(async (req) => {
         const ctx = await context(req);
@@ -296,7 +345,7 @@ function registerTables(app, deps) {
     app.post('/api/tables/:id/open', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'PAY_RECEIVE');
-        const out = await tx((c) => openTable(c, branchId(), req.params.id, req.body || {}, ctx));
+        const out = await tx((c) => openTable(c, branchId(), req.params.id, req.body || {}, ctx, { origin: originOf(req) }));
         publish(branchId(), { entity: 'orders', op: 'insert', id: out.orderId });
         publish(branchId(), { entity: 'tables', op: 'update', id: req.params.id });
         return out;
@@ -339,20 +388,57 @@ function registerTables(app, deps) {
         return out;
     }));
 
-    /**
-     * QR ของมื้อนี้ — พิมพ์/โชว์ให้ลูกค้าตอนเปิดโต๊ะ ไม่ใช่สติกเกอร์ติดโต๊ะถาวร
-     * เพราะ token เปลี่ยนทุกครั้งที่ปิดโต๊ะ (QR มื้อก่อนสั่งเข้าบิลคนใหม่ไม่ได้)
-     */
+    /** การเข้าร้านที่เปิดอยู่ของโต๊ะนี้ (มี token ของใบ QR) */
+    async function openVisitOf(c, tableId) {
+        const v = (await c.query(
+            `SELECT t.label, s.qr_token, s.order_id, s.guests, s.opened_at, o.order_no
+               FROM dining_table t
+               JOIN table_session s ON s.table_id = t.id AND s.status <> 'CLOSED'
+               JOIN cf_order o ON o.id = s.order_id
+              WHERE t.id = $1 AND t.branch_id = $2`, [tableId, branchId()])).rows[0];
+        if (!v) throw new ApiError(409, 'โต๊ะนี้ยังไม่เปิด — เปิดโต๊ะก่อนจึงจะมีใบ QR');
+        return v;
+    }
+
+    /** ใบ QR ของการเข้าร้านครั้งนี้ — แสดงบนจอ (ใช้ตอนเครื่องพิมพ์เสีย) */
     app.get('/api/tables/:id/qr', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'PAY_RECEIVE');
-        const t = (await query('SELECT label, qr_token FROM dining_table WHERE id = $1 AND branch_id = $2',
-            [req.params.id, branchId()])).rows[0];
-        if (!t) throw new ApiError(404, 'ไม่พบโต๊ะ');
-        const origin = (req.headers['x-forwarded-proto'] || req.protocol) + '://' + req.headers.host;
-        const url = `${origin}/app/table.html?t=${encodeURIComponent(t.qr_token)}`;
+        const v = await openVisitOf({ query }, req.params.id);
+        const url = visitUrl(await settingsOf({ query }, branchId()), originOf(req), v.qr_token);
         const svg = await require('qrcode').toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 });
-        return { label: t.label, url, svg };
+        return { label: v.label, orderNo: v.order_no, url, svg };
+    }));
+
+    /** พิมพ์ใบ QR ซ้ำ (ใบหาย / เครื่องพิมพ์กระดาษหมดตอนเปิดโต๊ะ) — token เดิม ใบเก่ายังใช้ได้ */
+    app.post('/api/tables/:id/qr/print', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        return tx(async (c) => {
+            const v = await openVisitOf(c, req.params.id);
+            const settings = await settingsOf(c, branchId());
+            const job = await queueVisitSlip(c, branchId(),
+                { orderId: v.order_id, orderNo: v.order_no, tableLabel: v.label, openedAt: v.opened_at, guests: v.guests },
+                visitUrl(settings, originOf(req), v.qr_token), settings);
+            if (!job) throw new ApiError(500, 'สร้างใบ QR ไม่สำเร็จ — ใช้ "แสดง QR บนจอ" แทน');
+            await audit(c, branchId(), {
+                eventType: 'PRINT', orderId: v.order_id, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+                deviceId: ctx.deviceId, ip: ctx.ip, payload: { docType: 'VISIT_QR', reprint: true },
+            });
+            return { ok: true, jobId: job };
+        });
+    }));
+
+    /** แคชเชียร์สแกนใบ QR ของลูกค้า → บิลไหน โต๊ะไหน ยอดเท่าไหร่ */
+    app.get('/api/visits/:token', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        return tx(async (c) => {
+            const { t } = await visitByToken(c, branchId(), req.params.token);
+            const o = (await c.query('SELECT order_no, status, total FROM cf_order WHERE id = $1', [t.order_id])).rows[0];
+            return { tableId: t.id, tableLabel: t.label, orderId: t.order_id, orderNo: o.order_no,
+                     status: o.status, total: Number(o.total) };
+        });
     }));
 
     /** สั่งเพิ่ม: พนักงาน (POS/STAFF) หรือแท็บเล็ตของโต๊ะนั้นเท่านั้น */
@@ -377,7 +463,7 @@ function registerTables(app, deps) {
         return out;
     }));
 
-    /* ── QR บนโต๊ะ ── */
+    /* ── ใบ QR ของลูกค้า: ดูบิล · เรียกเก็บเงิน (ได้เสมอ) · สั่งเพิ่ม (ถ้าเปิด allowTableQr) ── */
     const qrCtx = (req, t) => ({
         actorKind: 'KIOSK', actorUserId: null, deviceId: 'QR:' + t.id,
         ip: req.ip && req.ip !== '::1' ? req.ip.replace(/^::ffff:/, '') : null, user: null, device: null,
@@ -386,11 +472,12 @@ function registerTables(app, deps) {
     app.get('/api/t/:token', handle(async (req) => {
         rateLimit('g:' + req.params.token + req.ip, 60);
         return tx(async (c) => {
-            const { t, settings } = await tableByToken(c, branchId(), req.params.token);
+            const { t, settings } = await visitByToken(c, branchId(), req.params.token);
             return {
                 table: { label: t.label, zone: t.zone },
                 shop: { name: settings.shopName, logo: settings.brandLogo },
                 tab: await tabSummary(c, t.order_id),
+                canOrder: settings.allowTableQr !== false,
             };
         });
     }));
@@ -398,7 +485,7 @@ function registerTables(app, deps) {
     app.get('/api/t/:token/menu', handle(async (req) => {
         rateLimit('g:' + req.params.token + req.ip, 60);
         return tx(async (c) => {
-            await tableByToken(c, branchId(), req.params.token);
+            await visitByToken(c, branchId(), req.params.token, { ordering: true });
             return publicMenu(c, branchId());
         });
     }));
@@ -406,7 +493,7 @@ function registerTables(app, deps) {
     app.post('/api/t/:token/rounds', handle(async (req) => {
         rateLimit('r:' + req.params.token + req.ip, 6);
         const out = await tx(async (c) => {
-            const { t } = await tableByToken(c, branchId(), req.params.token);
+            const { t } = await visitByToken(c, branchId(), req.params.token, { ordering: true });
             return addRound(c, branchId(), t.order_id, req.body || {}, qrCtx(req, t), 'TABLE_QR');
         });
         publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
@@ -416,7 +503,7 @@ function registerTables(app, deps) {
     app.post('/api/t/:token/request-bill', handle(async (req) => {
         rateLimit('r:' + req.params.token + req.ip, 6);
         const out = await tx(async (c) => {
-            const { t } = await tableByToken(c, branchId(), req.params.token);
+            const { t } = await visitByToken(c, branchId(), req.params.token);
             const o = (await c.query('SELECT status FROM cf_order WHERE id = $1', [t.order_id])).rows[0];
             if (o.status === 'BILL_REQUESTED') return { orderId: t.order_id, status: o.status };
             await transition(c, branchId(), t.order_id, 'BILL_REQUESTED',
@@ -428,4 +515,5 @@ function registerTables(app, deps) {
     }));
 }
 
-module.exports = { registerTables, listTables, saveTable, openTable, addRound, tabSummary, publicMenu };
+module.exports = { registerTables, listTables, saveTable, openTable, addRound, tabSummary, publicMenu,
+                   visitByToken, tokenFrom, visitUrl };

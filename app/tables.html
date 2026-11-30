@@ -48,6 +48,9 @@
             <div class="page-subtitle" id="tablesSub">—</div>
         </div>
         <div class="section-actions">
+            <input class="sip-input rf-scan" id="scanVisit" autocomplete="off" aria-label="สแกนใบ QR ของลูกค้า"
+                   placeholder="สแกนใบ QR ของลูกค้าเพื่อปิดบิล"
+                   onkeydown="if(event.key==='Enter'){TablesPage.scan(this.value);this.value='';}">
             <button class="btn btn-outline" data-role-gate="ADMIN MANAGER" onclick="TablesPage.editTable(null)">
                 <i data-lucide="plus" class="icon-sm"></i> เพิ่มโต๊ะ
             </button>

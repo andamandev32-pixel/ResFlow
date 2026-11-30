@@ -1,7 +1,8 @@
 /**
  * ResFlow — เมนูบนโต๊ะ (มือถือลูกค้าผ่าน QR / แท็บเล็ตประจำโต๊ะ)
  * ------------------------------------------------------------
- * QR:      /api/t/:token  (+ /menu /rounds /request-bill) — token คือสิทธิ์ทั้งหมด ใช้ได้เฉพาะมื้อนี้
+ * ใบ QR:  /api/t/:token  (+ /menu /rounds /request-bill) — token คือสิทธิ์ทั้งหมด ใช้ได้เฉพาะการมาครั้งนี้
+ *          ดูบิล/เรียกเก็บเงินได้เสมอ · สั่งเพิ่มได้เมื่อสาขาเปิด (canOrder)
  * แท็บเล็ต: /api/tables/mine (+ /menu /request-bill) · สั่งผ่าน /api/orders/:id/rounds
  * ลูกค้าไม่มี SSE (ไม่ได้ล็อกอิน) → ดึงสถานะบิลซ้ำทุก 10 วินาที
  */
@@ -65,7 +66,8 @@ const TablePage = {
         btn.hidden = billed || !tab.items.length;
         el.hidden = false;
         el.innerHTML = `
-            ${billed ? '<div class="rf-tp-banner is-bill">เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ (สั่งเพิ่มต้องแจ้งพนักงาน)</div>' : ''}
+            ${billed ? '<div class="rf-tp-banner is-bill">เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ หรือยื่นใบ QR ที่แคชเชียร์ได้เลย</div>'
+                     : '<div class="rf-tp-banner">ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้</div>'}
             <button type="button" class="rf-tp-tabbar" onclick="TablePage.toggleTab()" aria-expanded="${this.showTab}">
                 <span>สั่งแล้ว ${n} รายการ</span><b>฿${this.money(tab.total)}</b>
                 <span class="rf-tp-caret">${this.showTab ? 'ซ่อน' : 'ดูรายการ'}</span>
@@ -106,6 +108,17 @@ const TablePage = {
         return true;
     },
 
+    /** ไม่มีแผงสั่งอาหาร — เปิดรายการในบิลไว้เลยและดึงสถานะซ้ำ */
+    billOnly() {
+        this.showTab = true;
+        this.renderTab();
+        document.getElementById('tpMain').innerHTML =
+            '<div class="rf-tp-msg"><b>ต้องการสั่งเพิ่ม?</b><p>แจ้งพนักงานได้เลย · ใบนี้ใช้ดูบิลและเรียกเก็บเงิน</p></div>';
+        setInterval(() => this.loadInfo().catch((err) => {
+            if (err.status === 404 || err.status === 409) this.fail(err.message);
+        }), 10000);
+    },
+
     flash(text) {
         const d = document.createElement('div');
         d.className = 'rf-tp-flash'; d.setAttribute('role', 'status'); d.textContent = text;
@@ -116,8 +129,13 @@ const TablePage = {
     async boot() {
         try {
             await this.loadInfo();
+            // สาขาปิดการสั่งผ่าน QR (หรือแท็บเล็ตไม่มีเมนู) → ใบนี้ใช้ดูบิลและเรียกเก็บเงินอย่างเดียว
+            if (this.info.canOrder === false) { this.billOnly(); return; }
             this.menu = await this.api('GET', this.base() + '/menu');
-        } catch (err) { this.fail(err.message); return; }
+        } catch (err) {
+            if (err.status === 403 && this.info) { this.billOnly(); return; }
+            this.fail(err.message); return;
+        }
 
         this.panel = RFOrderPanel.create({
             host: document.getElementById('tpMain'),

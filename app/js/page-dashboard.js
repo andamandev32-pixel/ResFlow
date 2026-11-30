@@ -198,7 +198,7 @@ const DashPage = {
 
     kioskSettingsHtml() {
         const d = this._kd;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag/.test(k));
+        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl/.test(k));
         const lockNote = locked.length ? `
             <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
                 <i data-lucide="lock" class="icon-sm"></i>
@@ -281,6 +281,20 @@ const DashPage = {
             ${tg('kioskUpsell', 'แนะนำเมนูเพิ่มก่อนชำระเงิน',
                  'แสดงครั้งเดียวต่อออเดอร์ ไม่เด้งทุกครั้งที่เพิ่มของ')}
             ${tg('kioskImages', 'แสดงรูปภาพสินค้า')}
+
+            <div class="ds-section-label">ใบ QR ของลูกค้า (โหมดเปิดโต๊ะ)</div>
+            ${tg('autoPrintVisitQr', 'พิมพ์ใบ QR ให้ลูกค้าเองตอนเปิดโต๊ะ',
+                 'ใบละการเข้าร้านหนึ่งครั้ง ลูกค้าสแกนดูบิล/เรียกเก็บเงิน และยื่นที่แคชเชียร์เพื่อปิดบิล')}
+            ${tg('allowTableQr', 'ให้ลูกค้าสั่งเพิ่มผ่านใบ QR',
+                 'ปิดไว้ = ใบ QR ใช้ดูบิลและเรียกเก็บเงินอย่างเดียว')}
+            <div class="sip-field">
+                <label class="sip-label" for="kBaseUrl">ที่อยู่สำหรับลิงก์ใน QR (ถ้ามี)</label>
+                <input class="sip-input" id="kBaseUrl" placeholder="เช่น http://suki-pos.local:8080"
+                       value="${CFApp.esc(d.publicBaseUrl || '')}" oninput="DashPage._kd.publicBaseUrl=this.value.trim()">
+                <div class="ds-note" style="margin-top:6px">
+                    มือถือลูกค้าต้องเข้าถึงเครื่องแม่ข่ายของร้านได้ (ผ่าน Wi-Fi ลูกค้า) · เว้นว่าง = ใช้ที่อยู่ของเครื่องที่เปิดโต๊ะ
+                </div>
+            </div>
 
             <div class="ds-section-label">การชำระเงิน</div>
             <div class="sip-field">
@@ -386,7 +400,8 @@ const DashPage = {
             // ส่งเฉพาะคีย์ของคีออสก์ ไม่เหวี่ยง settings ทั้งก้อนกลับไป
             // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
             const keys = Object.keys(CF_KIOSK_DEFAULTS)
-                .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode']);
+                .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode',
+                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl']);
             const locked = new Set(this.lockedKeys());
             const patch = {};
             // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา

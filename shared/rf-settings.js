@@ -45,7 +45,13 @@
         serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },
         // จ่ายก่อนแล้วนั่งรอ: ถามเลขโต๊ะ/เลขป้ายตั้งโต๊ะ ให้พนักงานยกไปถูกที่ · ตั้งรายเครื่องได้ (คีออสก์หน้าร้านกลับบ้านไม่ต้องถาม)
         tableTagMode:         { label: 'ถามเลขโต๊ะ/ป้ายตั้งโต๊ะ', def: 'OFF', check: oneOf('OFF', 'TABLE_NO', 'TAG_NO'), layers: ALL },
-        allowTableQr:         { label: 'ให้ลูกค้าสั่งผ่าน QR บนโต๊ะ', def: false, check: bool, layers: HQ_BRANCH },
+        // ใบ QR ประจำการเข้าร้าน (แจกตอนเปิดโต๊ะ) — ดูบิล/เรียกเก็บเงินได้เสมอ ค่านี้คุมแค่การสั่งเพิ่ม
+        allowTableQr:         { label: 'ให้ลูกค้าสั่งเพิ่มผ่านใบ QR', def: true, check: bool, layers: HQ_BRANCH },
+        autoPrintVisitQr:     { label: 'พิมพ์ใบ QR ให้ลูกค้าเองตอนเปิดโต๊ะ', def: true, check: bool, layers: HQ_BRANCH },
+        // ที่อยู่ที่มือถือลูกค้าเข้าถึงได้ (Wi-Fi ลูกค้า หรือ URL คลาวด์) · ว่าง = ใช้ที่อยู่ของเครื่องที่เปิดโต๊ะ
+        publicBaseUrl:        { label: 'ที่อยู่สำหรับลิงก์ใน QR', def: '',
+                                check: (v) => (typeof v === 'string' && (v === '' || /^https?:\/\/[^\s]+$/.test(v)) && v.length <= 200)
+                                    ? null : 'ต้องขึ้นต้นด้วย http:// หรือ https:// (หรือเว้นว่าง)', layers: HQ_BRANCH },
 
         /* ── ชำระเงิน ── */
         qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },

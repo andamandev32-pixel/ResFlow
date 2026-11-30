@@ -67,6 +67,22 @@ function createSheet(widthDots) {
             return api;
         },
 
+        /**
+         * QR กลางกระดาษ — วาดเป็นจุดดำล้วนเอง ไม่ย่อ/ขยายภาพ (เครื่องพิมพ์ความร้อนจะเบลอ)
+         * ขนาดโมดูลเป็นจำนวนเต็มจุด และมีขอบขาว 4 โมดูลตามมาตรฐาน ให้มือถือสแกนติดง่าย
+         */
+        qr(text, o = {}) {
+            const m = require('qrcode').create(String(text), { errorCorrectionLevel: o.ecl || 'M' }).modules;
+            const quiet = 4;
+            const target = o.size || Math.round(inner * 0.72);
+            const cell = Math.max(2, Math.floor(target / (m.size + quiet * 2)));
+            const side = cell * (m.size + quiet * 2);
+            ops.push({ t: 'qr', y, cell, quiet, size: m.size, data: m.data,
+                       x: pad + Math.round((inner - side) / 2) });
+            y += side + 6;
+            return api;
+        },
+
         render() {
             const height = Math.max(8, y + pad);
             // ปัดความสูงขึ้นให้ลงตัว เผื่อการซอยแถบของ GS v 0
@@ -79,6 +95,17 @@ function createSheet(widthDots) {
             const fam = fontFamily();
 
             for (const op of ops) {
+                if (op.t === 'qr') {
+                    for (let r = 0; r < op.size; r++) {
+                        for (let col = 0; col < op.size; col++) {
+                            if (op.data[r * op.size + col]) {
+                                c.fillRect(op.x + (col + op.quiet) * op.cell, op.y + (r + op.quiet) * op.cell,
+                                           op.cell, op.cell);
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (op.t === 'rule') {
                     c.save();
                     if (op.dashed) c.setLineDash([4, 4]);
@@ -252,4 +279,29 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier }) {
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
 }
 
-module.exports = { WIDTH, createSheet, toBits, kitchenSlip, receipt, fontFamily };
+/* ══════════════════════════════════════════════════════════════════
+   ใบ QR ประจำการเข้าร้าน — พิมพ์ตอนเปิดโต๊ะ แจกลูกค้า
+   ลูกค้าสแกนเพื่อดูบิล/สั่งเพิ่ม · ยื่นที่แคชเชียร์เพื่อสแกนปิดบิล
+   ══════════════════════════════════════════════════════════════════ */
+function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true }) {
+    const W = WIDTH[width] || WIDTH['80mm'];
+    const narrow = W < 576;
+    const s = createSheet(W);
+    const big = narrow ? 28 : 34;
+
+    if (shop) s.line(shop, { size: narrow ? 22 : 26, bold: true, align: 'center' });
+    s.line(`โต๊ะ ${tableLabel || '—'}`, { size: big + 8, bold: true, align: 'center' });
+    s.line(`บิล ${orderNo || '—'} · เปิด ${clock(openedAt || Date.now())}` + (guests ? ` · ${guests} คน` : ''),
+           { size: narrow ? 18 : 20, align: 'center' });
+    s.gap(6);
+    s.qr(url);
+    s.line(allowOrdering ? 'สแกนเพื่อสั่งเพิ่มและดูบิล' : 'สแกนเพื่อดูบิลและเรียกเก็บเงิน',
+           { size: narrow ? 20 : 22, bold: true, align: 'center' });
+    s.line('ชำระเงิน: ยื่นใบนี้ที่แคชเชียร์', { size: narrow ? 20 : 22, align: 'center' });
+    s.rule({ dashed: true });
+    s.line('ใบนี้ใช้ได้เฉพาะการมาครั้งนี้ · ปิดบิลแล้วใช้ไม่ได้', { size: narrow ? 16 : 18, align: 'center' });
+    const { canvas, height } = s.render();
+    return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
+}
+
+module.exports = { WIDTH, createSheet, toBits, kitchenSlip, receipt, visitSlip, fontFamily };

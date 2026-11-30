@@ -10,7 +10,7 @@ const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool } = require('../../src/db/pool');
 const { createOrder, transition, setStationReady } = require('../../src/routes/orders');
-const { saveTable, openTable, addRound } = require('../../src/routes/tables');
+const { saveTable, openTable, addRound, visitByToken } = require('../../src/routes/tables');
 
 const STAFF = { actorKind: 'USER', actorUserId: 'U-3', deviceId: null, ip: null,
                 user: { id: 'U-3', role: 'CASHIER', overrideLimit: 500 } };
@@ -41,10 +41,11 @@ test('เปิดโต๊ะ → 3 ช่องทางสั่งคนล�
     await inTx(async (c) => {
         const br = await branchOf(c);
         const tableId = await newTable(c, br, 'A1');
-        const tokenBefore = (await c.query('SELECT qr_token FROM dining_table WHERE id = $1', [tableId])).rows[0].qr_token;
 
-        const tab = await openTable(c, br, tableId, { guests: 3 }, STAFF);
+        const tab = await openTable(c, br, tableId, { guests: 3 }, STAFF, { origin: 'http://lan:8080' });
         assert.match(tab.orderId, /^O-MAIN-/);
+        const token = (await c.query('SELECT qr_token FROM table_session WHERE order_id = $1', [tab.orderId])).rows[0].qr_token;
+        assert.ok(token && token.length >= 12);
         await assert.rejects(openTable(c, br, tableId, {}, STAFF), (e) => e.status === 409);   // เปิดซ้ำไม่ได้
 
         const r1 = await addRound(c, br, tab.orderId, { clientUuid: uuid(),
@@ -90,15 +91,17 @@ test('เปิดโต๊ะ → 3 ช่องทางสั่งคนล�
         assert.equal(after.payment_method, 'CASH');
         const sess = (await c.query('SELECT status FROM table_session WHERE order_id = $1', [tab.orderId])).rows[0];
         assert.equal(sess.status, 'CLOSED');
-        const tokenAfter = (await c.query('SELECT qr_token FROM dining_table WHERE id = $1', [tableId])).rows[0].qr_token;
-        assert.notEqual(tokenAfter, tokenBefore);                  // QR ของมื้อก่อนใช้ไม่ได้แล้ว
+        // ใบ QR ของการเข้าร้านครั้งนี้ใช้ไม่ได้แล้ว
+        await assert.rejects(visitByToken(c, br, token), (e) => e.status === 404 && /ใช้ไม่ได้แล้ว/.test(e.message));
         const pay = (await c.query("SELECT amount, change_amount FROM payment WHERE order_id = $1 AND status = 'PAID'", [tab.orderId])).rows[0];
         assert.equal(Number(pay.amount), 311);
         assert.equal(Number(pay.change_amount), 189);
 
-        // โต๊ะว่างแล้ว เปิดใหม่ได้
+        // โต๊ะว่างแล้ว เปิดใหม่ได้ — การเข้าร้านครั้งใหม่ได้ใบ QR ใบใหม่
         const again = await openTable(c, br, tableId, {}, STAFF);
         assert.notEqual(again.orderId, tab.orderId);
+        const token2 = (await c.query('SELECT qr_token FROM table_session WHERE order_id = $1', [again.orderId])).rows[0].qr_token;
+        assert.notEqual(token2, token);
     });
 });
 
@@ -169,6 +172,51 @@ test('ป้ายโต๊ะซ้ำ → 409 พร้อมข้อคว�
     });
 });
 
+test('เปิดโต๊ะ → พิมพ์ใบ QR ของการเข้าร้านเอง · URL ในใบชี้ไปหน้าบิลของ token นี้', async () => {
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const tab = await openTable(c, br, await newTable(c, br, 'V1'), { guests: 2 }, STAFF, { origin: 'http://lan:8080' });
+        assert.equal(tab.printed, true);
+        const token = (await c.query('SELECT qr_token FROM table_session WHERE order_id = $1', [tab.orderId])).rows[0].qr_token;
+        assert.equal(tab.qrUrl, 'http://lan:8080/app/table.html?t=' + token);
+        const jobs = Number((await c.query(
+            "SELECT count(*)::int AS n FROM print_job WHERE order_id = $1 AND doc_type = 'VISIT_QR'", [tab.orderId])).rows[0].n);
+        assert.equal(jobs, 1);
+        // ตั้ง publicBaseUrl แล้วลิงก์ใช้ที่อยู่นั้นแทน
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'publicBaseUrl','BRANCH','"https://suki.example"')`, [br]);
+        const tab2 = await openTable(c, br, await newTable(c, br, 'V2'), {}, STAFF, { origin: 'http://lan:8080' });
+        assert.match(tab2.qrUrl, /^https:\/\/suki\.example\/app\/table\.html\?t=/);
+    });
+});
+
+test('ปิดการพิมพ์อัตโนมัติ → ไม่มีงานพิมพ์ แต่ใบ QR ยังมี token', async () => {
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'autoPrintVisitQr','BRANCH','false')`, [br]);
+        const tab = await openTable(c, br, await newTable(c, br, 'V3'), {}, STAFF);
+        assert.equal(tab.printed, false);
+        const n = Number((await c.query("SELECT count(*)::int AS n FROM print_job WHERE order_id = $1", [tab.orderId])).rows[0].n);
+        assert.equal(n, 0);
+    });
+});
+
+test('แคชเชียร์สแกน: รับได้ทั้ง token และ URL เต็ม · ปิดสั่งผ่าน QR แล้วยังดูบิลได้', async () => {
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const tab = await openTable(c, br, await newTable(c, br, 'V4'), {}, STAFF, { origin: 'http://lan:8080' });
+        const token = (await c.query('SELECT qr_token FROM table_session WHERE order_id = $1', [tab.orderId])).rows[0].qr_token;
+        const a = await visitByToken(c, br, token);
+        const b = await visitByToken(c, br, tab.qrUrl);
+        assert.equal(a.t.order_id, tab.orderId);
+        assert.equal(b.t.order_id, tab.orderId);
+
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'allowTableQr','BRANCH','false')`, [br]);
+        await visitByToken(c, br, token);                                         // ดูบิลได้
+        await assert.rejects(visitByToken(c, br, token, { ordering: true }), (e) => e.status === 403);
+        await assert.rejects(visitByToken(c, br, 'x'.repeat(16)), (e) => e.status === 404);
+    });
+});
+
 test('ตารางใหม่ลง outbox และ qr_token ไม่ออกนอกร้าน', async () => {
     await inTx(async (c) => {
         const br = await branchOf(c);
@@ -179,7 +227,8 @@ test('ตารางใหม่ลง outbox และ qr_token ไม่อ�
         const rows = (await c.query('SELECT entity, entity_id, payload FROM outbox WHERE id > $1', [mark])).rows;
         const ents = new Set(rows.map((r) => r.entity));
         for (const e of ['dining_table', 'table_session', 'order_round', 'order_station_status']) assert.ok(ents.has(e), e);
-        assert.ok(rows.filter((r) => r.entity === 'dining_table').every((r) => r.payload.qr_token === undefined));
+        const sess = rows.filter((r) => r.entity === 'table_session');
+        assert.ok(sess.length && sess.every((r) => r.payload.qr_token === undefined));
         assert.ok(rows.some((r) => r.entity === 'order_station_status' && r.entity_id === `${tab.orderId}:1:KITCHEN`));
     });
 });

@@ -48,6 +48,9 @@
             <div class="page-subtitle" id="posSub">—</div>
         </div>
         <div class="section-actions">
+            <input class="sip-input rf-scan" id="scanVisit" autocomplete="off" aria-label="สแกนใบ QR ของลูกค้า"
+                   placeholder="สแกนใบ QR ของลูกค้าเพื่อปิดบิล"
+                   onkeydown="if(event.key==='Enter'&&this.value.trim()){location.href='tables.html?visit='+encodeURIComponent(this.value.trim());}">
             <a class="btn btn-outline" href="tables.html"><i data-lucide="layout-grid" class="icon-sm"></i> โต๊ะ</a>
             <a class="btn btn-outline" href="cashier.html"><i data-lucide="banknote" class="icon-sm"></i> คิวรอชำระ</a>
         </div>

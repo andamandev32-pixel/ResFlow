@@ -391,15 +391,14 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
     return { ok: true, status: newStatus };
 }
 
-/** ปิดโต๊ะของบิลนี้ + หมุน token ของ QR บนโต๊ะ (QR ที่ลูกค้าถ่ายไว้ใช้สั่งต่อไม่ได้) */
+/**
+ * ปิดการเข้าร้านของบิลนี้ — ใบ QR ของลูกค้าใช้ไม่ได้ตั้งแต่ตอนนี้
+ * (token อยู่ที่ table_session และค้นเฉพาะ session ที่ยังไม่ CLOSED)
+ */
 async function closeSession(c, orderId) {
-    const r = await c.query(
+    await c.query(
         `UPDATE table_session SET status = 'CLOSED', closed_at = now()
-          WHERE order_id = $1 AND status <> 'CLOSED' RETURNING table_id`, [orderId]);
-    for (const row of r.rows) {
-        await c.query('UPDATE dining_table SET qr_token = $2 WHERE id = $1',
-            [row.table_id, crypto.randomBytes(12).toString('base64url')]);
-    }
+          WHERE order_id = $1 AND status <> 'CLOSED'`, [orderId]);
 }
 
 async function settlePayment(c, branchId, order, opts, ctx) {

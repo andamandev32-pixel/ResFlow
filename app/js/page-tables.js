@@ -166,10 +166,12 @@ const TablesPage = {
         if (o.status === 'OPEN_TAB') {
             out.push(hasItems ? B('btn-outline', "cancel('VOIDED')", 'x', 'ยกเลิกบิล', 'ADMIN MANAGER')
                               : B('btn-outline', "cancel('CANCELLED')", 'x', 'ยกเลิกโต๊ะ'));
-            out.push(B('btn-outline', 'printQr()', 'qr-code', 'QR ให้ลูกค้า'));
+            out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
+            out.push(B('btn-outline', 'printQr()', 'qr-code', 'แสดง QR'));
             if (hasItems) out.push(B('btn-outline', "go('BILL_REQUESTED')", 'receipt', 'เรียกเก็บเงิน'));
             out.push(B('btn-primary', 'showOrder()', 'plus', 'สั่งเพิ่ม'));
         } else if (o.status === 'BILL_REQUESTED') {
+            out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
             out.push(B('btn-outline', "go('OPEN_TAB')", 'rotate-ccw', 'กลับไปสั่งเพิ่ม'));
             out.push(B('btn-primary', 'showCash()', 'banknote', 'รับเงินสด'));
         } else if (o.status === 'WAITING_CASH') {
@@ -185,8 +187,9 @@ const TablesPage = {
     async openTable() {
         const g = parseInt(document.getElementById('tGuests').value, 10) || null;
         try {
-            await CFStore.cmd('post', '/api/tables/' + encodeURIComponent(this.openId) + '/open', { guests: g, channel: 'STAFF' });
-            showToast('เปิดโต๊ะแล้ว', 'success');
+            const out = await CFStore.cmd('post', '/api/tables/' + encodeURIComponent(this.openId) + '/open', { guests: g, channel: 'STAFF' });
+            showToast(out.printed ? 'เปิดโต๊ะแล้ว · พิมพ์ใบ QR ให้ลูกค้าแล้ว'
+                                  : 'เปิดโต๊ะแล้ว — ยังไม่ได้พิมพ์ใบ QR กด "พิมพ์ใบ QR" เพื่อแจกลูกค้า', 'success', 5000);
             this.refreshDrawer();
         } catch (err) { showToast(err.message || 'เปิดโต๊ะไม่สำเร็จ', 'error', 4000); }
     },
@@ -209,6 +212,12 @@ const TablesPage = {
     showCash() {
         const t = this.table(this.openId);
         const o = CFStore.byId('orders', t.session.orderId);
+        if (!o || !(o.total > 0)) {
+            showToast('บิลนี้ยังไม่มีรายการ — ไม่มียอดให้รับเงิน', 'warning', 4000);
+            this.view = 'detail';
+            this.refreshDrawer();
+            return;
+        }
         this.view = 'cash';
         Drawer.setContent(`
             <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(o.total)}</b></div>
@@ -231,7 +240,11 @@ const TablesPage = {
         const o = CFStore.byId('orders', t.session.orderId);
         const recv = Number(document.getElementById('tRecv').value);
         if (!(recv >= o.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
-        if (o.status === 'BILL_REQUESTED') {
+        // สแกนใบ QR ตอนบิลยังเปิดอยู่ = ลูกค้ามาจ่ายเลย → เรียกเก็บเงินให้ในขั้นเดียว
+        if (o.status === 'OPEN_TAB') {
+            if (await CFOrders.transition(o.id, 'BILL_REQUESTED', {}) === false) return;
+        }
+        if (o.status === 'OPEN_TAB' || o.status === 'BILL_REQUESTED') {
             const ok = await CFOrders.transition(o.id, 'WAITING_CASH', {});
             if (ok === false) return;
         }
@@ -274,7 +287,33 @@ const TablesPage = {
         refreshIcons();
     },
 
-    /* ── QR ของมื้อนี้ ── */
+    /* ── ใบ QR ของการเข้าร้านครั้งนี้ ── */
+    async reprintQr() {
+        const t = this.table(this.openId);
+        try {
+            await CFApi.post('/api/tables/' + encodeURIComponent(t.id) + '/qr/print', {});
+            showToast('ส่งพิมพ์ใบ QR แล้ว — ใบเดิมยังใช้ได้', 'success');
+        } catch (err) { showToast(err.message || 'พิมพ์ไม่สำเร็จ — ใช้ "แสดง QR" แทน', 'error', 5000); }
+    },
+
+    /**
+     * แคชเชียร์สแกนใบ QR ของลูกค้า (เครื่องสแกน USB พิมพ์ URL แล้ว Enter)
+     * → เปิดโต๊ะของบิลนั้นที่หน้ารับเงิน
+     */
+    async scan(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return;
+        const m = s.match(/[?&]t=([^&#\s]+)/);
+        const token = m ? decodeURIComponent(m[1]) : s;
+        try {
+            const v = await CFApi.get('/api/visits/' + encodeURIComponent(token));
+            await CFStore.refresh();
+            this.open(v.tableId);
+            if (['OPEN_TAB', 'BILL_REQUESTED', 'WAITING_CASH'].includes(v.status)) this.showCash();
+            showToast(`โต๊ะ ${v.tableLabel} · บิล ${v.orderNo} · ฿${CFApp.money(v.total)}`, 'info', 4000);
+        } catch (err) { showToast(err.message || 'อ่านใบ QR ไม่ได้', 'error', 5000); }
+    },
+
     async printQr() {
         const t = this.table(this.openId);
         try {
@@ -288,8 +327,9 @@ const TablesPage = {
                 @media print{button{display:none}}</style></head><body>
                 <p>${shop}</p><h1>โต๊ะ ${CFApp.esc(q.label)}</h1>
                 <div class="qr">${q.svg}</div>
-                <p>สแกนเพื่อสั่งอาหารเพิ่มและดูรายการของโต๊ะ</p>
-                <p style="font-size:13px">ใช้ได้เฉพาะมื้อนี้ — ปิดโต๊ะแล้ว QR จะใช้ไม่ได้</p>
+                <p>บิล ${CFApp.esc(q.orderNo || '')} · สแกนเพื่อสั่งเพิ่มและดูบิล</p>
+                <p>ชำระเงิน: ยื่นใบนี้ที่แคชเชียร์</p>
+                <p style="font-size:13px">ใช้ได้เฉพาะการมาครั้งนี้ — ปิดบิลแล้วใช้ไม่ได้</p>
                 <button onclick="print()">พิมพ์</button></body></html>`);
             w.document.close();
         } catch (err) { showToast(err.message || 'สร้าง QR ไม่สำเร็จ', 'error', 4000); }
@@ -344,6 +384,9 @@ const TablesPage = {
         CFApp.boot({ page: 'tables' });
         this.render();
         CFStore.subscribe(() => this.render());
+        // หน้าอื่น (POS) ส่งใบที่สแกนมาให้เปิดต่อ
+        const v = new URLSearchParams(location.search).get('visit');
+        if (v) { history.replaceState(null, '', 'tables.html'); this.scan(v); }
     },
 };
 

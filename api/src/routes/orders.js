@@ -401,6 +401,42 @@ async function closeSession(c, orderId) {
           WHERE order_id = $1 AND status <> 'CLOSED'`, [orderId]);
 }
 
+/**
+ * การจ่ายสำเร็จ — ทางเดียวที่ทุกช่องทางของผู้ให้บริการใช้ (Beam QR · Beam Bolt)
+ * เดินบิลไปถึง PAID ด้วยผังสถานะเดิม แล้วให้ transition('PAID') ทำส่วนที่เหลือ
+ *   จ่ายก่อน → เข้าครัว · เปิดโต๊ะ → ปิดบิล ปิดใบ QR
+ * เรียกซ้ำได้ปลอดภัย (poller ถามซ้ำ / webhook มาซ้ำ) — บิลที่จ่ายแล้วคืน { already: true }
+ * ลูกค้าจ่ายช้าหลัง QR หมดเวลา (PAYMENT_TIMEOUT) ยังรับเงินได้ผ่าน PAYMENT_REVIEW — เงินเข้าแล้วห้ามทิ้ง
+ */
+const PAID_OR_LATER = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'];
+async function settlePaid(c, branchId, orderId, pay, ctx) {
+    const o = (await c.query('SELECT status, service_mode FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
+        [orderId, branchId])).rows[0];
+    if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
+    if (PAID_OR_LATER.includes(o.status)) return { already: true, status: o.status };
+
+    // หาเส้นทางจากสถานะตอนนี้ไปถึง PAID ตามผังของโหมดบิลนั้น
+    const via = { OPEN_TAB: 'BILL_REQUESTED', BILL_REQUESTED: 'WAITING_PAYMENT', PAYMENT_TIMEOUT: 'PAYMENT_REVIEW',
+                  PAYMENT_FAILED: 'WAITING_PAYMENT', ORDER_CONFIRMED: 'WAITING_PAYMENT' };
+    const path = [];
+    let cur = o.status;
+    for (let i = 0; i < 4 && !CFFlow.canGo(cur, 'PAID', o.service_mode); i++) {
+        const next = via[cur];
+        if (!next || !CFFlow.canGo(cur, next, o.service_mode)) {
+            throw new ApiError(409, `บิลอยู่ในสถานะ "${cur}" รับชำระไม่ได้ — ตรวจที่หน้าแคชเชียร์`);
+        }
+        path.push(next);
+        cur = next;
+    }
+    for (const st of path) {
+        await transition(c, branchId, orderId, st, { reason: 'รับชำระผ่าน ' + (pay.provider || pay.method) }, ctx);
+    }
+    return transition(c, branchId, orderId, 'PAID', {
+        method: pay.method, provider: pay.provider, providerRef: pay.ref, ref: pay.ref,
+        bank: pay.provider || null, received: pay.received,
+    }, ctx);
+}
+
 async function settlePayment(c, branchId, order, opts, ctx) {
     const amount = Number(order.total);
     const method = opts.method || order.payment_method || 'CASH';
@@ -448,6 +484,13 @@ async function settlePayment(c, branchId, order, opts, ctx) {
              opts.ref || null, opts.bank || null, ctx.actorUserId || 'SYSTEM',
              opts.override ? ctx.actorUserId : null, opts.override ? opts.reason : null]);
     }
+
+    // ผู้ให้บริการ (Beam) — เก็บ chargeId ไว้ใช้ตอนคืนเงิน · วิธีจ่ายจริงลงบิลด้วย (บัตร/QR/e-wallet)
+    if (opts.provider) {
+        await c.query('UPDATE payment SET provider = $2, provider_ref = $3, method = $4 WHERE id = $1',
+            [paymentId, opts.provider, opts.providerRef || null, method]);
+    }
+    await c.query('UPDATE cf_order SET payment_method = $2 WHERE id = $1', [order.id, method]);
 
     await audit(c, branchId, {
         eventType: opts.override ? 'PAYMENT_OVERRIDE'
@@ -705,8 +748,21 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             requirePerm(ctx, 'PAY_RECEIVE');
         }
 
-        const out = await tx((c) =>
-            transition(c, branchId(), req.params.id, to, req.body || {}, ctx));
+        const out = await tx(async (c) => {
+            // เปลี่ยนสถานะก่อน (ตรวจผังและเหตุผล) แล้วค่อยคืนเงินที่ Beam ในทรานแซกชันเดียวกัน
+            // Beam คืนไม่สำเร็จ → ทั้งก้อนย้อนกลับ บิลไม่เป็น REFUNDED ทั้งที่เงินยังไม่ได้คืน
+            // key ของการคืนผูกกับ payment — กดซ้ำหลังพังกลางทางไม่คืนเงินสองรอบ
+            const r = await transition(c, branchId(), req.params.id, to, req.body || {}, ctx);
+            if (to === 'REFUNDED') {
+                const refundId = await require('../payments').refundIfBeam(c, branchId(), req.params.id, (req.body || {}).reason);
+                if (refundId) {
+                    await audit(c, branchId(), { eventType: 'REFUND_PROVIDER', orderId: req.params.id,
+                        actorKind: ctx.actorKind, actorUserId: ctx.actorUserId, deviceId: ctx.deviceId, ip: ctx.ip,
+                        payload: { provider: 'BEAM', refundId } });
+                }
+            }
+            return r;
+        });
         publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
         return out;
     }));
@@ -829,10 +885,10 @@ function registerOrders(app, { pool, tx, query, branchId }) {
 
     return { context, requirePerm, requireKioskOrUser, handle,
              audit, touch, ApiError, businessDate, settingsOf, branchCode,
-             priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf };
+             priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, settlePaid };
 }
 
 module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
                    audit, touch, ApiError, businessDate, settingsOf, branchCode,
-                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData };
+                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid };

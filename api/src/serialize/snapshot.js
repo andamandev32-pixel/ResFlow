@@ -44,7 +44,7 @@ function toDevice(r, onlineCutoffMs) {
     const seen = r.last_seen_at ? new Date(r.last_seen_at).getTime() : 0;
     const online = seen > 0 && Date.now() - seen < onlineCutoffMs;
     return {
-        id: r.id, type: r.kind, name: r.name_th, ip: r.ip,
+        id: r.id, type: r.kind, name: r.name_th, ip: r.ip, boltPaired: !!r.bolt_connection_id,
         assignedStation: r.assigned_station, assignedCashier: r.assigned_cashier,
         lastSeen: iso(r.last_seen_at),
         status: online ? 'ONLINE' : 'OFFLINE',

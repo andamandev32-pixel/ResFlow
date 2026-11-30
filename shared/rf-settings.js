@@ -59,6 +59,15 @@
         cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH },
         cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: HQ_BRANCH },
 
+        /* ── ช่องทางชำระ (P3) ── Beam ปิดไว้จนกว่าร้านจะมีบัญชี · ตั้งรายเครื่องได้ (คีออสก์บางตัวไม่มีเครื่อง Bolt) */
+        payBeamQr:            { label: 'QR พร้อมเพย์ผ่าน Beam (ยืนยันเอง)', def: false, check: bool, layers: ALL },
+        payBoltCard:          { label: 'บัตร/e-wallet ที่เครื่อง Beam Bolt', def: false, check: bool, layers: ALL },
+        payStaticQr:          { label: 'QR พร้อมเพย์ของร้าน + ตรวจสลิป', def: true, check: bool, layers: ALL },
+        payCash:              { label: 'เงินสดที่เคาน์เตอร์', def: true, check: bool, layers: ALL },
+        // QR ของร้านเป็นทางสำรอง: ซ่อนเมื่อ Beam ใช้ได้ แสดงเมื่อ Beam ล่ม/เน็ตหลุด
+        staticQrOnlyWhenOffline: { label: 'ใช้ QR ของร้านเฉพาะตอน Beam ใช้ไม่ได้', def: true, check: bool, layers: HQ_BRANCH },
+        boltExpirySec:        { label: 'เวลารอแตะบัตรที่เครื่อง Bolt (วินาที)', def: 120, check: int(90, 600), layers: HQ_BRANCH },
+
         /* ── ครัว ── */
         kdsWarnMin:           { label: 'เตือนเมื่อรอเกิน (นาที)', def: 3, check: int(1, 120), layers: HQ_BRANCH },
         kdsDangerMin:         { label: 'แจ้งด่วนเมื่อรอเกิน (นาที)', def: 6, check: int(1, 240), layers: HQ_BRANCH },

@@ -60,6 +60,16 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
   - `cf-kiosk-core.js` / `cf-kiosk-art.js` ห้ามใช้ localStorage, fetch, ลิงก์ `.html` (อาร์ติแฟกต์ตรวจไว้)
   - แก้ไฟล์คีออสก์แล้วต้อง `python tools/build_kiosk_artifact.py`
 
+## ชำระเงิน (P3 · migration 007) — docs/PAYMENTS-BEAM.md
+- Beam (QR พร้อมเพย์ยืนยันเอง + Beam Bolt แทน EDC) ผ่าน `api/src/payments/` · HTTP ของ Beam อยู่ใน `beam-client.js` ที่เดียว
+- **การจ่ายสำเร็จผ่าน `settlePaid()` ใน `routes/orders.js` ทางเดียว** — เรียกซ้ำได้ (บิลจ่ายแล้วคืน already)
+- **สาขาถามสถานะเอง** (`payments/poller.js`) ไม่รอ webhook · webhook ใช้ผ่านคลาวด์ใน P6 (`verifyWebhook` พร้อมแล้ว)
+- เรียก Beam **นอกทรานแซกชัน** ตอนเริ่มเก็บเงิน (บันทึก charge → เรียก Beam → เก็บ ref) · ทุก POST/PATCH มี idempotency key
+- จำนวนเงินของ Beam เป็นสตางค์ — แปลงที่ `toSatang` / `fromSatang` เท่านั้น
+- คีย์ Beam อยู่ใน `.env` เท่านั้น ห้ามลงฐาน outbox log · `bolt_connection_id` และ `idempotency_key` เป็นคอลัมน์ลับของ outbox
+- คืนเงิน: เปลี่ยนสถานะก่อน แล้วสั่งคืนที่ Beam ในทรานแซกชันเดียวกัน (Beam ล้ม = ย้อนทั้งก้อน)
+- ไม่มีบัญชี Beam ใช้ `npm run fake-beam` · ตัวจำลองผ่าน ≠ ผ่าน Beam จริง
+
 ## สีและแบรนด์
 - **หน้าที่ลูกค้าเห็น** (kiosk, จอคิว, เมนูโต๊ะ) และหน้าเข้าสู่ระบบ ใช้สีร้านจาก `app/css/rf-brand.css` ไฟล์เดียว
   สุกี้ช้างเผือกเป็นโทนขาวแดง แดงหลัก `#D7210B` ดูดจากโลโก้ `app/img/brand/logo.png`

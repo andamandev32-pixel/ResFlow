@@ -181,6 +181,8 @@ registerDevices(app, { query, branchId: () => BRANCH_ID, helpers });
 registerDisplay(app, { query, branchId: () => BRANCH_ID, helpers });
 const { registerTables } = require('./routes/tables');
 registerTables(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+const { registerCharges } = require('./routes/charges');
+registerCharges(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 
 /* ══════════════════════════════════════════════════════════════════ */
 
@@ -192,6 +194,15 @@ async function start() {
     const port = parseInt(process.env.PORT || '8080', 10);
     const host = process.env.HOST || '0.0.0.0';
     await app.listen({ port, host });
+
+    // ถามสถานะการจ่ายจาก Beam (เครื่องสาขาเป็นฝ่ายถาม — ไม่รอ webhook)
+    const { startPaymentPoller } = require('./payments/poller');
+    startPaymentPoller({ pool, tx }, () => BRANCH_ID, {
+        publish, onError: (err) => app.log.warn(`[beam] ถามสถานะไม่สำเร็จ: ${err.message}`),
+    });
+    if (!require('./payments/beam-client').configured()) {
+        app.log.info('ยังไม่ได้ตั้งค่าบัญชี Beam (RF_BEAM_MERCHANT_ID / RF_BEAM_API_KEY) — ใช้ได้เฉพาะเงินสดและ QR ของร้าน');
+    }
 
     // ตัวเดินคิวพิมพ์ — เริ่มหลังรู้สาขาแล้วเท่านั้น
     startWorker(pool, () => BRANCH_ID, {

@@ -1,5 +1,5 @@
 /* ============================================================
-   CafeFlow — KIOSK (§9, §35)
+   ResFlow — KIOSK (§9, §35)
    ------------------------------------------------------------
    จอสัมผัสยืนกด 21–32 นิ้ว Full HD
      ผืนผ้าใบ 1080×1920 (แนวตั้ง) / 1920×1080 (แนวนอน)
@@ -23,7 +23,7 @@
 html { height: 100%; }
 body.cf-kiosk {
     margin: 0; height: 100dvh; overflow: hidden;
-    background: #14171A;
+    background: var(--rf-letterbox, #14171A);
     font-family: var(--font-main);
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none; user-select: none;
@@ -56,7 +56,7 @@ body.cfk-landscape #cfkStage { width: 100vw; height: 100dvh;
 /* กรอบจำลองเมื่อดูบนจอคอม — outline ไม่ใช่ box-shadow */
 body.cfk-frame.cfk-portrait #cfkStage {
     border-radius: calc(var(--u) * 1.6);
-    outline: 8px solid #23282D;
+    outline: 8px solid var(--rf-frame, #23282D);
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -132,7 +132,8 @@ body.cfk-frame.cfk-portrait #cfkStage {
 }
 .cfk-note .cfk-ic { width: calc(var(--u) * 1.8); height: calc(var(--u) * 1.8); flex-shrink: 0; }
 .cfk-note-warn { background: var(--brand-amber-50); border-color: #FDE68A; color: #8A6400; }
-.cfk-note-ok   { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); }
+/* สถานะสำเร็จใช้เขียวเสมอ ไม่ตามสีแบรนด์ — ร้านที่แบรนด์เป็นแดงจะได้ไม่อ่านเป็น "ผิดพลาด" */
+.cfk-note-ok   { background: var(--status-success-soft); border-color: var(--rf-ok-border, #CDEBD9); color: var(--status-success-strong); }
 
 /* ══════════════════════════════════════════════════════════
    รูปภาพสินค้า
@@ -159,22 +160,39 @@ body.cfk-noart .cfk-media { display: none; }
 body.cfk-portrait  .cfk-attract { grid-template-rows: 1fr auto; }
 body.cfk-landscape .cfk-attract { grid-template-columns: 1fr 1fr; align-items: center; }
 
-.cfk-attract-strip { height: 5px; background: linear-gradient(90deg,
-    var(--primary) 0%, var(--primary) 55%, var(--blue) 55%, var(--blue) 100%); }
+/* แถบสีแบรนด์ครึ่งบน — โลโก้วางคร่อมขอบล่างของแถบ
+   แนวนอน: ครึ่งซ้ายเป็นแดงทั้งผืน ข้อความกับปุ่มกลับสีเป็นขาว */
+.cfk-attract-hero {
+    position: absolute; top: 0; left: 0; right: 0; height: 42%;
+    background: var(--primary);
+}
+body.cfk-landscape .cfk-attract-mid  { align-self: stretch; }
+body.cfk-landscape .cfk-attract-hero { height: 100%; }
+body.cfk-landscape .cfk-attract-sub  { color: #fff; }
+body.cfk-landscape .cfk-attract-cta  { background: #fff; color: var(--primary-dark); }
 
 .cfk-attract-mid {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: calc(var(--u) * 1.6); padding: var(--pad);
 }
-.cfk-attract-mark {
-    width: calc(var(--u) * 11); height: calc(var(--u) * 11);
-    border-radius: calc(var(--u) * 2.4); background: var(--primary);
-    display: grid; place-items: center;
+.cfk-attract-logo {
+    position: relative;
+    width: calc(var(--u) * 36); aspect-ratio: 1; border-radius: 50%;
+    background: #fff; display: grid; place-items: center; overflow: hidden;
+    border: calc(var(--u) * .8) solid #fff;
 }
-.cfk-attract-mark svg { width: 56%; height: 56%; }
-.cfk-attract-shop { font-size: calc(var(--u) * 4.4); font-weight: 700; color: #111; line-height: 1.15; }
-.cfk-attract-sub  { font-size: calc(var(--u) * 1.8); color: var(--text-muted); }
+.cfk-attract-logo img { width: 92%; height: 92%; object-fit: contain; }
+.cfk-attract-logo-text { display: none; }
+/* ไม่มีไฟล์โลโก้ → ชื่อร้านตัวใหญ่สีแบรนด์แทน */
+.cfk-attract-logo.is-nologo img { display: none; }
+.cfk-attract-logo.is-nologo .cfk-attract-logo-text {
+    display: block; padding: calc(var(--u) * 2);
+    font-size: calc(var(--u) * 4.4); font-weight: 700; line-height: 1.15;
+    color: var(--primary-dark);
+}
+.cfk-attract-sub  { position: relative; font-size: calc(var(--u) * 2); color: var(--text-secondary); }
 .cfk-attract-cta {
+    position: relative;
     margin-top: calc(var(--u) * 1.4);
     padding: calc(var(--u) * 1.8) calc(var(--u) * 4);
     background: var(--primary); color: #fff; border-radius: 999px;
@@ -537,7 +555,7 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     display: grid; place-items: center;
 }
 .cfk-done-ico .cfk-ic { width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); }
-.cfk-done-ico.ok   { background: var(--primary-bg); color: var(--primary-dark); }
+.cfk-done-ico.ok   { background: var(--status-success-soft); color: var(--status-success-strong); }
 .cfk-done-ico.warn { background: var(--brand-amber-50); color: #8A6400; }
 .cfk-done-label { font-size: calc(var(--u) * 1.8); color: var(--text-muted); }
 .cfk-done-no {
@@ -600,7 +618,7 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 }
 .cf-kiosk-gate-card::before {
     content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-    background: linear-gradient(90deg, #06C755 0%, #06C755 55%, #3579EA 55%, #3579EA 100%);
+    background: linear-gradient(90deg, var(--primary) 0%, var(--primary) 55%, var(--blue) 55%, var(--blue) 100%);
 }
 .cf-kiosk-gate-card h2 { font-size: 22px; font-weight: 700; color: #111; margin: 0 0 4px; }
 .cf-kiosk-gate-card p  { font-size: 14px; color: var(--text-muted); margin: 0 0 18px; }
@@ -617,7 +635,7 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     background: var(--surface-1); color: var(--text-muted);
     border: 0.8px solid var(--brand-border); white-space: nowrap;
 }
-.cf-gate-chip.ok { background: var(--primary-bg); color: var(--primary-dark); border-color: var(--primary-border); }
+.cf-gate-chip.ok { background: var(--status-success-soft); border-color: var(--rf-ok-border, #CDEBD9); color: var(--status-success-strong); }
 .cf-kiosk-gate-link {
     display: block; margin-top: 16px; text-align: center;
     font-size: 13px; color: var(--text-muted); text-decoration: none;
@@ -776,8 +794,8 @@ body.cfk-landscape .cfk-paygrid.has-cam {
 .cfk-cam-aim i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
 .cfk-cam-aim i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
 .cfk-cam-aim i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
-.cfk-cam.is-found { border-color: var(--primary); }
-.cfk-cam.is-found .cfk-cam-aim i { border-color: var(--primary); }
+.cfk-cam.is-found { border-color: var(--status-success); }
+.cfk-cam.is-found .cfk-cam-aim i { border-color: var(--status-success); }
 .cfk-cam:not([data-state="scan"]) .cfk-cam-aim { display: none; }
 
 .cfk-cam-msg {

@@ -3,7 +3,7 @@ node_modules/
 .env.local
 *.log
 
-# ผลลัพธ์ที่ generate ได้ — dist/cafeflow-kiosk.html สร้างใหม่ด้วยสคริปต์ได้เสมอ
+# ผลลัพธ์ที่ generate ได้ — dist/resflow-kiosk.html สร้างใหม่ด้วยสคริปต์ได้เสมอ
 .playwright-mcp/
 
 # ข้อมูลจริง ห้ามขึ้น repo เด็ดขาด

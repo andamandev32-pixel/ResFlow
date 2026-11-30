@@ -1,5 +1,5 @@
 /**
- * CafeFlow — เส้นทางเขียนของออเดอร์ (§7, §8, §11, §21)
+ * ResFlow — เส้นทางเขียนของออเดอร์ (§7, §8, §11, §21)
  * ══════════════════════════════════════════════════════════════════
  * เซิร์ฟเวอร์เป็นผู้ตัดสินทุกอย่าง:
  *   · ราคา — คิดใหม่จากฐานเสมอ ไม่เชื่อตัวเลขที่ client ส่งมา
@@ -18,6 +18,7 @@ const { CFFlow } = require(path.join(SHARED, 'cf-flow.js'));
 const { CFPricing } = require(path.join(SHARED, 'cf-pricing.js'));
 const { CFRulesCore } = require(path.join(SHARED, 'cf-rules.js'));
 const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
+const { CF_STATIONS } = require(path.join(SHARED, 'cf-consts.js'));
 
 const { publish } = require('./stream');
 const { currentUser } = require('./auth');
@@ -413,8 +414,7 @@ async function queueKitchenSlip(c, branchId, order, station) {
         const items = await itemsForStation(c, order.id, station);
         if (!items.length) return null;
 
-        const label = { BAR: 'บาร์เครื่องดื่ม', KITCHEN: 'ครัวอาหาร',
-                        BAKERY: 'เบเกอรี่', DESSERT: 'ของหวาน' }[station] || station;
+        const label = (CF_STATIONS[station] && CF_STATIONS[station].label) || station;
         const doc = kitchenSlip({ order, items, station, stationLabel: label, width });
         const payload = escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height });
 

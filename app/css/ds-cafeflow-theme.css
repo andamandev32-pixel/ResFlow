@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap');
 
 /* ============================================================
-   CafeFlow — THEME: AndamanTech ServiceFlow
+   ResFlow — THEME: AndamanTech ServiceFlow
    ------------------------------------------------------------
    ทับ MediCore design system ให้เป็นภาษาเดียวกับ ServiceFlow
    (https://serviceflow-alpha.vercel.app) ซึ่งเป็นผลิตภัณฑ์พี่น้อง
@@ -160,7 +160,7 @@
    วางไว้ใน navbar (ไม่ใช่ body) เพื่อไม่ให้กระทบ layout แม้แต่พิกเซลเดียว */
 .mc-navbar::after {
     content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-    background: linear-gradient(90deg, #06C755 0%, #06C755 55%, #3579EA 55%, #3579EA 100%);
+    background: linear-gradient(90deg, var(--primary) 0%, var(--primary) 55%, var(--blue) 55%, var(--blue) 100%);
 }
 
 .mc-logo-mark   { background: var(--primary); border-radius: 10px; box-shadow: none; }
@@ -361,7 +361,7 @@
 /* แถบไล่สีบนขอบการ์ด — เหมือนหน้า login ของ ServiceFlow เป๊ะ */
 .login-card::before {
     content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-    background: linear-gradient(90deg, #06C755 0%, #06C755 55%, #3579EA 55%, #3579EA 100%);
+    background: linear-gradient(90deg, var(--primary) 0%, var(--primary) 55%, var(--blue) 55%, var(--blue) 100%);
 }
 .login-logo-mark  { background: var(--primary); box-shadow: none; border-radius: 10px; }
 .login-logo-text h1 { color: #111; font-size: 22px; }

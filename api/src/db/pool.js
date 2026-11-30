@@ -1,5 +1,5 @@
 /**
- * CafeFlow — การเชื่อมต่อฐานข้อมูล
+ * ResFlow — การเชื่อมต่อฐานข้อมูล
  *
  * ทุก write ต้องผ่าน tx() เพื่อให้ "ข้อมูล + audit + change_log + outbox"
  * ลงพร้อมกันหรือไม่ลงเลย — ถ้าแยกกันเมื่อไหร่ audit จะโกหก
@@ -13,9 +13,9 @@ loadEnv();
 const pool = new Pool({
     host: process.env.PGHOST || '127.0.0.1',
     port: parseInt(process.env.PGPORT || '5433', 10),
-    database: process.env.PGDATABASE || 'cafeflow',
-    user: process.env.PGUSER || 'cafeflow',
-    password: process.env.PGPASSWORD || 'cafeflow_dev',
+    database: process.env.PGDATABASE || 'resflow',
+    user: process.env.PGUSER || 'resflow',
+    password: process.env.PGPASSWORD || 'resflow_dev',
     max: 10,
     idleTimeoutMillis: 30000,
     // ร้านอยู่ไทย — ให้ทุก session ตัดวันตามเวลาไทย ไม่ใช่ UTC

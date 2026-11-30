@@ -1,0 +1,42 @@
+# ResFlow — กติกาของ project
+
+ResFlow คือแพลตฟอร์มร้านอาหารหลายสาขา แยกมาจาก cafeflow ร้านแรกที่ใช้คือ **สุกี้ช้างเผือก** (ร้านสุกี้ในห้าง)
+สะกดชื่อ **ResFlow** ทุกที่ที่คนเห็น ส่วนชื่อทางเทคนิคใช้ตัวเล็ก `resflow`
+
+- แผนหลักคือ `docs/PLAN.md` ทำทีละเฟส P0→P7 และอัปเดตตารางสถานะใน `README.md` เมื่อจบเฟส
+- เอกสารเดิมของ cafeflow อยู่ที่ `docs/reference/` ใช้อ้างอิงเท่านั้น ไม่ใช่สเปกของ ResFlow
+- สถาปัตยกรรม: สาขามีเครื่องแม่ข่าย (api + PostgreSQL) ทำงานบน LAN ได้แม้ไม่มีเน็ต + คลาวด์ HQ
+  - **ทุกข้อมูลมีเจ้าของเดียว**: สาขาเป็นเจ้าของการขาย (ส่งขึ้นอย่างเดียว) HQ เป็นเจ้าของเมนูกลาง โปร แต้ม ค่าตั้งกลาง (ส่งลงอย่างเดียว)
+  - สาขาเป็นฝ่ายเชื่อมต่อออกไปหา HQ เสมอ ห้ามออกแบบให้ HQ ยิงเข้าสาขา
+- รูปแบบบริการตั้งต่อสาขา: `PAY_FIRST` (จ่ายก่อนเข้าครัว) และ `OPEN_TABLE` (เปิดโต๊ะ สั่งหลายรอบ จ่ายตอนปิด)
+
+## โค้ด
+- api: Node 22 CommonJS, Fastify 5, raw SQL ผ่าน `api/src/db/pool.js` ห้ามใส่ `"type": "module"` และห้ามเพิ่ม ORM/bundler
+- ไฟล์ `cf-*` ยกมาจาก cafeflow ให้คงชื่อเดิม ของใหม่ใช้ prefix `rf-`
+  ถ้าแก้บั๊กในไฟล์ `cf-*` ให้แจ้งผู้ใช้ว่าควรแก้ที่ cafeflow (และ smartcheckout ถ้ามีไฟล์เดียวกัน) ด้วย
+- `shared/` เป็นตรรกะบริสุทธิ์ (UMD) ใช้ทั้งเบราว์เซอร์ เซิร์ฟเวอร์ และอาร์ติแฟกต์คีออสก์ — ห้ามอ้าง window/document/fetch/localStorage/process
+- สถานีผลิตและหมวดเครื่องดื่มประกาศที่เดียวใน `shared/cf-consts.js` (`CF_STATIONS`, `CF_DRINK_CATEGORIES`, `CF_CATEGORY_STATION`)
+  ห้าม hard-code รหัสหมวดหรือสถานีในหน้าเว็บ/route อีก · เพิ่มสถานีต้องแก้ CHECK ในฐานด้วย migration ใหม่
+- migration ที่รันแล้วห้ามแก้ — สร้างไฟล์ใหม่ และไม่ต้องใส่ BEGIN/COMMIT (`migrate.js` ครอบให้)
+- env ใช้ prefix `RF_` · DB `resflow` พอร์ต 5435 (กันชนกับ cafeflow 5433 และ smartcheckout 5434)
+- ราคาเป็น sparse map: คีย์ที่ไม่มี = ไม่ขายแบบนั้น ไม่ใช่ราคา 0
+- กติกาหน้าเว็บที่ยกมาจาก cafeflow อยู่ใน `app/README.md` — ที่พลาดบ่อย:
+  - `design-system-2/` ห้ามแก้แม้แต่ไบต์เดียว
+  - `cf-kiosk.css` ห้ามมี `@media (max-width:…)`
+  - `cf-kiosk-core.js` / `cf-kiosk-art.js` ห้ามใช้ localStorage, fetch, ลิงก์ `.html` (อาร์ติแฟกต์ตรวจไว้)
+  - แก้ไฟล์คีออสก์แล้วต้อง `python tools/build_kiosk_artifact.py`
+
+## สีและแบรนด์
+- **หน้าที่ลูกค้าเห็น** (kiosk, จอคิว, เมนูโต๊ะ) และหน้าเข้าสู่ระบบ ใช้สีร้านจาก `app/css/rf-brand.css` ไฟล์เดียว
+  สุกี้ช้างเผือกเป็นโทนขาวแดง แดงหลัก `#D7210B` ดูดจากโลโก้ `app/img/brand/logo.png`
+- **หน้า back-office** ยังใช้ AndamanTech (`ds-cafeflow-theme.css`) — ไม่โหลด `rf-brand.css`
+- สีสถานะต้องคงความหมาย: สำเร็จ = เขียว (`--status-success*`) แม้แบรนด์จะเป็นแดง ห้ามใช้ `--primary` กับสถานะ "สำเร็จ/พร้อม"
+- ฟอนต์ Anuphan · ไม่มีเงา · ไอคอน Lucide ห้าม emoji · ข้อความภาษาไทยสั้นตรง (ภาษาที่สองคืออังกฤษ)
+
+## ตรวจก่อน commit
+```bash
+cd api && npm test
+python tools/build_kiosk_artifact.py --check
+diff -r design-system/design-system design-system-2      # ต้องเงียบ
+```
+ถ้าแตะ migration หรือ route: `docker compose up -d db` → `npm run migrate && npm run seed` → ลองสร้างออเดอร์จริงหนึ่งใบ

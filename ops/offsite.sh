@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════
-# CafeFlow — คัดลอกไฟล์สำรองออกนอกเครื่อง
+# ResFlow — คัดลอกไฟล์สำรองออกนอกเครื่อง
 #
 # ไฟล์สำรองที่อยู่ในเครื่องเดียวกับฐานข้อมูล ช่วยตอน "ลบข้อมูลผิด" ได้
 # แต่ช่วยตอน "ไฟไหม้ / เครื่องหาย / SSD พัง" ไม่ได้เลย
 #
-#   ops/offsite.sh /d/cafeflow-backup        คัดลอกไป USB หรือ NAS ที่ mount ไว้
-#   ops/offsite.sh rclone:gdrive:cafeflow    คัดลอกขึ้นคลาวด์ผ่าน rclone
-#   ops/offsite.sh --check /d/cafeflow-backup  ตรวจว่าปลายทางมีครบและไฟล์ไม่เพี้ยน
+#   ops/offsite.sh /d/resflow-backup        คัดลอกไป USB หรือ NAS ที่ mount ไว้
+#   ops/offsite.sh rclone:gdrive:resflow    คัดลอกขึ้นคลาวด์ผ่าน rclone
+#   ops/offsite.sh --check /d/resflow-backup  ตรวจว่าปลายทางมีครบและไฟล์ไม่เพี้ยน
 #
-# ตั้งค่าไว้ล่วงหน้าได้ที่ CF_OFFSITE ใน .env แล้วเรียกเปล่า ๆ
+# ตั้งค่าไว้ล่วงหน้าได้ที่ RF_OFFSITE ใน .env แล้วเรียกเปล่า ๆ
 #
 # ★ ตรวจ checksum ที่ปลายทางเสมอ — การคัดลอกที่ "ดูเหมือนสำเร็จ" แต่ไฟล์เสีย
 #   เกิดได้จริงกับ USB ที่ใกล้พัง และจะรู้ตัวก็ตอนต้องใช้ ซึ่งสายไปแล้ว
@@ -20,8 +20,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 [ -f .env ] && set -a && . ./.env && set +a || true
 
-SRC_DIR="${CF_BACKUP_DIR:-$ROOT/backup}"
-KEEP="${CF_OFFSITE_KEEP:-30}"
+SRC_DIR="${RF_BACKUP_DIR:-$ROOT/backup}"
+KEEP="${RF_OFFSITE_KEEP:-30}"
 
 CHECK_ONLY=0
 DEST=""
@@ -31,21 +31,21 @@ for arg in "$@"; do
         *) DEST="$arg" ;;
     esac
 done
-[ -z "$DEST" ] && DEST="${CF_OFFSITE:-}"
+[ -z "$DEST" ] && DEST="${RF_OFFSITE:-}"
 
 if [ -z "$DEST" ]; then
     cat >&2 <<'MSG'
 !! ยังไม่ได้ระบุปลายทาง
 
-   ops/offsite.sh /d/cafeflow-backup          USB หรือ NAS
-   ops/offsite.sh rclone:gdrive:cafeflow      คลาวด์ผ่าน rclone
+   ops/offsite.sh /d/resflow-backup          USB หรือ NAS
+   ops/offsite.sh rclone:gdrive:resflow      คลาวด์ผ่าน rclone
 
-   หรือใส่ CF_OFFSITE=... ไว้ใน .env แล้วเรียกเปล่า ๆ
+   หรือใส่ RF_OFFSITE=... ไว้ใน .env แล้วเรียกเปล่า ๆ
 MSG
     exit 2
 fi
 
-files() { ls -1t "$SRC_DIR"/cafeflow-*.dump 2>/dev/null || true; }
+files() { ls -1t "$SRC_DIR"/resflow-*.dump 2>/dev/null || true; }
 [ -z "$(files)" ] && { echo "!! ไม่มีไฟล์สำรองใน $SRC_DIR — รัน ops/backup.sh ก่อน" >&2; exit 1; }
 
 sum_of() {
@@ -61,16 +61,16 @@ if [[ "$DEST" == rclone:* ]]; then
     if [ "$CHECK_ONLY" = 1 ]; then
         echo "ตรวจปลายทาง $REMOTE"
         # rclone check เทียบ checksum ให้เอง ไม่ใช่แค่เทียบขนาดไฟล์
-        rclone check "$SRC_DIR" "$REMOTE" --include 'cafeflow-*.dump*' --one-way
+        rclone check "$SRC_DIR" "$REMOTE" --include 'resflow-*.dump*' --one-way
         echo "   ✓ ปลายทางมีครบและตรงกับต้นทาง"
         exit 0
     fi
 
     echo "คัดลอกขึ้น $REMOTE"
-    rclone copy "$SRC_DIR" "$REMOTE" --include 'cafeflow-*.dump*' --progress
-    rclone check "$SRC_DIR" "$REMOTE" --include 'cafeflow-*.dump*' --one-way
+    rclone copy "$SRC_DIR" "$REMOTE" --include 'resflow-*.dump*' --progress
+    rclone check "$SRC_DIR" "$REMOTE" --include 'resflow-*.dump*' --one-way
     echo "   ✓ ตรวจแล้วตรงกับต้นทาง"
-    rclone delete "$REMOTE" --include 'cafeflow-*.dump*' --min-age "${KEEP}d" || true
+    rclone delete "$REMOTE" --include 'resflow-*.dump*' --min-age "${KEEP}d" || true
     exit 0
 fi
 
@@ -130,7 +130,7 @@ done <<< "$(files)"
 echo "   คัดลอกใหม่ $copied ไฟล์ · มีอยู่แล้ว $skipped ไฟล์"
 
 # ลบของเก่าที่ปลายทาง
-old=$(find "$DEST" -name 'cafeflow-*.dump' -mtime "+$KEEP" -print -delete 2>/dev/null | wc -l || echo 0)
+old=$(find "$DEST" -name 'resflow-*.dump' -mtime "+$KEEP" -print -delete 2>/dev/null | wc -l || echo 0)
 [ "$old" -gt 0 ] && echo "   ลบไฟล์เก่าที่ปลายทาง $old ไฟล์"
 
-echo "เสร็จ — ปลายทางมี $(ls -1 "$DEST"/cafeflow-*.dump 2>/dev/null | wc -l) ไฟล์"
+echo "เสร็จ — ปลายทางมี $(ls -1 "$DEST"/resflow-*.dump 2>/dev/null | wc -l) ไฟล์"

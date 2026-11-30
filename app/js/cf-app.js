@@ -1,5 +1,5 @@
 /**
- * CafeFlow — APP SHELL
+ * ResFlow — APP SHELL
  * ------------------------------------------------------------
  * ของที่ทุกหน้าใช้ร่วมกัน: boot, role gate ในเนื้อหน้า, formatter, esc
  */
@@ -88,7 +88,7 @@ const CFApp = {
 
     /** สีชิปประจำสถานี — ให้จำได้ด้วยสายตาทั้งแอป */
     stationChip(st) {
-        const cls = { BAR: 'sip-chip-progress', KITCHEN: 'sip-chip-active', BAKERY: 'sip-chip-amber', DESSERT: 'sip-chip-ack' }[st] || 'sip-chip-muted';
+        const cls = { BAR: 'sip-chip-progress', KITCHEN: 'sip-chip-active', PREP: 'sip-chip-amber', DESSERT: 'sip-chip-ack' }[st] || 'sip-chip-muted';
         return `<span class="sip-chip ${cls}">${this.stationLabel(st)}</span>`;
     },
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════
-# CafeFlow — สำรองฐานข้อมูล
+# ResFlow — สำรองฐานข้อมูล
 #
 # ใช้ pg_dump "จากใน container" เสมอ เพื่อให้เวอร์ชันของ pg_dump ตรงกับ
 # เวอร์ชันของเซิร์ฟเวอร์เป๊ะ — pg_dump รุ่นเก่ากว่าฐานจะปฏิเสธงานทันที
@@ -17,15 +17,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-CONTAINER="${CF_DB_CONTAINER:-cafeflow-db}"
-DB="${PGDATABASE:-cafeflow}"
-USER="${PGUSER:-cafeflow}"
-OUT_DIR="${CF_BACKUP_DIR:-$ROOT/backup}"
-KEEP_DAYS="${CF_BACKUP_KEEP_DAYS:-14}"
+CONTAINER="${RF_DB_CONTAINER:-resflow-db}"
+DB="${PGDATABASE:-resflow}"
+USER="${PGUSER:-resflow}"
+OUT_DIR="${RF_BACKUP_DIR:-$ROOT/backup}"
+KEEP_DAYS="${RF_BACKUP_KEEP_DAYS:-14}"
 
 mkdir -p "$OUT_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-FILE="$OUT_DIR/cafeflow-$STAMP.dump"
+FILE="$OUT_DIR/resflow-$STAMP.dump"
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
     echo "!! ไม่พบ container '$CONTAINER' ที่กำลังทำงาน" >&2
@@ -59,12 +59,12 @@ echo "   ขนาด $(( SIZE / 1024 )) KB · จำนวนแถว:"
 sed 's/^/     /' "$FILE.counts"
 
 # ── ลบไฟล์เก่า ──
-find "$OUT_DIR" -name 'cafeflow-*.dump' -mtime "+$KEEP_DAYS" -print -delete 2>/dev/null \
+find "$OUT_DIR" -name 'resflow-*.dump' -mtime "+$KEEP_DAYS" -print -delete 2>/dev/null \
     | sed 's/^/   ลบไฟล์เก่า /' || true
 
 # ── พิสูจน์ว่าไฟล์กู้ได้จริง ──
 if [ "${1:-}" = "--verify" ]; then
-    SCRATCH="cafeflow_verify_$$"
+    SCRATCH="resflow_verify_$$"
     echo "   ตรวจสอบด้วยการกู้ลงฐานชั่วคราว $SCRATCH"
     docker exec "$CONTAINER" psql -U "$USER" -d postgres -q -c "CREATE DATABASE $SCRATCH;"
     # ทิ้งฐานชั่วคราวเสมอ แม้สคริปต์จะล้มกลางคัน

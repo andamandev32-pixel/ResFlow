@@ -1,12 +1,12 @@
-# CafeFlow — หน้าตัวอย่างการทำงาน
+# ResFlow — หน้าตัวอย่างการทำงาน
 
 หน้าจอ 9 หน้า (พนักงาน 7 + คีออสก์ลูกค้า 1 + จอแสดงคิว 1) ที่ทำงานเชื่อมกันจริง สร้างบน `design-system-2/`
-ตามสเปก [`CafeFlow_System_Design_AndamanTech.md`](../CafeFlow_System_Design_AndamanTech.md)
+ตามสเปกเดิมของ cafeflow [`docs/reference/cafeflow-system-design.md`](../docs/reference/cafeflow-system-design.md) (แผนของ ResFlow อยู่ที่ [`docs/PLAN.md`](../docs/PLAN.md))
 เมนูถอดจากป้ายหน้าร้านจริง
 
 > **หน้าชุดนี้ทำงานได้สองโหมด** เลือกอัตโนมัติจากคนที่เสิร์ฟมัน (ดู `js/cf-config.js`)
 > · **`local`** — ข้อมูลอยู่ใน `localStorage` เครื่องนี้ ใช้สำหรับเดโม เปิดด้วย static server ก็ได้
-> · **`api`** — ข้อมูลจริงอยู่ที่เซิร์ฟเวอร์ในร้าน (PostgreSQL) เปิดผ่าน `cafeflow-api`
+> · **`api`** — ข้อมูลจริงอยู่ที่เซิร์ฟเวอร์ในร้าน (PostgreSQL) เปิดผ่าน `resflow-api`
 >   ดูวิธีติดตั้งและดูแลที่ [`../ops/README.md`](../ops/README.md)
 
 > **`design-system-2/` ไม่ถูกแก้แม้แต่ไบต์เดียว** — หน้าตาแบบ ServiceFlow มาจาก
@@ -25,7 +25,7 @@
 ## เปิดใช้งาน
 
 ```bash
-cd cafeflow
+cd resflow
 python -m http.server 8777
 ```
 แล้วเปิด <http://localhost:8777/app/login.html>
@@ -113,14 +113,14 @@ app/
     ├── cf-print.js     drawer จำลองกระดาษ + สั่งพิมพ์
     ├── cf-docs.js      ใบเสร็จ / สลิปครัว / ใบปิดรอบ
     ├── cf-export.js    CSV §28
-    ├── cf-nav.js       เมนูและไอคอนของ CafeFlow
+    ├── cf-nav.js       เมนูและไอคอนของ ResFlow
     ├── cf-app.js       boot · role gate · formatter · CFRules (กฎตัวเลือก §11)
     ├── cf-kiosk-art.js  ภาพวาดสินค้า 13 แบบ (SVG sprite) + ไอคอน UI
     ├── cf-kiosk-core.js router + ทุกหน้าจอของคีออสก์  ← อาร์ติแฟกต์กินไฟล์นี้ตรง ๆ
     └── page-*.js       ตรรกะของแต่ละหน้า
 
 tools/                  สร้างอาร์ติแฟกต์ไฟล์เดียว
-dist/cafeflow-kiosk.html  ผลลัพธ์ (generated — อย่าแก้มือ)
+dist/resflow-kiosk.html  ผลลัพธ์ (generated — อย่าแก้มือ)
 ```
 
 ### ลำดับการโหลดที่ห้ามสลับ
@@ -221,7 +221,7 @@ JS — `cf-nav.js` ต้องอยู่**หลัง** `ds-navbar.js` แ�
 ## อาร์ติแฟกต์ไฟล์เดียว
 
 ```bash
-python tools/build_kiosk_artifact.py           # สร้าง dist/cafeflow-kiosk.html
+python tools/build_kiosk_artifact.py           # สร้าง dist/resflow-kiosk.html
 python tools/build_kiosk_artifact.py --check   # เทียบว่ายังตรงกับซอร์สไหม
 ```
 อ่านไฟล์ชุดเดียวกับที่เว็บแอปใช้ แล้วต่อเป็นไฟล์เดียว — เขียนมือแยกอีกชุดแปลว่าพอแก้ราคา

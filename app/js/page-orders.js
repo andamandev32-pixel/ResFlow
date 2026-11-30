@@ -1,4 +1,4 @@
-/** CafeFlow — จัดการออเดอร์ (3-pane) */
+/** ResFlow — จัดการออเดอร์ (3-pane) */
 const OrdersPage = {
 
     state: { filter: 'all', q: '', group: 'recent', selectedId: null, tab: 'items', slipStation: null },

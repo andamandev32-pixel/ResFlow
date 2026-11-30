@@ -1,5 +1,5 @@
 /**
- * CafeFlow — เมนูและสินค้า (§10, §11, §18)
+ * ResFlow — เมนูและสินค้า (§10, §11, §18)
  * ------------------------------------------------------------
  * หน้านี้เป็นตัวอย่างหลักของสองเรื่อง:
  *   1. "เพิ่มรายการ" ต้องเป็น drawer ไม่ใช่ modal
@@ -120,12 +120,12 @@ const MenuPage = {
             ? Object.assign({}, p, { prices: Object.assign({}, p.prices) })
             : {
                 id: null, nameTh: '', nameEn: '', groupTh: '',
-                categoryId: 'C-COFFEE', prices: { ICED: 0 },
+                categoryId: 'C-SET', prices: { STD: 0 },
                 imageUrl: '', artKey: '',
-                station: 'BAR', active: true, soldOut: false,
+                station: 'KITCHEN', active: true, soldOut: false,
             };
         // แบบเสิร์ฟที่ใช้พรีวิวกลุ่มตัวเลือก — ไม่ใช่ข้อมูลสินค้า
-        this._previewServe = CFApp.serveTypesOf(this.draft)[0] || 'ICED';
+        this._previewServe = CFApp.serveTypesOf(this.draft)[0] || 'STD';
 
         Drawer.open({
             title: p ? 'แก้ไข: ' + CFApp.esc(p.nameTh) : 'เพิ่มรายการสินค้า',
@@ -161,7 +161,7 @@ const MenuPage = {
             </div>`;
         };
 
-        const isFood = ['C-BAKERY', 'C-FOOD', 'C-DESSERT'].includes(d.categoryId);
+        const isFood = !CF_IS_DRINK_CATEGORY(d.categoryId);
 
         return `
             <div class="ds-section-label">ข้อมูลพื้นฐาน</div>
@@ -430,14 +430,14 @@ const MenuPage = {
 
     previewServe(k) { this.captureForm(); this._previewServe = k; this.refreshForm(); },
 
-    /** เปลี่ยนหมวด → กฎเปลี่ยน (กาแฟมีเมล็ดพิเศษ, มัทฉะมีเกรด) และแนะนำสถานีให้ */
+    /** เปลี่ยนหมวด → กฎเปลี่ยน (ชุดสุกี้มีน้ำซุป/น้ำจิ้ม, เนื้อมีขนาดจาน) และแนะนำสถานีให้ */
     setCategory(cid) {
         this.captureForm();
         this.draft.categoryId = cid;
-        const suggest = { 'C-BAKERY': 'BAKERY', 'C-FOOD': 'KITCHEN', 'C-DESSERT': 'DESSERT' }[cid] || 'BAR';
+        const suggest = CF_CATEGORY_STATION[cid] || (CF_IS_DRINK_CATEGORY(cid) ? 'BAR' : 'KITCHEN');
         this.draft.station = suggest;
         // ของกินไม่มีแกนร้อน/เย็น/ปั่น — สลับโครงราคาให้ตรงกับหมวด
-        const isFood = ['C-BAKERY', 'C-FOOD', 'C-DESSERT'].includes(cid);
+        const isFood = !CF_IS_DRINK_CATEGORY(cid);
         const hadStd = this.draft.prices.STD != null;
         if (isFood && !hadStd) {
             const first = CFApp.minPriceOf(this.draft) || 0;

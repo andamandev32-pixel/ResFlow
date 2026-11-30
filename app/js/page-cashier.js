@@ -1,4 +1,4 @@
-/** CafeFlow — แคชเชียร์ (§12, §16, §24) */
+/** ResFlow — แคชเชียร์ (§12, §16, §24) */
 const CashierPage = {
 
     // view state เท่านั้น — ไม่เก็บข้อมูล เพื่อให้ remote change re-render ได้โดยไม่เสีย tab/คำค้น

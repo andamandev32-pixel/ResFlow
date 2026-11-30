@@ -1,5 +1,5 @@
 /**
- * CafeFlow — ล็อกอินจริง
+ * ResFlow — ล็อกอินจริง
  * ══════════════════════════════════════════════════════════════════
  * แทนที่การเทียบรหัสผ่านดิบในเบราว์เซอร์ของโปรโตไทป์
  *
@@ -83,7 +83,7 @@ function registerAuth(app, { query, branchId }) {
             path: '/',
             maxAge: TTL_HOURS * 3600,
             // ร้านใช้ http บน LAN — เปิด secure เมื่อมี https จริงเท่านั้น
-            secure: process.env.CF_COOKIE_SECURE === '1',
+            secure: process.env.RF_COOKIE_SECURE === '1',
         });
         return { ok: true, user: publicUser(u) };
     });

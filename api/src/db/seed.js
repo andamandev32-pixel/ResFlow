@@ -1,5 +1,5 @@
 /**
- * CafeFlow — ใส่ข้อมูลตั้งต้นลง PostgreSQL
+ * ResFlow — ใส่ข้อมูลตั้งต้นลง PostgreSQL
  *
  * อ่านจาก app/js/cf-data.js ซึ่งเป็นไฟล์เดียวกับที่เว็บแอปใช้ — ไม่พิมพ์เมนู
  * 80 รายการใหม่ เพราะพิมพ์ใหม่แปลว่าพิมพ์ผิด และวันหนึ่งสองที่จะไม่ตรงกัน
@@ -38,8 +38,8 @@ async function seed(c) {
          VALUES ($1, $2, $3, $4, false, $5, $6)
          ON CONFLICT (code) DO UPDATE SET name_th = EXCLUDED.name_th
          RETURNING id`,
-        [process.env.CF_BRANCH_CODE || 'MAIN', s.shopName, s.address, s.taxId,
-         s.vatPercent || 7, process.env.CF_PROMPTPAY_ID || null])).rows[0].id;
+        [process.env.RF_BRANCH_CODE || 'MAIN', s.shopName, s.address, s.taxId,
+         s.vatPercent || 7, process.env.RF_PROMPTPAY_ID || null])).rows[0].id;
 
     /* ── ผู้ใช้ — รหัสผ่านต้องเป็น hash ตั้งแต่แถวแรกที่ลงฐาน ── */
     for (const u of db.users) {

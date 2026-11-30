@@ -1,5 +1,5 @@
 /**
- * CafeFlow — รายงานและการค้นหาย้อนหลัง (§25, §26, §27, §28)
+ * ResFlow — รายงานและการค้นหาย้อนหลัง (§25, §26, §27, §28)
  * ══════════════════════════════════════════════════════════════════
  * ทำไมต้องย้ายมาคิดที่เซิร์ฟเวอร์:
  *   หน้าเว็บ cache ข้อมูลไว้แค่ 24 ชั่วโมง + ออเดอร์ที่ยังไม่จบ ซึ่งพอสำหรับ
@@ -10,6 +10,7 @@
  */
 'use strict';
 const { ApiError } = require('./orders');
+const { CF_STATION_KEYS } = require('../../../shared/cf-consts.js');
 
 /** สถานะที่ถือว่าขายแล้ว — จ่ายเงินเรียบร้อยและยังไม่ถูกคืน */
 const SOLD = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'];
@@ -111,7 +112,8 @@ async function stationLoad(c, branchId) {
           WHERE o.branch_id = $1 AND o.status = ANY($2) AND s.status <> 'READY'
           GROUP BY s.station`, [branchId, IN_PROGRESS]);
 
-    const load = { BAR: 0, KITCHEN: 0, BAKERY: 0, DESSERT: 0 };
+    const load = {};
+    CF_STATION_KEYS.forEach((k) => { load[k] = 0; });
     r.rows.forEach((x) => { load[x.station] = x.n; });
     const max = Math.max(1, ...Object.values(load));
     return Object.keys(load).map((st) => ({

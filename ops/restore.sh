@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════
-# CafeFlow — กู้คืนฐานข้อมูล
+# ResFlow — กู้คืนฐานข้อมูล
 #
 #   ops/restore.sh                     กู้จากไฟล์ล่าสุดใน backup/
 #   ops/restore.sh backup/xxx.dump     กู้จากไฟล์ที่ระบุ
@@ -14,10 +14,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-CONTAINER="${CF_DB_CONTAINER:-cafeflow-db}"
-DB="${PGDATABASE:-cafeflow}"
-USER="${PGUSER:-cafeflow}"
-OUT_DIR="${CF_BACKUP_DIR:-$ROOT/backup}"
+CONTAINER="${RF_DB_CONTAINER:-resflow-db}"
+DB="${PGDATABASE:-resflow}"
+USER="${PGUSER:-resflow}"
+OUT_DIR="${RF_BACKUP_DIR:-$ROOT/backup}"
 
 FILE=""
 ASSUME_YES=0
@@ -29,7 +29,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$FILE" ]; then
-    FILE="$(ls -1t "$OUT_DIR"/cafeflow-*.dump 2>/dev/null | head -1 || true)"
+    FILE="$(ls -1t "$OUT_DIR"/resflow-*.dump 2>/dev/null | head -1 || true)"
 fi
 if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
     echo "!! ไม่พบไฟล์สำรอง — ระบุไฟล์เอง หรือรัน ops/backup.sh ก่อน" >&2

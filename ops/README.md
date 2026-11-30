@@ -1,4 +1,4 @@
-# CafeFlow — คู่มือดูแลระบบหน้าร้าน
+# ResFlow — คู่มือดูแลระบบหน้าร้าน
 
 เขียนสำหรับคนที่ต้องแก้ปัญหาตอนร้านเปิดไม่ได้ ไม่ใช่สำหรับคนที่เขียนโค้ด
 อ่านหัวข้อที่ตรงกับอาการ แล้วทำตามทีละบรรทัด
@@ -38,7 +38,7 @@ curl http://localhost:8080/api/health      # API ตอบไหม
 
 ### สตาร์ทใหม่ทั้งชุด
 ```bash
-cd /path/to/cafeflow
+cd /path/to/resflow
 docker compose up -d db
 cd api && npm start
 ```
@@ -52,7 +52,7 @@ ops/backup.sh            # สำรองหนึ่งครั้ง
 ops/backup.sh --verify   # สำรองแล้วกู้ลงฐานชั่วคราวเพื่อพิสูจน์ว่าไฟล์ใช้ได้จริง
 ```
 
-ไฟล์ไปอยู่ที่ `backup/cafeflow-YYYYMMDD-HHMMSS.dump` พร้อมไฟล์ `.counts`
+ไฟล์ไปอยู่ที่ `backup/resflow-YYYYMMDD-HHMMSS.dump` พร้อมไฟล์ `.counts`
 ที่บันทึกจำนวนแถวของแต่ละตารางไว้ — ตอนกู้จะเอามาเทียบให้อัตโนมัติ
 
 **ไฟล์สำรองที่ไม่เคยถูกกู้ ไม่นับว่าเป็นไฟล์สำรอง** จึงควรใช้ `--verify`
@@ -63,12 +63,12 @@ ops/backup.sh --verify   # สำรองแล้วกู้ลงฐาน�
 Linux (mini PC ในร้าน) — `crontab -e`:
 ```cron
 # ทุกชั่วโมงระหว่างเวลาทำการ
-0 8-21 * * *  cd /opt/cafeflow && ops/backup.sh            >> /var/log/cafeflow-backup.log 2>&1
+0 8-21 * * *  cd /opt/resflow && ops/backup.sh            >> /var/log/resflow-backup.log 2>&1
 # ตรวจสอบเต็มรูปแบบวันละครั้งหลังปิดร้าน
-30 22 * * *   cd /opt/cafeflow && ops/backup.sh --verify   >> /var/log/cafeflow-backup.log 2>&1
+30 22 * * *   cd /opt/resflow && ops/backup.sh --verify   >> /var/log/resflow-backup.log 2>&1
 ```
 
-เก็บย้อนหลัง 14 วัน (ปรับที่ `CF_BACKUP_KEEP_DAYS`)
+เก็บย้อนหลัง 14 วัน (ปรับที่ `RF_BACKUP_KEEP_DAYS`)
 
 ---
 
@@ -78,12 +78,12 @@ Linux (mini PC ในร้าน) — `crontab -e`:
 แต่ช่วยตอน "ไฟไหม้ / เครื่องหาย / SSD พัง" ไม่ได้เลย**
 
 ```bash
-ops/offsite.sh /d/cafeflow-backup          # USB หรือ NAS ที่ mount ไว้
-ops/offsite.sh rclone:gdrive:cafeflow      # คลาวด์ผ่าน rclone
-ops/offsite.sh --check /d/cafeflow-backup  # ตรวจว่าปลายทางมีครบและไฟล์ไม่เพี้ยน
+ops/offsite.sh /d/resflow-backup          # USB หรือ NAS ที่ mount ไว้
+ops/offsite.sh rclone:gdrive:resflow      # คลาวด์ผ่าน rclone
+ops/offsite.sh --check /d/resflow-backup  # ตรวจว่าปลายทางมีครบและไฟล์ไม่เพี้ยน
 ```
 
-ตั้ง `CF_OFFSITE=/d/cafeflow-backup` ไว้ใน `.env` แล้วเรียก `ops/offsite.sh` เปล่า ๆ ได้
+ตั้ง `RF_OFFSITE=/d/resflow-backup` ไว้ใน `.env` แล้วเรียก `ops/offsite.sh` เปล่า ๆ ได้
 
 **สิ่งที่สคริปต์นี้ระวังให้**
 - **ตรวจ checksum ที่ปลายทางทุกไฟล์** — การคัดลอกที่ "ดูเหมือนสำเร็จ" แต่ไฟล์เสีย
@@ -98,9 +98,9 @@ ops/offsite.sh --check /d/cafeflow-backup  # ตรวจว่าปลาย�
 
 ```cron
 # คัดลอกออกนอกเครื่องหลังสำรองเสร็จ
-45 22 * * *   cd /opt/cafeflow && ops/offsite.sh              >> /var/log/cafeflow-backup.log 2>&1
+45 22 * * *   cd /opt/resflow && ops/offsite.sh              >> /var/log/resflow-backup.log 2>&1
 # ตรวจปลายทางเช้าวันจันทร์ — จะได้รู้ก่อนว่า USB เริ่มพัง
-0 7 * * 1     cd /opt/cafeflow && ops/offsite.sh --check      >> /var/log/cafeflow-backup.log 2>&1
+0 7 * * 1     cd /opt/resflow && ops/offsite.sh --check      >> /var/log/resflow-backup.log 2>&1
 ```
 
 ---
@@ -194,13 +194,13 @@ cd api && npm start
 
 ```bash
 # ดูออเดอร์ที่ยังไม่จบ
-docker exec -it cafeflow-db psql -U cafeflow -d cafeflow -c \
+docker exec -it resflow-db psql -U resflow -d resflow -c \
   "SELECT order_no, status, total FROM cf_order
     WHERE status NOT IN ('COMPLETED','CANCELLED','VOIDED','REFUNDED')
     ORDER BY created_at;"
 
 # ดูรอบขายที่เปิดอยู่
-docker exec -it cafeflow-db psql -U cafeflow -d cafeflow -c \
+docker exec -it resflow-db psql -U resflow -d resflow -c \
   "SELECT id, opened_at, opening_cash FROM shift WHERE status = 'OPEN';"
 
 # ดู log ของ API

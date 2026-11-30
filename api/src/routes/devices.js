@@ -1,5 +1,5 @@
 /**
- * CafeFlow — จับคู่อุปกรณ์ (§30)
+ * ResFlow — จับคู่อุปกรณ์ (§30)
  * ══════════════════════════════════════════════════════════════════
  * ก่อนหน้านี้คีออสก์บอกตัวตนด้วย header `X-CF-Device` ที่ตัวเองประกาศเอง
  * ใครที่อยู่บน LAN (รวมลูกค้าที่ต่อ Wi-Fi ร้าน) จึงยิงสร้างออเดอร์จริงเข้าคิวครัวได้
@@ -113,7 +113,7 @@ function registerDevices(app, deps) {
         reply.setCookie(COOKIE, token, {
             httpOnly: true, sameSite: 'lax', path: '/',
             maxAge: TOKEN_DAYS * 24 * 3600,
-            secure: process.env.CF_COOKIE_SECURE === '1',
+            secure: process.env.RF_COOKIE_SECURE === '1',
         });
 
         publish(branchId(), { entity: 'devices', op: 'update', id: dev.id });

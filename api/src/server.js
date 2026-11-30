@@ -1,5 +1,5 @@
 /**
- * CafeFlow — เซิร์ฟเวอร์ในร้าน
+ * ResFlow — เซิร์ฟเวอร์ในร้าน
  * ══════════════════════════════════════════════════════════════════
  * แหล่งความจริงของ "วันทำการ" ทั้งหมด · คลาวด์เป็นแค่สำเนาอ่านอย่างเดียว
  * เครื่องทุกเครื่องในร้าน (คีออสก์ แคชเชียร์ จอครัว) คุยกับตัวนี้ผ่าน LAN
@@ -45,7 +45,7 @@ app.register(require('@fastify/multipart'), { limits: { fileSize: 12 * 1024 * 10
 /* ── หาสาขาปัจจุบัน — ร้านเดียวก่อน แต่ทุก query ผูก branch_id ไว้แล้ว ── */
 let BRANCH_ID = null;
 async function resolveBranch() {
-    const code = process.env.CF_BRANCH_CODE || 'MAIN';
+    const code = process.env.RF_BRANCH_CODE || 'MAIN';
     const r = await query('SELECT id FROM branch WHERE code = $1', [code]);
     if (!r.rows.length) {
         throw new Error(`ไม่พบสาขารหัส "${code}" — รัน npm run seed ก่อน`);
@@ -183,7 +183,7 @@ async function start() {
         },
     });
 
-    app.log.info(`สาขา ${process.env.CF_BRANCH_CODE || 'MAIN'} = ${BRANCH_ID}`);
+    app.log.info(`สาขา ${process.env.RF_BRANCH_CODE || 'MAIN'} = ${BRANCH_ID}`);
     if (!hasStatic) app.log.warn('ไม่ได้ลง @fastify/static — หน้าเว็บยังต้องเปิดผ่านเซิร์ฟเวอร์เดิม');
 }
 

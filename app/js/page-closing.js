@@ -1,4 +1,4 @@
-/** CafeFlow — ปิดรอบ / ปิดวัน (§27, §28) */
+/** ResFlow — ปิดรอบ / ปิดวัน (§27, §28) */
 const ClosingPage = {
 
     state: { actual: null },

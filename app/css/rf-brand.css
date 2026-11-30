@@ -1,0 +1,46 @@
+/* ============================================================
+   ResFlow — สีแบรนด์ของร้าน (หน้าที่ลูกค้าเห็น + หน้าเข้าสู่ระบบ)
+   ------------------------------------------------------------
+   ร้านแรก: สุกี้ช้างเผือก — โทนขาวแดง
+   แดงหลักดูดจากโลโก้จริง (app/img/brand/logo.png) = #D7210B
+   คอนทราสต์บนพื้นขาว 5.1:1 → ใช้เป็นตัวอักษรได้
+
+   เปลี่ยนร้าน = แก้ไฟล์นี้ไฟล์เดียว + เปลี่ยนโลโก้
+   ⚠️ ต้องโหลดหลัง ds-cafeflow-theme.css (และหลัง cf-kiosk.css ถ้ามี)
+   หน้า back-office ไม่โหลดไฟล์นี้ — ยังใช้ AndamanTech ตามเดิม
+
+   สีสถานะ (สำเร็จ = เขียว, ข้อมูล = น้ำเงิน) ไม่แตะ
+   เพราะความหมายต้องคงที่ทุกร้าน — แดงของแบรนด์ไม่ใช่ "ผิดพลาด"
+   หน้าจอที่แจ้งผิดพลาดต้องมีไอคอนหรือคำกำกับเสมอ
+   ============================================================ */
+:root {
+  --rf-red:         #D7210B;   /* แดงโลโก้ */
+  --rf-red-dark:    #A8190A;   /* กดค้าง / ตัวอักษรเน้น */
+  --rf-red-deep:    #7E1306;   /* พื้นเข้มสุด */
+  --rf-red-bg:      #FDEEEC;   /* พื้นอ่อน */
+  --rf-red-border:  #F4C6BF;
+  --rf-ink:         #111111;
+
+  --primary:        var(--rf-red);
+  --primary-dark:   var(--rf-red-dark);
+  --primary-light:  #F0553F;
+  --primary-bg:     var(--rf-red-bg);
+  --primary-border: var(--rf-red-border);
+
+  /* สีรอง: ร้านนี้ใช้แดงเข้มแทนน้ำเงิน ให้ทั้งจอเป็นสองโทน */
+  --blue:           var(--rf-red-deep);
+  --blue-bg:        var(--rf-red-bg);
+
+  --brand-amber:     var(--rf-red);
+  --brand-amber-500: var(--rf-red-dark);
+  --brand-amber-600: var(--rf-red-deep);
+  --brand-amber-on:  #ffffff;
+  --sip-shadow-glow-amber: 0 0 0 3px rgba(215,33,11,.18);
+
+  --purple:   var(--rf-red-dark);
+  --purple2:  var(--rf-red-deep);
+  --purple-l: #F0553F;
+}
+
+/* หน้าเข้าสู่ระบบ — โลโก้ร้านแทนไอคอน */
+.rf-login-logo { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CafeFlow — สร้างหน้าคีออสก์เป็นไฟล์เดียวสำหรับ Claude Artifact
+ResFlow — สร้างหน้าคีออสก์เป็นไฟล์เดียวสำหรับ Claude Artifact
 
 ทำไมต้องมีสคริปต์ ไม่เขียนมือ:
     ถ้าเขียนแยกอีกชุด พอแก้ราคา/กฎตัวเลือกในแอปจริง อาร์ติแฟกต์จะไม่ตาม
@@ -9,7 +9,7 @@ CafeFlow — สร้างหน้าคีออสก์เป็นไฟ�
 โครงคีออสก์ถูกจัดให้ self-contained อยู่แล้ว (ไม่พึ่ง design-system-2
 ไม่ใช้ Drawer/Lucide/ลิงก์ข้ามหน้า) สคริปต์จึงแทบเป็นแค่การต่อไฟล์
 
-    python tools/build_kiosk_artifact.py           สร้าง dist/cafeflow-kiosk.html
+    python tools/build_kiosk_artifact.py           สร้าง dist/resflow-kiosk.html
     python tools/build_kiosk_artifact.py --check   เทียบว่าไฟล์ที่มีตรงกับซอร์สไหม
 
 ใช้ Python เพราะโปรเจกต์นี้รันเซิร์ฟเวอร์ด้วย python -m http.server อยู่แล้ว
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / 'app'
-OUT = ROOT / 'dist' / 'cafeflow-kiosk.html'
+OUT = ROOT / 'dist' / 'resflow-kiosk.html'
 
 # ── CSS: โทเคนร่วม + reset + ธีม + คีออสก์ ────────────────────────
 CSS_FILES = [
@@ -29,6 +29,7 @@ CSS_FILES = [
     ROOT / 'design-system-2' / 'css' / 'ds-base.css',
     APP / 'css' / 'ds-cafeflow-theme.css',
     APP / 'css' / 'cf-kiosk.css',
+    APP / 'css' / 'rf-brand.css',     # สีร้าน — ต้องมาหลังสุด
 ]
 
 # ── JS: ลำดับสำคัญ — CF_SEED ต้องมีก่อน CFStore.init() ที่ท้ายสุด ──

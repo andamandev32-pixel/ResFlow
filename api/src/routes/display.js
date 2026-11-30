@@ -1,5 +1,5 @@
 /**
- * CafeFlow — จอแสดงคิวลูกค้า (§22, §36)
+ * ResFlow — จอแสดงคิวลูกค้า (§22, §36)
  * ══════════════════════════════════════════════════════════════════
  * ★ จอนี้ไม่ใช้ /api/bootstrap โดยตั้งใจ
  *   มันเป็นทีวีที่แขวนให้คนทั้งร้านเห็น และมักเสียบทิ้งไว้ตลอดโดยไม่มีใครดูแล
@@ -52,7 +52,7 @@ function registerDisplay(app, deps) {
         ready.sort((a, b) => new Date(b.since) - new Date(a.since));
 
         return {
-            shopName: branch ? branch.name_th : 'CafeFlow',
+            shopName: branch ? branch.name_th : 'ResFlow',
             serverTime: new Date().toISOString(),
             preparing, ready,
         };

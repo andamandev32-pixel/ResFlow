@@ -1,5 +1,5 @@
 /**
- * CafeFlow — เมนู · ค่าตั้งค่า · รอบขาย
+ * ResFlow — เมนู · ค่าตั้งค่า · รอบขาย
  * ══════════════════════════════════════════════════════════════════
  * สามก้อนที่เหลือของเส้นทางเขียน ทำให้ร้านเปิด-ปิดวันได้ครบโดยไม่ต้องแตะฐานตรง
  */
@@ -12,7 +12,8 @@ const { publish } = require('./stream');
 const { audit, touch, ApiError, businessDate } = require('./orders');
 
 const SERVE_TYPES = ['HOT', 'ICED', 'FRAPPE', 'STD'];
-const STATIONS = ['BAR', 'KITCHEN', 'BAKERY', 'DESSERT'];
+const { CF_STATION_KEYS } = require('../../../shared/cf-consts.js');
+const STATIONS = CF_STATION_KEYS;
 
 /* ══════════════════════════════════════════════════════════════════
    เมนูและสินค้า (§10, §11)

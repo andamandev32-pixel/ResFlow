@@ -1,5 +1,5 @@
 /**
- * CafeFlow — KIOSK ART
+ * ResFlow — KIOSK ART
  * ------------------------------------------------------------
  * ภาพประกอบสินค้าและไอคอนของหน้าคีออสก์
  *
@@ -16,14 +16,17 @@
 const CFKioskArt = {
 
     /* ══════════════════════════════════════════════════════
-       ภาพประกอบสินค้า 12 แบบ + 2 แบบสำหรับหน้าเลือกรูปแบบรับ
+       ภาพประกอบสินค้า 19 แบบ (สุกี้ 6 + เดิม 13) + 2 แบบสำหรับหน้าเลือกรูปแบบรับ
        viewBox 0 0 120 120 · เส้นใช้ currentColor (tile คุมสี)
        ส่วนที่เป็น "ของเหลว" ใช้ var(--art-a) ให้ต่างกันตามหมวด
        ══════════════════════════════════════════════════════ */
-    KEYS: ['espresso', 'latte', 'icedcup', 'frappe', 'hottea', 'icedtea', 'matcha',
+    KEYS: ['hotpot', 'meat', 'seafood', 'veggie', 'meatball', 'noodle',
+           'espresso', 'latte', 'icedcup', 'frappe', 'hottea', 'icedtea', 'matcha',
            'soda', 'lemonade', 'choco', 'croissant', 'plate', 'cake'],
 
     LABEL: {
+        hotpot: 'หม้อสุกี้', meat: 'จานเนื้อสไลซ์', seafood: 'กุ้ง', veggie: 'ผักใบ',
+        meatball: 'ถ้วยลูกชิ้น', noodle: 'ชามเส้น',
         espresso: 'แก้วกาแฟดำ', latte: 'กาแฟนมมีชั้น', icedcup: 'แก้วเย็นมีหลอด', frappe: 'แก้วปั่นวิปครีม',
         hottea: 'ถ้วยชาร้อน', icedtea: 'ชาเย็นมะนาว', matcha: 'มัทฉะ',
         soda: 'โซดา', lemonade: 'น้ำเลม่อน', choco: 'ช็อกโกแลตร้อน',
@@ -171,6 +174,76 @@ const CFKioskArt = {
     <path d="M78 34c2-6 7-7 10-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
   </symbol>
 
+  <!-- หม้อสุกี้: หม้อสองหู + น้ำซุป + ลูกชิ้นลอย + ไอร้อน -->
+  <symbol id="cfa-hotpot" viewBox="0 0 120 120">
+    <path d="M22 58h76v16a26 26 0 0 1-26 26H48a26 26 0 0 1-26-26V58Z" fill="var(--art-a)"/>
+    <path d="M22 58h76v16a26 26 0 0 1-26 26H48a26 26 0 0 1-26-26V58Z" fill="none" stroke="currentColor" stroke-width="4"/>
+    <path d="M22 66h-9M98 66h9" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+    <ellipse cx="60" cy="58" rx="38" ry="9" fill="#fff" opacity=".85"/>
+    <ellipse cx="60" cy="58" rx="38" ry="9" fill="none" stroke="currentColor" stroke-width="4"/>
+    <circle cx="46" cy="57" r="4.5" fill="currentColor" opacity=".35"/>
+    <circle cx="62" cy="59" r="4" fill="currentColor" opacity=".3"/>
+    <path d="M72 56c4-4 9-4 12 0" fill="none" stroke="var(--art-a)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M44 22c0 6-6 6-6 12M60 18c0 7-6 7-6 14M76 22c0 6-6 6-6 12"
+          fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+
+  <!-- จานเนื้อสไลซ์: จานรีกับเนื้อเรียงสามชิ้น มีลายไขมัน -->
+  <symbol id="cfa-meat" viewBox="0 0 120 120">
+    <ellipse cx="60" cy="72" rx="48" ry="28" fill="#fff" opacity=".85"/>
+    <ellipse cx="60" cy="72" rx="48" ry="28" fill="none" stroke="currentColor" stroke-width="4"/>
+    <ellipse cx="42" cy="70" rx="18" ry="11" transform="rotate(-24 42 70)" fill="var(--art-a)" stroke="currentColor" stroke-width="3"/>
+    <ellipse cx="60" cy="66" rx="18" ry="11" transform="rotate(-24 60 66)" fill="var(--art-a)" stroke="currentColor" stroke-width="3"/>
+    <ellipse cx="78" cy="62" rx="18" ry="11" transform="rotate(-24 78 62)" fill="var(--art-a)" stroke="currentColor" stroke-width="3"/>
+    <path d="M70 64c5-3 10-4 16-4M52 68c5-3 10-4 16-4M34 72c5-3 10-4 16-4"
+          fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  </symbol>
+
+  <!-- กุ้ง: ตัวโค้ง มีปล้องและหาง -->
+  <symbol id="cfa-seafood" viewBox="0 0 120 120">
+    <path d="M80 36C58 28 34 40 32 62c-1 15 10 26 24 26 10 0 16-7 15-15"
+          fill="none" stroke="var(--art-a)" stroke-width="20" stroke-linecap="round"/>
+    <path d="M44 44l8 12M36 58l12 4M40 74l10-4M56 82l-2-10"
+          stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <path d="M71 73l12 6-4 12-10-8" fill="var(--art-a)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="78" cy="34" r="3.5" fill="currentColor"/>
+    <path d="M86 32c8-6 14-14 16-22M84 38c10-2 18-8 22-14"
+          fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+  </symbol>
+
+  <!-- ผักใบ: ผักกาดหนึ่งใบ มีก้านกลางและเส้นใบ -->
+  <symbol id="cfa-veggie" viewBox="0 0 120 120">
+    <path d="M60 106C30 92 20 60 32 28c10 6 18 4 28-6 10 10 18 12 28 6 12 32 2 64-28 78Z" fill="var(--art-a)"/>
+    <path d="M60 106C30 92 20 60 32 28c10 6 18 4 28-6 10 10 18 12 28 6 12 32 2 64-28 78Z"
+          fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M60 102V34" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+    <path d="M60 56 44 46M60 56l16-10M60 74 42 64M60 74l18-10M60 90 46 82M60 90l14-8"
+          fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+  </symbol>
+
+  <!-- ถ้วยลูกชิ้น: ถ้วยกับลูกชิ้นสามลูก -->
+  <symbol id="cfa-meatball" viewBox="0 0 120 120">
+    <circle cx="44" cy="54" r="13" fill="var(--art-a)" stroke="currentColor" stroke-width="3.5"/>
+    <circle cx="66" cy="48" r="13" fill="var(--art-a)" stroke="currentColor" stroke-width="3.5"/>
+    <circle cx="82" cy="60" r="11" fill="var(--art-a)" stroke="currentColor" stroke-width="3.5"/>
+    <circle cx="40" cy="50" r="3" fill="#fff" opacity=".7"/>
+    <circle cx="62" cy="44" r="3" fill="#fff" opacity=".7"/>
+    <path d="M20 62h80a40 34 0 0 1-80 0Z" fill="#fff" opacity=".9"/>
+    <path d="M20 62h80a40 34 0 0 1-80 0Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M44 102h32" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- ชามเส้น: ชามกับเส้นหยักและตะเกียบ -->
+  <symbol id="cfa-noodle" viewBox="0 0 120 120">
+    <path d="M30 50c6-6 10 6 16 0s10 6 16 0 10 6 16 0 10 6 14 0"
+          fill="none" stroke="var(--art-a)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M70 12 54 58M86 16 64 58" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <path d="M18 58h84a42 36 0 0 1-84 0Z" fill="var(--art-a)"/>
+    <path d="M18 58h84a42 36 0 0 1-84 0Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M30 72h60" stroke="#fff" stroke-width="3" opacity=".6"/>
+    <path d="M44 104h32" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+
   <!-- กินที่ร้าน: จาน + ส้อม + มีด -->
   <symbol id="cfa-dinein" viewBox="0 0 120 120">
     <circle cx="60" cy="60" r="30" fill="var(--art-a)"/>
@@ -204,15 +277,15 @@ const CFKioskArt = {
        ปลายเข้มเลือกให้มืดกว่าพื้นหน้า (#F5F5F5) พอที่ tile จะไม่ละลายหาย
        ══════════════════════════════════════════════════════ */
     TINT: {
-        'C-COFFEE':  ['#F6EADC', '#E3C9A6', '#8C5A32'],
-        'C-TEA':     ['#F4F7E8', '#D9E4B8', '#B07A2E'],
-        'C-MATCHA':  ['#EDF6EA', '#C6E2BC', '#6FA84A'],
-        'C-CHOCO':   ['#F2E8E2', '#D9BDAB', '#7A4A31'],
-        'C-SODA':    ['#E9F4F9', '#BFE0EC', '#3E9BC4'],
-        'C-VALUE':   ['#EFFBF4', '#CDEBD9', '#159C5A'],
-        'C-RECO':    ['#EFF4FD', '#CBDCF8', '#3579EA'],
-        'C-BAKERY':  ['#FBF2E3', '#EBD5AE', '#C89546'],
-        'C-FOOD':    ['#F7EFEA', '#E3C9B8', '#C3703C'],
+        'C-SET':     ['#FDEEEC', '#F4C6BF', '#C8452B'],
+        'C-MEAT':    ['#FBEDEE', '#EDC3C7', '#C9414B'],
+        'C-SEA':     ['#FDF1E8', '#F3CFB4', '#F08A4B'],
+        'C-VEG':     ['#EEF6EA', '#C9E2BD', '#6FA84A'],
+        'C-BALL':    ['#F7F0E8', '#E4D1BB', '#C9A27A'],
+        'C-SOUP':    ['#FBF0E6', '#EED2B5', '#C8452B'],
+        'C-NOODLE':  ['#FBF5E6', '#EEDDB0', '#D9B45A'],
+        'C-APP':     ['#F7EFEA', '#E3C9B8', '#C3703C'],
+        'C-DRINK':   ['#E9F4F9', '#BFE0EC', '#3E9BC4'],
         'C-DESSERT': ['#FBEEF3', '#EDCBDA', '#C4568B'],
     },
     TINT_FALLBACK: ['#F2F3F2', '#DCDFDD', '#6B7B73'],
@@ -223,24 +296,26 @@ const CFKioskArt = {
      * ถ้าใช้สีหมวดมาระบายจะได้กาแฟสีฟ้า
      */
     ART_COLOR: {
+        hotpot:   '#C8452B', meat:    '#C9414B', seafood: '#F08A4B', veggie:  '#6FA84A',
+        meatball: '#C9A27A', noodle:  '#D9B45A',
         espresso: '#5A3418', latte: '#B07A45', icedcup: '#A2703F', frappe: '#C6A279',
         hottea:   '#C08A36', icedtea: '#C87A2E', matcha:  '#6FA84A',
         soda:     '#3E9BC4', lemonade:'#DFB733', choco:   '#6E4029',
         croissant:'#D8A24A', plate:  '#C3703C', cake:    '#C4568B',
-        dinein:   '#C3703C', takeaway:'#C89546',
+        dinein:   '#C8452B', takeaway:'#D9B45A',
     },
 
     /* ── ตารางเลือกภาพ: หมวด × แบบเสิร์ฟ ── */
     BY_CAT: {
-        'C-COFFEE':  { HOT: 'espresso', ICED: 'icedcup',  FRAPPE: 'frappe' },
-        'C-TEA':     { HOT: 'hottea',   ICED: 'icedtea',  FRAPPE: 'frappe' },
-        'C-MATCHA':  { HOT: 'matcha',   ICED: 'matcha',   FRAPPE: 'frappe' },
-        'C-CHOCO':   { HOT: 'choco',    ICED: 'choco',    FRAPPE: 'frappe' },
-        'C-SODA':    { ICED: 'soda',    FRAPPE: 'frappe' },
-        'C-VALUE':   { HOT: 'hottea',   ICED: 'icedtea',  FRAPPE: 'frappe' },
-        'C-RECO':    { HOT: 'espresso', ICED: 'icedcup',  FRAPPE: 'frappe' },
-        'C-BAKERY':  { STD: 'croissant' },
-        'C-FOOD':    { STD: 'plate' },
+        'C-SET':     { STD: 'hotpot' },
+        'C-SOUP':    { STD: 'hotpot' },
+        'C-MEAT':    { STD: 'meat' },
+        'C-SEA':     { STD: 'seafood' },
+        'C-VEG':     { STD: 'veggie' },
+        'C-BALL':    { STD: 'meatball' },
+        'C-NOODLE':  { STD: 'noodle' },
+        'C-APP':     { STD: 'plate' },
+        'C-DRINK':   { HOT: 'hottea', ICED: 'icedtea', FRAPPE: 'frappe', STD: 'soda' },
         'C-DESSERT': { STD: 'cake' },
     },
 
@@ -268,8 +343,8 @@ const CFKioskArt = {
 
     _byRule(product, serveType) {
         const name = (product.nameTh || '') + ' ' + (product.nameEn || '');
-        // ของกินไม่ควรโดนกฎคีย์เวิร์ดของเครื่องดื่มลาก (เช่น "เค้กมะนาว" ต้องได้เค้ก)
-        const isFood = ['C-BAKERY', 'C-FOOD', 'C-DESSERT'].includes(product.categoryId);
+        // ของกินไม่ควรโดนกฎคีย์เวิร์ดของเครื่องดื่มลาก (เช่น "ต้มยำมะนาว" ต้องได้หม้อ ไม่ใช่น้ำเลม่อน)
+        const isFood = !CF_IS_DRINK_CATEGORY(product.categoryId);
         if (!isFood) {
             for (const [re, key] of this.KEYWORD) if (re.test(name)) return key;
         }

@@ -1,8 +1,8 @@
 {
-  "name": "cafeflow-api",
+  "name": "resflow-api",
   "version": "0.1.0",
   "private": true,
-  "description": "CafeFlow — เซิร์ฟเวอร์ในร้าน (แหล่งความจริงของวันทำการ)",
+  "description": "ResFlow — เซิร์ฟเวอร์ประจำสาขา (แหล่งความจริงของการขายในสาขา)",
   "//type": "ห้ามใส่ \"type\": \"module\" — shared/ ใช้ UMD ที่ต้อง require() ได้ และโปรเจกต์นี้ตั้งใจไม่มี bundler",
   "main": "src/server.js",
   "scripts": {

@@ -1,5 +1,5 @@
 /**
- * CafeFlow — KIOSK CORE (§9, §11, §12, §14, §16, §35)
+ * ResFlow — KIOSK CORE (§9, §11, §12, §14, §16, §35)
  * ------------------------------------------------------------
  * หน้าจอลูกค้าสั่งเอง · จอสัมผัสยืนกด 21–32 นิ้ว Full HD
  *
@@ -189,17 +189,12 @@ const CFKiosk = {
         return `
         <button class="cfk-attract" onclick="CFKiosk.start()">
             <div class="cfk-attract-mid">
-                <span class="cfk-attract-strip" style="position:absolute;top:0;left:0;right:0"></span>
-                <div class="cfk-attract-mark">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"
-                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
-                        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
-                        <line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/>
-                        <line x1="14" y1="1" x2="14" y2="4"/>
-                    </svg>
+                <span class="cfk-attract-hero" aria-hidden="true"></span>
+                <div class="cfk-attract-logo">
+                    <img src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="${e(s.shopName)}"
+                         onerror="this.parentNode.classList.add('is-nologo')">
+                    <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
                 </div>
-                <div class="cfk-attract-shop">${e(s.shopName)}</div>
                 <div class="cfk-attract-sub">สั่งด้วยตนเอง · Self Order</div>
                 <div class="cfk-attract-cta">แตะเพื่อเริ่มสั่ง</div>
             </div>
@@ -440,7 +435,9 @@ const CFKiosk = {
         }).join('');
 
         const hidden = CFRules.hiddenFor(L.serveType, p.categoryId);
-        const hiddenNote = (hidden.length && groups.length) ? `
+        // บอกเฉพาะสินค้าที่สลับแบบเสิร์ฟได้ (เช่น ร้อน/เย็น) — ของกินราคาเดียวไม่มีอะไรให้สลับ
+        const switchable = CFApp.serveTypesOf(p).length > 1;
+        const hiddenNote = (hidden.length && groups.length && switchable) ? `
             <div class="cfk-note" style="margin-top:calc(var(--u)*1.6)">
                 ${CFKioskArt.icon('alert')}
                 <span>แบบ "${e(CF_SERVE[L.serveType].label)}" ไม่มี: ${hidden.map((g) => e(g.nameTh)).join(' · ')}</span>
@@ -647,7 +644,7 @@ const CFKiosk = {
         const inCart = new Set(this.state.cart.map((l) => l.productId));
         const ok = (p) => p.active && !p.soldOut && !inCart.has(p.id);
         let picks = CFStore.where('products', (p) => ok(p) && p.recommended);
-        ['C-DESSERT', 'C-BAKERY'].forEach((c) => {
+        ['C-DESSERT', 'C-DRINK'].forEach((c) => {
             if (picks.length < 4) {
                 picks = picks.concat(CFStore.where('products', (p) => ok(p) && p.categoryId === c
                     && !picks.some((x) => x.id === p.id)));

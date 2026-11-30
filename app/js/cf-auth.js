@@ -1,5 +1,5 @@
 /**
- * CafeFlow — AUTH
+ * ResFlow — AUTH
  * ------------------------------------------------------------
  * session เดโมบน localStorage (ไม่ใช่ sessionStorage โดยตั้งใจ
  * เพื่อให้แท็บ KDS กับแท็บ Cashier ใช้การล็อกอินเดียวกัน)
@@ -9,7 +9,7 @@
  * ตารางสิทธิ์แปลงตรงจาก §29 ของสเปก
  */
 (function () {
-    const K_SESSION = 'cafeflow.session.v1';
+    const K_SESSION = 'resflow.session.v1';
 
     /* ── §29 Permission matrix + ป้ายบทบาท ──────────────────
        ย้ายไป shared/cf-perms.js แล้ว เพราะเซิร์ฟเวอร์ต้องตรวจด้วยตารางเดียวกัน

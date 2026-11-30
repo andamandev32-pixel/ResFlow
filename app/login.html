@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!-- =========================================================================
-  CafeFlow — เข้าสู่ระบบ
-  ใช้ .login-overlay / .login-card จาก ds-landing.css (ธีมทับเป็นโทนเขียว)
+  ResFlow — เข้าสู่ระบบ
+  ใช้ .login-overlay / .login-card จาก ds-landing.css (ธีมทับเป็นโทนขาวแดงของร้าน)
   ต่างจาก page-landing.html ตรงที่นี่เป็นหน้าเดี่ยว ไม่ใช่ overlay คลุมแอป
   ========================================================================= -->
 <html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CafeFlow — เข้าสู่ระบบ</title>
+    <title>ResFlow — เข้าสู่ระบบ</title>
 
     <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
     <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="../design-system-2/css/ds-landing.css">
     <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
     <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
 
     <script src="js/cf-config.js"></script>
     <script src="../shared/cf-consts.js"></script>
@@ -45,19 +46,10 @@
     <div class="login-card">
 
         <div class="login-logo-wrap">
-            <div class="login-logo-mark">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
-                    <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
-                    <line x1="6" y1="1" x2="6" y2="4"/>
-                    <line x1="10" y1="1" x2="10" y2="4"/>
-                    <line x1="14" y1="1" x2="14" y2="4"/>
-                </svg>
-            </div>
+            <img class="rf-login-logo" src="img/brand/logo.png" alt="สุกี้ช้างเผือก">
             <div class="login-logo-text">
-                <h1>CafeFlow</h1>
-                <p>AndamanTech Smart Operations</p>
+                <h1>ResFlow</h1>
+                <p>สุกี้ช้างเผือก · AndamanTech Smart Operations</p>
             </div>
         </div>
 
@@ -88,7 +80,7 @@
             เปิดโหมดคีออสก์ (ลูกค้าสั่งเอง)
         </a>
 
-        <div class="login-footer">CafeFlow V1 · ระบบเดโม ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
+        <div class="login-footer">ResFlow · ระบบเดโม ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
     </div>
 </div>
 

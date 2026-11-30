@@ -1,5 +1,5 @@
 /**
- * CafeFlow — DOCUMENT BUILDERS
+ * ResFlow — DOCUMENT BUILDERS
  * ------------------------------------------------------------
  * ฟังก์ชันบริสุทธิ์: รับ id → คืน HTML string ของเอกสาร
  *

@@ -1,7 +1,7 @@
 /**
- * CafeFlow — NAVIGATION
+ * ResFlow — NAVIGATION
  * ------------------------------------------------------------
- * แทนที่ DS_MENU ของ MediCore (ซึ่งเป็นเมนูโรงพยาบาล) ด้วยเมนู CafeFlow
+ * แทนที่ DS_MENU ของ MediCore (ซึ่งเป็นเมนูโรงพยาบาล) ด้วยเมนู ResFlow
  *
  * ⚠️ ไฟล์นี้เรียก DSNavbar.configure() ที่ top level โดยตั้งใจ
  *    ds-navbar.js ลงทะเบียน init() ไว้กับ DOMContentLoaded ตั้งแต่ตอนโหลดไฟล์แล้ว
@@ -11,14 +11,14 @@
  */
 
 /* ══════════════════════════════════════════════════════════
-   ไอคอนเพิ่มของ CafeFlow — inline SVG 16x16 currentColor
+   ไอคอนเพิ่มของ ResFlow — inline SVG 16x16 currentColor
    ------------------------------------------------------------
    DS_ICONS ใช้กับ navbar เท่านั้น เป็น inline SVG เพื่อให้ navbar
    ไม่พังเวลา Lucide CDN ล่ม — ในเนื้อหน้าใช้ <i data-lucide="..."> ตามปกติ
    ══════════════════════════════════════════════════════════ */
 const CF_ICONS = {
-    // โลโก้แบรนด์ (20x20, stroke ขาว เหมือนของเดิม) — แก้วกาแฟแทนคลิปบอร์ด
-    logo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
+    // โลโก้แบรนด์ (20x20, stroke ขาว เหมือนของเดิม) — หม้อสุกี้
+    logo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18v2a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7v-2Z"/><path d="M1 12h2M21 12h2"/><path d="M8 3c0 2-1.5 2-1.5 4M12 2c0 2-1.5 2-1.5 4.5M16 3c0 2-1.5 2-1.5 4"/></svg>',
 
     coffee:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
     cup:      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14l-1.2 16.1A2 2 0 0 1 15.8 21H8.2a2 2 0 0 1-2-1.9L5 3Z"/><path d="M5.5 9h13"/></svg>',
@@ -78,8 +78,8 @@ const CF_MENU = [
 ];
 
 DSNavbar.configure({
-    brand: 'CafeFlow',
-    brandSub: 'AndamanTech Smart Operations',
+    brand: 'ResFlow',
+    brandSub: 'สุกี้ช้างเผือก · AndamanTech Smart Operations',
     homeHref: 'dashboard.html',
     menu: CF_MENU,
     showClock: true,

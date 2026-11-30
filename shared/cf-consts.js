@@ -1,5 +1,5 @@
 /**
- * CafeFlow — ค่าคงที่ที่ใช้ร่วมทั้งระบบ
+ * ResFlow — ค่าคงที่ที่ใช้ร่วมทั้งระบบ
  * ------------------------------------------------------------
  * ⚠️ ไฟล์ในโฟลเดอร์ shared/ ถูกโหลดสามที่: เบราว์เซอร์ (<script>),
  *    เซิร์ฟเวอร์ Node (require) และอาร์ติแฟกต์คีออสก์ (ต่อไฟล์)
@@ -15,12 +15,32 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /** สถานีผลิต — สินค้าทุกตัวต้องผูกกับสถานีเสมอ (§18) */
+    /**
+     * สถานีผลิต — สินค้าทุกตัวต้องผูกกับสถานีเสมอ (§18)
+     * ร้านสุกี้: ของสดจัดจานที่ครัวเย็น (PREP) ซุปและของทอดที่ครัวร้อน (KITCHEN)
+     * ลำดับของคีย์ = ลำดับที่แสดงในรายงานและหน้า KDS
+     * ⚠️ เพิ่ม/ลดสถานีต้องแก้ CHECK ในฐานข้อมูลด้วย (ดู db/migrations/003_resflow_stations.sql)
+     */
     const CF_STATIONS = {
-        BAR:     { label: 'บาร์เครื่องดื่ม', icon: 'cup-soda' },
-        KITCHEN: { label: 'ครัวอาหาร',      icon: 'utensils' },
-        BAKERY:  { label: 'เบเกอรี่',        icon: 'croissant' },
-        DESSERT: { label: 'ของหวาน',         icon: 'cake-slice' },
+        KITCHEN: { label: 'ครัวร้อน',         icon: 'flame' },
+        PREP:    { label: 'ครัวเย็น/จัดจาน',   icon: 'beef' },
+        BAR:     { label: 'บาร์เครื่องดื่ม',   icon: 'cup-soda' },
+        DESSERT: { label: 'ของหวาน',          icon: 'cake-slice' },
+    };
+    const CF_STATION_KEYS = Object.keys(CF_STATIONS);
+
+    /**
+     * หมวดที่เป็นเครื่องดื่ม — มีแกนร้อน/เย็น/ปั่น ที่เหลือถือเป็นของกิน (ราคาเดียว STD)
+     * หมวดใหม่ที่ร้านสร้างเองจึงเป็นของกินโดยปริยาย ซึ่งตรงกับร้านอาหาร
+     */
+    const CF_DRINK_CATEGORIES = ['C-DRINK'];
+    function CF_IS_DRINK_CATEGORY(categoryId) { return CF_DRINK_CATEGORIES.includes(categoryId); }
+
+    /** สถานีที่แนะนำเมื่อเลือกหมวดในหน้าแก้เมนู — ผู้จัดการเปลี่ยนเองได้ */
+    const CF_CATEGORY_STATION = {
+        'C-SET': 'KITCHEN', 'C-SOUP': 'KITCHEN', 'C-NOODLE': 'KITCHEN', 'C-APP': 'KITCHEN',
+        'C-MEAT': 'PREP', 'C-SEA': 'PREP', 'C-VEG': 'PREP', 'C-BALL': 'PREP',
+        'C-DRINK': 'BAR', 'C-DESSERT': 'DESSERT',
     };
 
     /**
@@ -58,8 +78,8 @@
 
     /** รูปแบบการรับสินค้า — ป้าย/ภาพอยู่ที่เดียว หน้าอื่นจะได้ไม่เขียนสตริงซ้ำ */
     const CF_DINING = {
-        DINE_IN:   { label: 'กินที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-FOOD' },
-        TAKE_AWAY: { label: 'กลับบ้าน',   en: 'Take away', icon: 'cart',  art: 'takeaway', tint: 'C-BAKERY' },
+        DINE_IN:   { label: 'กินที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-SET' },
+        TAKE_AWAY: { label: 'กลับบ้าน',   en: 'Take away', icon: 'cart',  art: 'takeaway', tint: 'C-NOODLE' },
     };
     /** โหมดที่ตั้งได้จากหลังบ้าน — ร้านกลับบ้านอย่างเดียวไม่ต้องให้ลูกค้าตอบคำถามที่มีคำตอบเดียว */
     const CF_DINING_MODES = [
@@ -116,7 +136,8 @@
     ];
 
     return {
-        CF_STATIONS, CF_SERVE, CF_SERVE_ORDER, CF_STATUS,
+        CF_STATIONS, CF_STATION_KEYS, CF_DRINK_CATEGORIES, CF_IS_DRINK_CATEGORY, CF_CATEGORY_STATION,
+        CF_SERVE, CF_SERVE_ORDER, CF_STATUS,
         CF_DINING, CF_DINING_MODES, CF_DINING_MODE,
         CF_KIOSK_DEFAULTS, CF_KIOSK_SIZES, CF_SLIP_MODES, CF_SLIP_MODE,
     };

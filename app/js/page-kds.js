@@ -1,4 +1,4 @@
-/** CafeFlow — จอครัว KDS (§20, §21) */
+/** ResFlow — จอครัว KDS (§20, §21) */
 const KdsPage = {
 
     state: { station: 'BAR' },

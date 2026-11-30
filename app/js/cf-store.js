@@ -1,5 +1,5 @@
 /**
- * CafeFlow — STORE
+ * ResFlow — STORE
  * ══════════════════════════════════════════════════════════════════
  * ฐานข้อมูลร่วมของทั้งแอป มีสองหลังบ้าน เลือกได้ตอนโหลดหน้า
  *
@@ -15,8 +15,8 @@
  * เลือกหลังบ้าน: `?backend=api` บน URL · หรือ `window.CF_BACKEND = 'api'`
  */
 (function () {
-    const K_DB   = 'cafeflow.db.v1';
-    const K_REV  = 'cafeflow.rev.v1';
+    const K_DB   = 'resflow.db.v1';
+    const K_REV  = 'resflow.rev.v1';
     const SCHEMA = 2;   // ใช้เฉพาะหลังบ้าน local (api ใช้ migration ของฐานข้อมูลแทน)
 
     function pickBackend() {
@@ -109,7 +109,7 @@
             if (e.key === K_REV) applyRemote(parseInt(e.newValue, 10));
         });
         try {
-            bc = new BroadcastChannel('cafeflow');
+            bc = new BroadcastChannel('resflow');
             bc.onmessage = (ev) => { if (ev.data && ev.data.rev) applyRemote(ev.data.rev); };
         } catch (e) { bc = null; }
 
@@ -168,7 +168,7 @@
 
         // แท็บอื่นในเครื่องเดียวกันไม่ต้องเปิด SSE ซ้ำ ใช้ช่องนี้บอกกันเอง
         try {
-            bc = new BroadcastChannel('cafeflow');
+            bc = new BroadcastChannel('resflow');
             bc.onmessage = (ev) => { if (ev.data && ev.data.poke) refresh('remote').catch(() => {}); };
         } catch (e) { bc = null; }
 

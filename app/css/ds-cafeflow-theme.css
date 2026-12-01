@@ -164,6 +164,9 @@
 }
 
 .mc-logo-mark   { background: var(--primary); border-radius: 10px; box-shadow: none; }
+/* โลโก้ ResFlow เป็นรูปสี่เหลี่ยมแดงอยู่แล้ว — ไม่ต้องมีพื้นของกล่อง */
+.mc-logo-mark:has(.rf-nav-mark) { background: none; overflow: hidden; }
+.rf-nav-mark    { width: 100%; height: 100%; display: block; object-fit: cover; }
 .mc-logo-text   { color: #111; }
 .mc-logo-sub    { color: var(--text-muted); }
 .mc-nav-sep     { background: var(--brand-border); }

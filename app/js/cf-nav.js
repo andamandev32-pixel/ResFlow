@@ -82,6 +82,10 @@ const CF_MENU = [
     },
 ];
 
+// โลโก้ระบบ ResFlow (Canva AI · แดงตามโลโก้ร้าน) แทนไอคอนคลิปบอร์ดของ MediCore
+// แก้ค่าในอ็อบเจกต์ DS_ICONS ตอนรัน — ไม่แตะไฟล์ใน design-system-2
+DS_ICONS.logo = '<img class="rf-nav-mark" src="img/brand/resflow-mark.png" alt="ResFlow">';
+
 DSNavbar.configure({
     brand: 'ResFlow',
     brandSub: 'สุกี้ช้างเผือก · AndamanTech Smart Operations',

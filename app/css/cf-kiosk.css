@@ -237,7 +237,7 @@ body.cfk-landscape .cfk-choices { grid-template-columns: 1fr 1fr; align-items: c
 }
 .cfk-bigchoice:active { border-color: var(--primary); background: var(--primary-bg); }
 .cfk-bigchoice .cfk-media {
-    width: calc(var(--u) * 16); height: calc(var(--u) * 16);
+    width: calc(var(--u) * 20); height: calc(var(--u) * 20);
     border-radius: calc(var(--u) * 2);
 }
 .cfk-bigchoice .cfk-ic { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); color: var(--primary-dark); }

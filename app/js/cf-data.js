@@ -190,6 +190,20 @@ function CF_SEED(now) {
     PS('P-DS3', 'ของหวาน', 'ทับทิมกรอบ',    'Tub Tim Grob',            'C-DESSERT', 39, 'DESSERT');
     PS('P-DS4', 'ของหวาน', 'เฉาก๊วยนมสด',   'Grass Jelly with Milk',   'C-DESSERT', 35, 'DESSERT', { soldOut: true });
 
+    /* ── รูปตัวอย่างของเมนู (สร้างด้วย Canva AI โทนขาวแดงตามโลโก้ร้าน) ──
+       ไฟล์อยู่ที่ app/img/menu/<ชื่อ>.jpg 600×600 · path สัมพัทธ์แบบเดียวกับ brandLogo
+       ร้านอัปโหลดรูปจริงที่หน้าเมนูแล้วจะแทนที่ค่านี้ · รูปโหลดไม่ขึ้น = ภาพวาด SVG เดิม */
+    const IMG = {
+        'P-SK1': 'suki-pork',     'P-SK2': 'suki-chicken',  'P-SK3': 'suki-pork-tender', 'P-SK4': 'suki-beef',
+        'P-SS1': 'suki-seafood',  'P-SS2': 'suki-shrimp',   'P-SS3': 'suki-mixed',       'P-SS4': 'suki-jumbo',
+        'P-SD1': 'rice',          'P-SD2': 'fried-egg',     'P-SD3': 'shrimp-wonton',    'P-SD4': 'fish-balls',
+        'P-AP1': 'fried-wonton',  'P-AP2': 'fried-chicken', 'P-AP3': 'french-fries',
+        'P-DR1': 'green-tea',     'P-DR2': 'thai-tea',      'P-DR3': 'chrysanthemum',    'P-DR4': 'longan',
+        'P-DR5': 'soft-drink',    'P-DR6': 'water',
+        'P-DS1': 'coconut-ice-cream', 'P-DS2': 'bua-loy', 'P-DS3': 'tub-tim-grob',      'P-DS4': 'grass-jelly',
+    };
+    for (const p of products) if (IMG[p.id]) p.imageUrl = 'img/menu/' + IMG[p.id] + '.jpg';
+
     /* ── รอบการขาย (§27) ──────────────────────────────────── */
     const shifts = [{
         id: 'SH-' + T.toISOString().slice(0, 10).replace(/-/g, '') + '-01',

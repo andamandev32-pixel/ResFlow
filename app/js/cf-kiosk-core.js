@@ -389,10 +389,13 @@ const CFKiosk = {
         const e = CFApp.esc;
         const choice = (key) => {
             const d = CF_DINING[key], t = CFKioskArt.TINT[d.tint];
+            // รูปจาก Canva AI (img/menu/dinein.jpg · takeaway.jpg) ซ้อนบนภาพวาด — โหลดไม่ขึ้นก็เหลือภาพวาด
             return `
             <button class="cfk-bigchoice" onclick="CFKiosk.setDining('${key}')">
                 <span class="cfk-media" style="--t1:${t[0]};--t2:${t[1]};--art-a:${t[2]}">
-                    <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${d.art}"/></svg></span>
+                    <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${d.art}"/></svg><img class="cfk-img"
+                        src="img/menu/${d.art}.jpg" alt="" decoding="async"
+                        onerror="this.closest('.cfk-media').classList.add('is-broken')"></span>
                 <b>${e(this.lang() === 'en' ? d.en : d.label)}</b><small>${e(this.lang() === 'en' ? d.label : d.en)}</small>
             </button>`;
         };

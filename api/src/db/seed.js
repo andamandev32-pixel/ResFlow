@@ -92,6 +92,8 @@ async function seed(c) {
              ON CONFLICT (id) DO UPDATE SET
                 name_th = EXCLUDED.name_th, station = EXCLUDED.station,
                 active = EXCLUDED.active, sold_out = EXCLUDED.sold_out,
+                -- รูปตัวอย่างเติมให้เฉพาะสินค้าที่ยังไม่มีรูป — ไม่ทับรูปที่ร้านอัปโหลดเอง
+                image_url = COALESCE(product.image_url, EXCLUDED.image_url),
                 updated_at = now()`,
             [p.id, branchId, p.categoryId, p.groupTh, p.nameTh, p.nameEn,
              p.imageUrl || null, p.artKey || null, p.station || 'BAR',

@@ -81,7 +81,7 @@ test('ทุกเสียงที่คีออสก์เรียกม�
 test('เรียกคิว: เลขคิวแตกเป็นไฟล์เสียงทีละตัว · ข้อความสังเคราะห์อ่านแบบเดียวกัน', () => {
     assert.deepEqual(CUES.callSequence('A030'), ['q_prefix', 'l_a', 'n0', 'n3', 'n0', 'q_suffix']);
     assert.equal(CUES.callSequence('Z12'), null);                       // ไม่มีเสียงตัว Z → ใช้เสียงสังเคราะห์
-    assert.equal(CUES.callText('A030', 'th'), 'ขอเชิญหมายเลข เอ ศูนย์ สาม ศูนย์ รับอาหารที่เคาน์เตอร์ค่ะ');
+    assert.equal(CUES.callText('A030', 'th'), 'ขอเชิญหมายเลข เอ ศูนย์ สาม ศูนย์ รับอาหารที่เคาน์เตอร์ครับ');
     assert.equal(CUES.callText('A030', 'en'), 'Order number A zero three zero is ready at the counter.');
 });
 

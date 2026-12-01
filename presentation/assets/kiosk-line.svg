@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 640" width="240" height="640" fill="none" stroke="#3a3f44" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- ตู้สั่งอาหาร ลายเส้น (ไม่ระบุยี่ห้อ/รุ่น) · พื้นที่จอ x38 y34 w154 h205 สัดส่วน 3:4 ใช้วางหน้าจอจริงทับ -->
+  <!-- หัวตู้ + กรอบจอ -->
+  <rect x="26" y="12" width="178" height="244" rx="16" fill="#fff"/>
+  <rect x="32" y="18" width="166" height="232" rx="11" fill="#2b3035" stroke="#2b3035"/>
+  <rect x="38" y="34" width="154" height="205" rx="2" fill="#F5F5F5" stroke="#F5F5F5"/>
+  <circle cx="115" cy="26" r="2.6" fill="#5b6268" stroke="none"/>
+  <!-- ตัวตู้ -->
+  <path d="M36 256h158v356H36z" fill="#fff"/>
+  <path d="M46 262v344" stroke="#d3d7da"/>
+  <!-- เครื่องพิมพ์ใบรับ -->
+  <rect x="54" y="282" width="54" height="66" rx="4" fill="#fff"/>
+  <path d="M62 296h38" stroke-width="2.4"/>
+  <path d="M66 304h30M66 312h22" stroke="#b9bfc4"/>
+  <circle cx="81" cy="336" r="3"/>
+  <!-- ช่องสแกน QR / ช่องจ่าย -->
+  <rect x="118" y="282" width="62" height="46" rx="4" fill="#fff"/>
+  <rect x="124" y="288" width="50" height="34" rx="2" fill="#2b3035" stroke="#2b3035"/>
+  <path d="M130 316h38" stroke="#5b6268"/>
+  <!-- ขาจับ + เครื่อง EDC ข้างตู้ -->
+  <path d="M194 300h8"/>
+  <rect x="202" y="262" width="30" height="72" rx="6" fill="#fff"/>
+  <rect x="207" y="268" width="20" height="16" rx="2" fill="#E9F1E9"/>
+  <g fill="#3a3f44" stroke="none">
+    <circle cx="210" cy="292" r="1.6"/><circle cx="217" cy="292" r="1.6"/><circle cx="224" cy="292" r="1.6"/>
+    <circle cx="210" cy="299" r="1.6"/><circle cx="217" cy="299" r="1.6"/><circle cx="224" cy="299" r="1.6"/>
+    <circle cx="210" cy="306" r="1.6"/><circle cx="217" cy="306" r="1.6"/><circle cx="224" cy="306" r="1.6"/>
+  </g>
+  <rect x="207" y="313" width="7" height="4" rx="1" fill="#06C755" stroke="none"/>
+  <rect x="220" y="313" width="7" height="4" rx="1" fill="#D7210B" stroke="none"/>
+  <path d="M209 326h16" stroke-width="2.2"/>
+  <!-- แผงล่าง: ช่องระบายอากาศ + ประตูบริการ -->
+  <rect x="58" y="400" width="114" height="160" rx="4" stroke="#c4c9cd"/>
+  <path d="M100 572h30" stroke="#c4c9cd"/>
+  <circle cx="160" cy="480" r="2.4" stroke="#9aa1a7"/>
+  <!-- ฐาน -->
+  <rect x="28" y="612" width="174" height="14" rx="3" fill="#fff"/>
+</svg>

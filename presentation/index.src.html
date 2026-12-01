@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ResFlow · ระบบสั่งอาหารและจัดการร้านหลายสาขา</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div class="app">
+<nav class="toc" aria-label="สารบัญ"><h2>{{i:list}}สารบัญ</h2>{{toc-side}}</nav>
+<main class="view"><div class="stage">
+
+<section class="slide cover" data-title="หน้าปก">
+  <div class="right">
+    <div style="position:absolute;left:44px;top:56px"><div class="tvf"><div data-mount="tv" data-w="536"></div></div></div>
+    <div style="position:absolute;right:78px;bottom:18px">{{kiosk:300}}</div>
+    <div style="position:absolute;left:96px;bottom:22px"><div data-mount="receipt" data-w="150"></div></div>
+  </div>
+  <img src="@@at" class="logo" alt="AndamanTech Smart Operations" style="position:absolute;left:60px;top:60px;height:76px">
+  <div style="position:absolute;left:64px;top:196px;width:540px">
+    <h1 style="font-size:64px">ResFlow</h1>
+    <p style="font-size:30px;font-weight:700;line-height:1.3;margin-top:6px">ระบบสั่งอาหารและจัดการร้าน<br>หลายสาขา</p>
+    <p style="font-size:20px;color:var(--muted);margin-top:16px;line-height:1.5">สั่งเอง จ่ายเอง ครัวเห็นทันที<br>เรียกคิวพร้อมเสียง ตัดยอดขายอัตโนมัติ</p>
+    <div style="display:flex;gap:10px;margin-top:26px" class="no-print"><a class="btn p" href="#s-{{p:simS}}" style="font-size:16px;padding:10px 20px">{{i:play}}ลองใช้ตัวจำลอง</a><a class="btn" href="#s-2" style="font-size:16px;padding:10px 20px">{{i:list}}ดูสารบัญ</a></div>
+  </div>
+  <div style="position:absolute;left:64px;bottom:52px;display:flex;gap:14px;align-items:center"><img src="@@logo" alt="สุกี้ช้างเผือก" style="height:52px"><span style="line-height:1.4"><b>ตัวอย่างการใช้งาน: สุกี้ช้างเผือก</b><br><span class="mut sm">เมนู ราคา และตัวเลขในเอกสารนี้เป็นข้อมูลสมมติ</span></span></div>
+</section>
+
+<section class="slide" data-title="สารบัญ" data-sub="กดหัวข้อเพื่อไปยังหน้านั้น">
+  <div class="tocs">{{toc-slide}}</div>
+</section>
+
+<section class="slide" data-sec="1" data-key="result" data-title="ผลลัพธ์ของระบบและขั้นตอนเริ่มใช้งาน" data-sub="สิ่งที่ร้านได้ เมื่อเปิดใช้ ResFlow">
+  <div style="display:grid;grid-template-columns:1fr 410px;gap:16px" class="h100">
+    <div class="card res" style="padding:22px 26px;display:flex;flex-direction:column"><h3 style="font-size:22px;margin-bottom:8px">ผลลัพธ์ของระบบ</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;flex:1;align-content:space-evenly">
+        <div style="display:flex;gap:14px"><span class="tile">{{i:users}}</span><span><b style="font-size:18px">ลดคิวหน้าเคาน์เตอร์ช่วงเย็น</b><br><span class="mut">ลูกค้าสั่งและจ่ายที่ตู้เอง พนักงานไม่ต้องรับออเดอร์</span></span></div>
+        <div style="display:flex;gap:14px"><span class="tile">{{i:wallet}}</span><span><b style="font-size:18px">จ่ายก่อน แล้วจึงเข้าครัว</b><br><span class="mut">ครัวไม่ทำอาหารของบิลที่ยังไม่ได้จ่าย</span></span></div>
+        <div style="display:flex;gap:14px"><span class="tile b">{{i:chef-hat}}</span><span><b style="font-size:18px">ครัวเห็นออเดอร์ทันที</b><br><span class="mut">แยกจอตามสถานี ไม่ต้องเดินส่งกระดาษ</span></span></div>
+        <div style="display:flex;gap:14px"><span class="tile b">{{i:shield-check}}</span><span><b style="font-size:18px">ตรวจเงินได้ 2 แบบ</b><br><span class="mut">ตรวจสลิปอัตโนมัติ หรือให้ธนาคารยืนยันผ่าน Payment Gateway</span></span></div>
+        <div style="display:flex;gap:14px"><span class="tile">{{i:receipt}}</span><span><b style="font-size:18px">ยอดขายตรงกับเงินที่รับ</b><br><span class="mut">ทุกบิลตัดยอดเมื่อปิดการขาย ดูยอดวันนี้ได้ทันที</span></span></div>
+        <div style="display:flex;gap:14px"><span class="tile">{{i:wifi-off}}</span><span><b style="font-size:18px">อินเทอร์เน็ตล่มก็ขายต่อได้</b><br><span class="mut">เครื่องแม่ข่ายอยู่ในร้าน ตู้ ครัว และจอคิวทำงานปกติ</span></span></div>
+      </div>
+      <div class="note" style="margin-top:8px;font-size:15px;border-top:.8px solid var(--border);padding-top:14px">{{i:info}}<span>เปิดใช้ทีละขั้นได้ เฟสแรกครอบคลุมตั้งแต่ลูกค้าสั่งจนรับอาหาร ส่วนเปิดโต๊ะ HQ หลายสาขา และโปรโมชัน เป็นเฟสถัดไป (หน้า {{p:mvp}})</span></div>
+    </div>
+    <div class="card md" style="display:flex;flex-direction:column;padding:20px 22px"><h3 style="font-size:20px;margin-bottom:16px">ก่อนเปิดใช้ ร้านเตรียม</h3>
+      <div class="cl" style="gap:15px"><div><span class="num g">1</span><span><b>โลโก้และสีของร้าน</b><span class="mut">ใช้บนตู้ จอเรียกคิว และใบรับออเดอร์</span></span></div>
+        <div><span class="num g">2</span><span><b>เมนูและราคาจริง</b><span class="mut">พร้อมรูปอาหาร ตัวเลือก และสถานีครัว</span></span></div>
+        <div><span class="num g">3</span><span><b>เสียงเรียกคิว ไทย / อังกฤษ</b><span class="mut">ร้านอัดเสียงเอง ระบบเรียงคำให้</span></span></div>
+        <div><span class="num g">4</span><span><b>บัญชีรับเงิน</b><span class="mut">พร้อมเพย์ของร้าน และบัญชี Beam ถ้าใช้โหมด Gateway</span></span></div>
+        <div><span class="num g">5</span><span><b>อุปกรณ์และเครือข่ายในร้าน</b><span class="mut">ตู้ จอครัว จอคิว เครื่องพิมพ์ LAN / Wi-Fi</span></span></div></div>
+      <div style="display:flex;gap:8px;margin-top:auto" class="no-print"><a class="btn p" href="#s-{{p:mvp}}">{{i:flag}}ดูขอบเขต MVP</a><a class="btn" href="#s-{{p:simS}}">{{i:play}}ดูตัวจำลอง</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-sec="1" data-title="ภาพรวมระบบ" data-sub="ตัวอย่างติดตั้ง 1 สาขา · เพิ่มเครื่องได้">
+  <div class="ov2">
+    {{d:wires}}
+    <div class="lbx" style="left:0;top:0">{{i:receipt}}ใบรับออเดอร์</div><div style="left:0;top:28px"><div data-mount="receipt" data-w="200"></div></div>
+    <div class="lbx" style="left:262px;top:0">{{i:monitor}}จอเรียกคิว</div><div style="left:262px;top:28px"><div class="tvf"><div data-mount="tv" data-w="440"></div></div></div>
+    <div style="left:212px;top:312px;width:140px;height:276px;background:#fff;border-radius:12px;border:.8px solid var(--border);display:flex;align-items:center;justify-content:center">{{kiosk:262}}</div>
+    <div class="lbx" style="left:20px;top:520px;width:186px;justify-content:flex-end;text-align:right"><span>ตู้สั่งอาหาร<br><span class="mut xs" style="font-weight:400">หน้าจอลูกค้า มีเครื่อง EDC ข้างตู้</span></span></div>
+    <div style="left:420px;top:370px;width:128px;height:76px;border-radius:10px;background:#FFC20E;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:14px;line-height:1.3;text-align:center">{{i:network}}Network<br>Hub Switch</div>
+    <div class="rm" style="left:596px"><b>จอครัว</b><div class="tvf"><div data-mount="kds" data-w="156"></div></div><b class="sm">ครัวร้อน / บาร์ / ของหวาน</b><br><span class="mut xs">LAN / Wi-Fi</span></div>
+    <div class="rm main" style="left:800px"><b>แคชเชียร์</b><div class="tvf"><div data-mount="cashier" data-w="156" data-bw="420" data-bh="260"></div></div><span class="chip g">{{i:server}}โปรแกรมหลักอยู่ที่นี่</span><br><span class="mut xs">เครื่องแม่ข่ายสาขา ทุกจอต่อเข้าเครื่องนี้</span></div>
+    <div class="rm" style="left:1004px"><b>เครื่องอื่น ๆ</b><div style="height:100px;margin:10px 0;border:1.2px dashed var(--border-strong);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--primary-dark)">{{i:plus}}</div><b class="sm">เพิ่มได้ตามหน้างาน</b><br><span class="mut xs">จอบาร์ แท็บเล็ตโต๊ะ</span></div>
+    <div class="card how" style="left:744px;top:0;width:464px;height:196px;padding:12px 18px"><h3 style="margin-bottom:8px">ทำงานอย่างไร</h3><div class="cl">
+      <div><span class="num g">1</span><span><b>สั่งและจ่ายที่ตู้</b><span class="mut">เลือกเมนู จ่ายด้วย QR บัตร หรือเงินสด</span></span></div>
+      <div><span class="num g">2</span><span><b>ครัวเห็นออเดอร์ทันที</b><span class="mut">เข้าครัวเมื่อชำระแล้ว แยกจอตามสถานี</span></span></div>
+      <div><span class="num g">3</span><span><b>จอเรียกคิวพร้อมเสียง</b><span class="mut">ตัดยอดอัตโนมัติ ลูกค้ามารับที่เคาน์เตอร์</span></span></div></div></div>
+    <div class="card hq" style="left:744px;top:208px;width:464px;height:72px"><span class="tile b">{{i:cloud}}</span><span style="flex:1;line-height:1.35"><b>HQ ส่วนกลาง (Cloud)</b><br><span class="mut sm">เมนูกลาง ราคาต่อสาขา รายงานรวมทุกสาขา</span></span><span class="ph-tag" style="margin:0">เฟสถัดไป</span></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="1" data-title="สองรูปแบบบริการ" data-sub="เลือกได้ต่อสาขา หรือใช้คู่กันในสาขาเดียว">
+  <div class="col h100">
+    <div class="g2 md" style="flex:1">
+      <div class="card" style="display:flex;flex-direction:column;padding:20px 22px"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><span class="tile">{{i:wallet}}</span>จ่ายก่อน<span class="ph-tag ok">MVP เฟส 1</span></h3><p class="mut" style="margin-bottom:14px">เหมาะกับสาขาในห้างและช่วงคิวเย็นยาว</p>
+        <div class="cl" style="gap:12px"><div><span class="num g">1</span><span><b>สั่งที่ตู้ หรือแคชเชียร์คีย์ให้</b></span></div><div><span class="num g">2</span><span><b>จ่ายด้วย QR บัตร หรือเงินสด</b><span class="mut">ตรวจสลิป หรือ Payment Gateway</span></span></div><div><span class="num g">3</span><span><b>จ่ายแล้วเข้าครัวทันที</b></span></div><div><span class="num g">4</span><span><b>ครัวทำเสร็จ ตัดยอด จอเรียกคิว</b></span></div><div><span class="num g">5</span><span><b>ลูกค้ารับที่เคาน์เตอร์</b></span></div></div>
+        <div style="margin-top:auto;display:flex;gap:8px" class="no-print"><a class="btn p" href="#s-{{p:simS}}">{{i:play}}ลองโหมดตรวจสลิป</a><a class="btn" href="#s-{{p:simG}}">{{i:play}}ลองโหมด Gateway</a></div></div>
+      <div class="card" style="display:flex;flex-direction:column;padding:20px 22px"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><span class="tile b">{{i:utensils}}</span>เปิดโต๊ะ<span class="ph-tag">เฟสถัดไป</span></h3><p class="mut" style="margin-bottom:14px">เหมาะกับสาขาใหญ่ที่ลูกค้านั่งนานและสั่งหลายรอบ</p>
+        <div class="cl" style="gap:12px"><div><span class="num">1</span><span><b>พนักงานเปิดโต๊ะ ใส่จำนวนคน</b></span></div><div><span class="num">2</span><span><b>พิมพ์สลิป QR 1 ใบ = 1 บิล</b><span class="mut">ไม่ใช่ QR ติดโต๊ะถาวร</span></span></div><div><span class="num">3</span><span><b>สั่งเป็นรอบจากมือถือหรือพนักงาน</b></span></div><div><span class="num">4</span><span><b>ทุกรอบเข้าครัวทันที</b></span></div><div><span class="num">5</span><span><b>ขอเช็คบิล แคชเชียร์สแกนสลิปปิดบิล</b></span></div></div>
+        <div style="margin-top:auto" class="no-print"><a class="btn" href="#s-{{p:simT}}">{{i:play}}ลองโหมดเปิดโต๊ะ</a></div></div>
+    </div>
+    <div class="g3"><div class="card"><b>ตั้งได้ต่อสาขา</b><br><span class="mut sm">สาขาเล็กใช้จ่ายก่อน สาขาใหญ่เปิดโต๊ะ</span></div><div class="card"><b>ใช้คู่กันได้</b><br><span class="mut sm">ชั้นล่างจ่ายก่อน ชั้นบนเปิดโต๊ะ</span></div><div class="card"><b>ครัวและยอดขายชุดเดียวกัน</b><br><span class="mut sm">ทุกรูปแบบเข้าจอครัวและยอดขายเดียวกัน</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="1" data-title="โครงสร้างระบบ" data-sub="ทุกจอต่อกับเครื่องแม่ข่ายในร้าน กดที่หนึ่ง เปลี่ยนทุกที่ทันที">{{d:arch}}</section>
+
+<section class="slide" data-sec="1" data-title="ขั้นตอนการทำงาน" data-sub="แบบจ่ายก่อน 10 ขั้น · ครบทุกขั้นใน MVP เฟส 1">{{d:flow}}</section>
+
+<section class="slide" data-sec="1" data-title="เลขคิวและสถานะออเดอร์" data-sub="เลขเดียวใช้ทั้งใบรับ จอครัว และจอเรียกคิว">
+  <div style="display:grid;grid-template-columns:1fr 520px;gap:16px" class="h100 md">
+    <div class="card" style="display:grid;grid-template-columns:250px 1fr;gap:24px">
+      <figure class="tk4"><div data-mount="receipt" data-w="220"></div><figcaption>{{i:receipt}}ใบรับออเดอร์ · กระดาษ 80 มม.</figcaption></figure>
+      <div><h3>เลขคิวอ่านอย่างไร</h3>
+        <div class="tn" style="display:flex;gap:8px;margin:20px 0 18px;font-size:56px;font-weight:700;line-height:1.2"><span style="flex:1;text-align:center;background:var(--primary-bg);border:.8px solid var(--primary-border);border-radius:10px;color:var(--primary-dark)">A</span><span style="flex:2;text-align:center;background:var(--blue-bg);border:.8px solid var(--blue-border);border-radius:10px;color:var(--blue-strong)">012</span></div>
+        <div class="cl"><div><span class="num g">1</span><span><b>A คือออเดอร์หน้าร้าน</b><span class="mut">สั่งจากตู้หรือแคชเชียร์</span></span></div><div><span class="num g">2</span><span><b>012 คือลำดับของวันนั้น</b><span class="mut">ขึ้นวันใหม่เริ่ม 001 เอง</span></span></div></div>
+        <div style="border-top:.8px solid var(--border);margin:18px 0 14px"></div>
+        <ul class="ck sm"><li>{{i:check}}<span>ออเดอร์เข้าครัวเมื่อชำระแล้วเท่านั้น</span></li><li>{{i:check}}<span>บิลเปิดโต๊ะใช้ชื่อ “โต๊ะ 5 · รอบ 2” แทนเลขคิว</span></li><li>{{i:check}}<span>ยกเลิกต้องมีเหตุผลกำกับเสมอ ตรวจย้อนหลังได้</span></li></ul>
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column"><h3 style="margin-bottom:10px">วงจรสถานะออเดอร์</h3><div style="flex:1;min-height:0;display:flex;align-items:center">{{d:states}}</div><div class="note" style="margin-top:8px">{{i:info}}<span>ผังสถานะนี้เป็นชุดเดียวกับที่ระบบจริงใช้ ข้ามขั้นไม่ได้ จึงไม่มีอาหารออกก่อนได้เงิน</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="2" data-title="ตู้สั่งอาหารและใบรับออเดอร์" data-sub="จุดแรกที่ลูกค้าใช้ · พิมพ์ใบรับ 80 มม.">
+  <div style="display:grid;grid-template-columns:330px 300px 250px 1fr;gap:16px" class="h100 md">
+    <div class="card co" style="background:#fff;display:flex;align-items:center;justify-content:center;padding:8px">{{kiosk:556}}<span class="pin" style="left:233px;top:34px">1</span><span class="pin" style="left:131px;top:290px">2</span><span class="pin" style="left:252px;top:275px">3</span><span class="pin" style="left:161px;top:433px">4</span></div>
+    <div class="card"><h3 style="margin-bottom:16px">ตัวตู้</h3><div class="cl" style="gap:13px"><div><span class="num">1</span><span><b>จอสัมผัสแนวตั้ง</b><span class="mut">ปุ่มใหญ่ ไทย / อังกฤษ มีเสียงนำ</span></span></div><div><span class="num">2</span><span><b>ช่องพิมพ์ใบรับ</b><span class="mut">พิมพ์ทันทีหลังชำระ</span></span></div><div><span class="num">3</span><span><b>เครื่อง EDC ติดข้างตู้</b><span class="mut">บัตรและ e-wallet (โหมด Gateway)</span></span></div><div><span class="num">4</span><span><b>คอมพิวเตอร์ในฐานตู้</b><span class="mut">ทำหน้าที่ตู้อย่างเดียว โปรแกรมหลักอยู่ที่แคชเชียร์</span></span></div></div>
+      <div style="border-top:.8px solid var(--border);margin:16px 0 14px"></div><ul class="ck sm"><li>{{i:check}}<span>มีกล้องอ่านสลิป (โหมดตรวจสลิป)</span></li><li>{{i:check}}<span>สายหลุดกลางทาง ตู้จำออเดอร์ไว้และส่งซ้ำเอง</span></li><li>{{i:check}}<span>ไม่มีคนใช้สักพัก กลับหน้าแรกเอง</span></li></ul></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px"><div data-mount="receipt" data-w="236"></div><span class="mut xs">ใบรับออเดอร์ตัวอย่าง</span></div>
+    <div class="card"><h3 style="margin-bottom:16px">บนใบมีอะไร</h3><div class="cl" style="gap:14px"><div><span class="num g">1</span><span><b>โลโก้ร้าน และทานที่ร้าน / กลับบ้าน</b></span></div><div><span class="num g">2</span><span><b>หมายเลขคิว</b><span class="mut">ตัวใหญ่ที่สุด ตรงกับจอเรียกคิว</span></span></div><div><span class="num g">3</span><span><b>รายการและตัวเลือก</b><span class="mut">น้ำ / แห้ง เส้น ความเผ็ด</span></span></div><div><span class="num g">4</span><span><b>ยอดรวมและวิธีชำระ</b></span></div><div><span class="num g">5</span><span><b>วันที่และเวลา</b></span></div></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="2" data-title="จอเรียกคิวและเสียงเรียก" data-sub="ลูกค้าเห็นเลขและได้ยินเสียงพร้อมกัน">
+  <div class="col h100">
+    <div style="display:grid;grid-template-columns:736px 1fr;gap:16px;flex:1" class="md">
+      <div class="co" style="width:736px"><div class="tvf"><div data-mount="tv" data-w="720"></div></div><span class="pin" style="left:132px;top:16px">1</span><span class="pin" style="left:26px;top:88px">2</span><span class="pin" style="left:246px;top:88px">3</span><span class="pin" style="left:462px;top:136px">4</span><span class="pin" style="left:712px;top:394px">5</span></div>
+      <div class="card"><div class="cl" style="gap:13px"><div><span class="num">1</span><span><b>โลโก้ร้าน วันที่ และเวลา</b></span></div><div><span class="num">2</span><span><b>กำลังจัดเตรียม</b><span class="mut">ออเดอร์ที่จ่ายแล้วและอยู่ในครัว</span></span></div><div><span class="num">3</span><span><b>พร้อมรับที่เคาน์เตอร์</b><span class="mut">เลขใหม่อยู่บนสุด กะพริบจนเสียงเรียกจบ</span></span></div><div><span class="num">4</span><span><b>เมนูแนะนำ</b><span class="mut">หมุนเวียนตามที่ร้านตั้ง</span></span></div><div><span class="num">5</span><span><b>ข้อความวิ่ง</b></span></div></div>
+        <div class="note" style="margin-top:18px">{{i:info}}<span>ออเดอร์ที่ยังไม่จ่ายจะไม่ขึ้นจอ</span></div></div>
+    </div>
+    <div class="card" style="padding:13px 18px"><div style="display:flex;gap:10px;align-items:center;margin-bottom:9px"><span class="tile b" style="width:34px;height:34px">{{i:volume-2}}</span><h3 style="font-size:17px">เสียงเรียกพูดตามลำดับนี้</h3><span class="mut sm">เรียกพร้อมกันหลายเลข เสียงต่อคิวกัน ไม่พูดทับ</span><span style="margin-left:auto;display:flex;gap:8px" class="no-print"><button class="btn" data-say="th">{{i:play}}ฟังภาษาไทย</button><button class="btn" data-say="en">{{i:play}}ฟังภาษาอังกฤษ</button></span></div>
+      <div class="seq tn"><div class="hl"><b>ขอเชิญหมายเลข</b></div><div class="gap">เว้นจังหวะ</div><div><b>A</b></div><div><b>0</b></div><div><b>1</b></div><div><b>2</b></div><div class="gap">เว้นจังหวะ</div><div class="hl"><b>รับอาหารที่เคาน์เตอร์ครับ</b></div></div>
+      <div class="note" style="margin-top:8px">{{i:info}}<span>ปุ่มฟังในหน้านี้ใช้เสียงสังเคราะห์ของเครื่องชั่วคราว ระบบจริงใช้เสียงที่ร้านอัด</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="2" data-title="จอครัว เครื่องพิมพ์ และแคชเชียร์" data-sub="ส่วนที่พนักงานใช้ ทำงานอยู่หลังร้าน">
+  <div style="display:grid;grid-template-columns:640px 1fr;gap:16px" class="h100 md">
+    <div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="display:flex;gap:12px;align-items:center"><span class="tile b">{{i:chef-hat}}</span>จอครัว แยกตามสถานี</h3><div class="tvf"><div data-mount="kds" data-w="590" data-bw="600" data-bh="330" data-cols="3" data-max="6"></div></div>
+      <ul class="ck sm"><li>{{i:check}}<span>1 ใบ = 1 ออเดอร์ต่อ 1 สถานี (ครัวร้อน บาร์ ของหวาน)</span></li><li>{{i:check}}<span>สีขอบบอกสถานะ ฟ้า = ใหม่ เหลือง = รอนาน เขียว = พร้อมแล้ว</span></li><li>{{i:check}}<span>ครบทุกสถานี ระบบตัดยอดและเรียกคิวเอง</span></li></ul></div>
+    <div class="col">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="display:flex;gap:12px;align-items:center"><span class="tile">{{i:monitor}}</span>แคชเชียร์<span class="chip g" style="margin-left:auto">{{i:server}}โปรแกรมหลัก · เครื่องแม่ข่ายสาขา</span></h3><div class="tvf"><div data-mount="cashier" data-w="470" data-bw="480" data-bh="200"></div></div></div>
+      <div class="card" style="flex:1"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span class="tile n">{{i:printer}}</span>เครื่องพิมพ์ใบเสร็จ</h3><ul class="ck sm"><li>{{i:check}}<span>ใบรับออเดอร์ 80 มม. จากตู้และแคชเชียร์</span></li><li>{{i:check}}<span>ใบครัว 58 มม. สำหรับสถานีที่ไม่มีจอ</span></li><li>{{i:check}}<span>สลิป QR ของโต๊ะ (เฟสถัดไป)</span></li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-sec="2" data-key="paymodes" data-title="ชำระเงิน 2 โหมด" data-sub="เลือกโหมดได้ต่อสาขา หรือเปิดคู่กัน · เงินสดใช้ได้ทั้งสองโหมด">
+  <div class="col h100">
+    <div class="g2 md" style="flex:1">
+      <div class="card" style="display:flex;flex-direction:column;padding:20px 22px"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile">{{i:scan-line}}</span>โหมด 1 · ตรวจสลิป<span class="ph-tag ok">MVP</span></h3>
+        <div class="cl" style="gap:11px"><div><span class="num g">1</span><span><b>ตู้แสดง QR พร้อมเพย์ของร้าน</b></span></div><div><span class="num g">2</span><span><b>ลูกค้าโอนในแอปธนาคาร</b></span></div><div><span class="num g">3</span><span><b>ยื่นสลิปให้กล้องใต้จอ</b></span></div><div><span class="num g">4</span><span><b>ระบบตรวจ 3 ข้อ</b><span class="mut">ยอดเงิน เวลาโอน เลขอ้างอิงซ้ำ</span></span></div><div><span class="num g">5</span><span><b>ผ่าน / รอพนักงานตรวจ / ไม่ผ่าน</b></span></div></div>
+        <div style="border-top:.8px solid var(--border);margin:14px 0 12px"></div>
+        <ul class="ck sm"><li>{{i:check}}<span>ไม่มีค่าธรรมเนียม Gateway</span></li><li>{{i:check}}<span>ใช้ได้แม้อินเทอร์เน็ตร้านล่ม</span></li><li style="color:var(--warn-text)">{{i:triangle-alert}}<span>สลิปอ่านไม่ชัด ต้องให้พนักงานดู</span></li></ul>
+        <div style="margin-top:auto" class="no-print"><a class="btn p" href="#s-{{p:simS}}">{{i:play}}ลองในหน้าจำลอง {{p:simS}}</a></div></div>
+      <div class="card" style="display:flex;flex-direction:column;padding:20px 22px"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile b">{{i:credit-card}}</span>โหมด 2 · Payment Gateway<span class="ph-tag ok">MVP</span></h3>
+        <div class="cl" style="gap:11px"><div><span class="num">1</span><span><b>ตู้ขอ QR จาก Beam หรือส่งยอดไปเครื่อง EDC</b></span></div><div><span class="num">2</span><span><b>ลูกค้าสแกนจ่าย หรือแตะบัตร</b></span></div><div><span class="num">3</span><span><b>ธนาคารแจ้งผลผ่าน Beam</b></span></div><div><span class="num">4</span><span><b>ตู้ไปต่อเอง</b><span class="mut">ยอดเงินฝังอยู่ใน QR ไม่ต้องตรวจสลิป</span></span></div><div><span class="num">5</span><span><b>ไม่จ่ายใน 5 นาที ยกเลิกเอง</b></span></div></div>
+        <div style="border-top:.8px solid var(--border);margin:14px 0 12px"></div>
+        <ul class="ck sm"><li>{{i:check}}<span>ยืนยันจากธนาคารโดยตรง ไม่ต้องมีคนตรวจ</span></li><li>{{i:check}}<span>รับบัตรเครดิต เดบิต และ e-wallet</span></li><li style="color:var(--warn-text)">{{i:triangle-alert}}<span>มีค่าธรรมเนียม และต้องมีอินเทอร์เน็ต</span></li></ul>
+        <div style="margin-top:auto" class="no-print"><a class="btn p" href="#s-{{p:simG}}">{{i:play}}ลองในหน้าจำลอง {{p:simG}}</a></div></div>
+    </div>
+    <div class="card" style="display:flex;gap:10px;align-items:center;padding:12px 18px">{{i:info}}<span class="sm">อินเทอร์เน็ตล่ม: ปุ่มโหมด Gateway ซ่อนเอง เหลือ QR ร้านและเงินสด · ทุกโหมดจบที่จุดเดียวกัน “ชำระแล้ว → ส่งครัว”</span></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="2" data-title="เครือข่าย และเมื่ออินเทอร์เน็ตล่ม" data-sub="หน้าร้านไม่หยุดขาย แม้ไม่มีอินเทอร์เน็ต">
+  <div class="g2 h100 lg">
+    <div class="col"><div class="card" style="flex:1"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile">{{i:server}}</span>เครื่องแม่ข่ายสาขา</h3><ul class="ck"><li>{{i:check}}<span>เก็บออเดอร์ บิล คิว และยอดขายไว้ในร้าน</span></li><li>{{i:check}}<span>ทุกจอเปลี่ยนพร้อมกันทันที ไม่ต้องรีเฟรช</span></li><li>{{i:check}}<span>เตรียมเครื่องสำรองที่ตั้งค่าเหมือนกันได้</span></li></ul></div>
+      <div class="card" style="flex:1"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile n">{{i:wifi}}</span>เครือข่ายในร้าน</h3><ul class="ck"><li>{{i:check}}<span>LAN หรือ Wi-Fi วงเดียวกันทุกเครื่อง</span></li><li>{{i:check}}<span>Wi-Fi ลูกค้าแยกวง สำหรับสลิป QR ของโต๊ะ</span></li></ul></div></div>
+    <div class="col"><div class="card" style="flex:1"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile w">{{i:wifi-off}}</span>ถ้าอินเทอร์เน็ตล่ม</h3><ul class="ck"><li>{{i:check}}<span>ตู้ ครัว จอคิว และแคชเชียร์ ทำงานปกติ</span></li><li>{{i:check}}<span>รับเงินด้วย QR ร้านและเงินสดได้</span></li><li>{{i:check}}<span>ยอดที่ค้างส่ง HQ ส่งเองเมื่อกลับมา</span></li></ul></div>
+      <div class="card" style="flex:1"><h3 style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span class="tile w">{{i:cable}}</span>ถ้าสายของตู้หลุด</h3><ul class="ck"><li>{{i:check}}<span>ตู้จำออเดอร์ไว้ ส่งซ้ำเองเมื่อต่อได้ ไม่เกิดออเดอร์ซ้ำ</span></li><li>{{i:check}}<span>ปิดเปิดเครื่องใหม่ ทำต่อจากเดิมได้</span></li></ul></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="3" data-key="mvp" data-phase="mvp" data-title="ขอบเขต MVP เฟสทดสอบแรก" data-sub="เฟสแรกทำงานครบตั้งแต่สั่งจนส่งมอบ ส่วนที่เหลือเป็นเฟสถัดไป">
+  <div class="col h100">
+    <div class="scope">
+      <div class="mv"><h3 style="display:flex;gap:10px;align-items:center">{{i:flag}}MVP เฟสทดสอบแรก · 5 ขั้น</h3>
+        <div class="steps">
+          <div class="stp"><span class="num g">1</span><span class="tile">{{i:shopping-cart}}</span><b>สั่งที่ตู้</b><span>เมนู ตัวเลือก ตะกร้า ทานที่ร้าน / กลับบ้าน</span></div>
+          <div class="stp"><span class="num g">2</span><span class="tile">{{i:wallet}}</span><b>จ่าย</b><span>ตรวจสลิป หรือ Beam QR / EDC และเงินสด</span></div>
+          <div class="stp"><span class="num g">3</span><span class="tile">{{i:chef-hat}}</span><b>เข้าครัว</b><span>จอครัวแยกสถานี ใบครัว กดพร้อมเสิร์ฟ</span></div>
+          <div class="stp"><span class="num g">4</span><span class="tile">{{i:receipt}}</span><b>ตัดยอด</b><span>ปิดบิล นับเข้ายอดขายวันนี้ แยกตามช่องทาง</span></div>
+          <div class="stp"><span class="num g">5</span><span class="tile">{{i:hand-platter}}</span><b>ส่งมอบ</b><span>จอเรียกคิวพร้อมเสียง แคชเชียร์กดส่งมอบ</span></div>
+        </div>
+        <div class="cutline">MVP ทำงานถึงตรงนี้ {{i:arrow-right}}</div></div>
+      <div class="nxc"><b style="font-size:16px;color:var(--ink2)">เฟสถัดไป</b>
+        <div><span class="tile n">{{i:utensils}}</span><span><b>เปิดโต๊ะ</b>สั่งหลายรอบจากสลิป QR</span></div>
+        <div><span class="tile n">{{i:building-2}}</span><span><b>HQ หลายสาขา</b>เมนูกลาง ราคาต่อสาขา</span></div>
+        <div><span class="tile n">{{i:tag}}</span><span><b>โปรโมชันและสมาชิก</b>สะสมแต้มด้วยเบอร์โทร</span></div>
+        <div><span class="tile n">{{i:chart-column}}</span><span><b>รายงานเทียบสาขา</b>ดูยอดทุกสาขาสด</span></div></div>
+    </div>
+    <div class="g3" style="flex:1">
+      <div class="card md"><h3 style="margin-bottom:12px">อุปกรณ์ที่ใช้ทดสอบ</h3><ul class="ck"><li>{{i:check}}<span>ตู้สั่งอาหาร 1 ตู้ + เครื่องพิมพ์</span></li><li>{{i:check}}<span>จอครัว 1 จอ และแคชเชียร์ 1 จุด</span></li><li>{{i:check}}<span>จอเรียกคิว 1 จอ และเครื่องแม่ข่าย</span></li><li>{{i:check}}<span>เครื่อง EDC ถ้าทดสอบบัตร</span></li></ul></div>
+      <div class="card md"><h3 style="margin-bottom:12px">สิ่งที่วัดผลในเฟสนี้</h3><ul class="ck"><li>{{i:check}}<span>เวลาตั้งแต่สั่งจนส่งมอบ</span></li><li>{{i:check}}<span>สัดส่วนสลิปที่ผ่านอัตโนมัติ</span></li><li>{{i:check}}<span>ยอดขายตรงกับเงินที่รับจริง</span></li><li>{{i:check}}<span>คิวหน้าเคาน์เตอร์ช่วงเย็น</span></li></ul></div>
+      <div class="card md" style="display:flex;flex-direction:column"><h3 style="margin-bottom:12px">ดูการทำงานจริง</h3><p class="mut" style="font-size:15px">ทั้งสองหน้ามีแถบ MVP ด้านบน ไฟติดทีละขั้นจนครบ 5 ขั้น</p>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto" class="no-print"><a class="btn p" href="#s-{{p:simS}}">{{i:play}}โหมดตรวจสลิป · หน้า {{p:simS}}</a><a class="btn p" href="#s-{{p:simG}}">{{i:play}}โหมด Gateway · หน้า {{p:simG}}</a></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-sec="3" data-title="วิธีเล่นตัวจำลอง" data-sub="ทุกจอในหน้าจำลองใช้ข้อมูลชุดเดียวกัน เหมือนระบบจริง">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="h100 lg">
+    <div class="card"><h3 style="margin-bottom:18px">เริ่มอย่างไร</h3><div class="cl" style="gap:17px;font-size:16px">
+      <div><span class="num g">1</span><span><b>อยากดูอย่างเดียว กด “เล่นสาธิต”</b><span class="mut">ระบบกดให้ดูครบทุกขั้น พร้อมคำบรรยาย</span></span></div>
+      <div><span class="num g">2</span><span><b>อยากลองเอง สั่งที่ตู้</b><span class="mut">เลือกเมนู ตะกร้า แล้วเลือกวิธีชำระ</span></span></div>
+      <div><span class="num g">3</span><span><b>จ่ายด้วยมือถือหรือเครื่อง EDC ข้างตู้</b><span class="mut">เลือกชนิดสลิปหรือผลบัตรได้ เพื่อดูแต่ละกรณี</span></span></div>
+      <div><span class="num g">4</span><span><b>กด “พร้อมเสิร์ฟ” ที่จอครัว</b><span class="mut">ระบบตัดยอดและเรียกคิว</span></span></div>
+      <div><span class="num g">5</span><span><b>กด “ขยาย” ดูจอใดจอหนึ่งเต็มพื้นที่</b></span></div></div>
+      <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap" class="no-print"><a class="btn p" href="#s-{{p:simS}}">{{i:play}}โหมดตรวจสลิป</a><a class="btn p" href="#s-{{p:simG}}">{{i:play}}โหมด Gateway</a><a class="btn" href="#s-{{p:simT}}">{{i:play}}เปิดโต๊ะ</a></div></div>
+    <div class="card"><h3 style="margin-bottom:14px">สิ่งที่ควรลอง</h3><table class="t">
+      <tr><th>ลองทำ</th><th>สิ่งที่ควรเห็น</th></tr>
+      <tr><td>ยื่นสลิปถูกต้อง</td><td>ผ่าน เข้าครัวทันที</td></tr>
+      <tr><td>ยื่นสลิปภาพไม่ชัด</td><td>ไปรอที่ “ตรวจสลิป” ของแคชเชียร์</td></tr>
+      <tr><td>ยื่นสลิปซ้ำ หรือยอดไม่ตรง</td><td>ตู้แจ้งไม่ผ่าน ให้ยื่นใหม่</td></tr>
+      <tr><td>สแกน QR Beam แล้วยืนยัน</td><td>ตู้ไปต่อเอง ไม่มีคนตรวจ</td></tr>
+      <tr><td>แตะบัตรแล้วถูกปฏิเสธ</td><td>ตู้ให้เลือกวิธีใหม่</td></tr>
+      <tr><td>ครัวกดพร้อมเสิร์ฟ</td><td>ตัดยอด เลขขึ้นจอพร้อมเสียง</td></tr>
+      <tr><td>เปิดโต๊ะ สั่ง 2 รอบ</td><td>ครัวเห็น “โต๊ะ 5 · รอบ 2”</td></tr></table>
+      <div class="note" style="margin-top:12px">{{i:info}}<span>ข้อมูลทั้งหมดเป็นตัวอย่าง ไม่เชื่อมกับระบบจริง รีเฟรชหน้าแล้วเริ่มใหม่</span></div></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="3" data-key="simS" data-phase="mvp" data-title="จำลอง: จ่ายก่อน · โหมดตรวจสลิป" data-sub="QR พร้อมเพย์ของร้าน · กล้องตู้อ่านสลิป · ข้อมูลสมมติ">
+  <div data-dev="mvp" data-k="kS"></div>
+  <div class="sim3">
+    <div class="dev"><div class="cap"><span>{{i:mouse-pointer-click}}ตู้สั่งอาหาร</span></div>
+      <div class="frm kiosk-frm" id="fSk"><div data-mount="kiosk" data-eng="main" data-id="kS" data-pay="slip" data-tray="trayS" data-w="262"></div><div class="slotp"></div><div class="tray" id="trayS"></div></div></div>
+    <div class="col" style="gap:10px">
+      <div class="dev"><div class="cap"><span>{{i:smartphone}}มือถือลูกค้า</span></div><div class="hold" id="hSb"><div class="frm" id="fSb" style="width:max-content"><div data-dev="bank" data-k="kS" data-w="168"></div></div></div></div>
+      <div class="card" style="padding:0;flex:1;min-height:0;overflow:hidden" data-dev="slipck" data-k="kS"></div>
+    </div>
+    <div class="rt">
+      <div class="up">
+        <div class="dev"><div class="cap"><span>{{i:monitor}}จอเรียกคิว</span><button class="zm no-print" data-zoom="#hSt">{{i:expand}}ขยาย</button></div><div class="hold" id="hSt"><div class="frm" id="fSt" style="width:max-content"><div data-mount="tv" data-eng="main" data-w="340"></div></div></div></div>
+        <div class="card ctrl"><div class="bt no-print"><button class="btn p" data-demo="slip">{{i:play}}เล่นสาธิต</button><button class="btn" data-mute>{{i:volume-2}}ปิดเสียง</button><button class="btn" data-seed>{{i:list-ordered}}เติมตัวอย่าง</button><button class="btn" data-clear>{{i:eraser}}ล้างข้อมูล</button></div>
+          <div class="nar" aria-live="polite"><b>เล่นเองได้ทันที</b>สั่งที่ตู้ เลือก “QR พร้อมเพย์ (ร้าน)” แล้วโอนและยื่นสลิปจากมือถือ</div><div class="say">{{i:megaphone}}<span>รอการเรียกคิว</span></div></div>
+      </div>
+      <div class="dn">
+        <div class="dev"><div class="cap"><span>{{i:monitor}}แคชเชียร์</span><button class="zm no-print" data-zoom="#hSc">{{i:expand}}ขยาย</button></div><div class="hold" id="hSc"><div class="frm" id="fSc" style="width:max-content"><div data-mount="cashier" data-eng="main" data-w="322" data-bw="420" data-bh="260"></div></div></div></div>
+        <div class="dev"><div class="cap"><span>{{i:chef-hat}}จอครัว</span><button class="zm no-print" data-zoom="#hSk">{{i:expand}}ขยาย</button></div><div class="hold" id="hSk"><div class="frm" id="fSd" style="width:max-content"><div data-mount="kds" data-eng="main" data-w="322" data-bw="480" data-bh="290" data-cols="3" data-max="6"></div></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="zoomed" style="inset:-18px -36px -40px"><button class="btn zx">{{i:shrink}}ย่อกลับ</button><div class="zi"></div></div>
+</section>
+
+<section class="slide" data-sec="3" data-key="simG" data-phase="mvp" data-title="จำลอง: จ่ายก่อน · โหมด Payment Gateway" data-sub="QR จาก Beam ยืนยันเอง · บัตร / e-wallet ที่เครื่อง EDC · ข้อมูลสมมติ">
+  <div data-dev="mvp" data-k="kG"></div>
+  <div class="sim3">
+    <div class="dev"><div class="cap"><span>{{i:mouse-pointer-click}}ตู้สั่งอาหาร</span></div>
+      <div class="frm kiosk-frm" id="fGk"><div data-mount="kiosk" data-eng="main" data-id="kG" data-pay="gateway" data-tray="trayG" data-w="262"></div><div class="slotp"></div><div class="tray" id="trayG"></div></div></div>
+    <div class="col" style="gap:10px">
+      <div class="dev"><div class="cap"><div class="dtab no-print" data-dtab="kG"><button data-d="bank">มือถือลูกค้า</button><button data-d="edc">เครื่อง EDC</button></div></div><div class="hold" id="hGv"><div class="frm" id="fGv" style="width:max-content"><div data-pane="bank"><div data-dev="bank" data-k="kG" data-w="180"></div></div><div data-pane="edc"><div data-dev="edc" data-k="kG" data-w="180"></div></div></div></div></div>
+      <div class="card sm" style="flex:1;padding:12px 14px;display:flex;flex-direction:column;gap:8px"><b style="display:flex;gap:7px;align-items:center;color:var(--primary-dark)">{{i:shield-check}}ไม่ต้องมีพนักงานตรวจ</b><span class="mut" style="font-size:13px;line-height:1.45">ธนาคารยืนยันผลผ่าน Beam ตู้ไปต่อเอง สลับมือถือ / EDC ได้ที่หัวกรอบ</span></div>
+    </div>
+    <div class="rt rtg">
+      <div class="up">
+        <div class="dev"><div class="cap"><span>{{i:monitor}}จอเรียกคิว</span><button class="zm no-print" data-zoom="#hGt">{{i:expand}}ขยาย</button></div><div class="hold" id="hGt"><div class="frm" id="fGt" style="width:max-content"><div data-mount="tv" data-eng="main" data-w="340"></div></div></div></div>
+        <div class="card ctrl"><div class="bt no-print"><button class="btn p" data-demo="gw">{{i:play}}เล่นสาธิต</button><button class="btn" data-mute>{{i:volume-2}}ปิดเสียง</button><button class="btn" data-seed>{{i:list-ordered}}เติมตัวอย่าง</button><button class="btn" data-clear>{{i:eraser}}ล้างข้อมูล</button></div>
+          <div class="nar" aria-live="polite"><b>เล่นเองได้ทันที</b>สั่งที่ตู้ เลือก “QR พร้อมเพย์” หรือ “บัตร / e-wallet” แล้วจ่ายจากมือถือหรือเครื่อง EDC</div><div class="say">{{i:megaphone}}<span>รอการเรียกคิว</span></div></div>
+      </div>
+      <div class="card frm-lite" id="fGp" data-dev="path" data-k="kG" style="padding:0"></div>
+      <div class="dev"><div class="cap"><span>{{i:chef-hat}}จอครัว</span><button class="zm no-print" data-zoom="#hGd">{{i:expand}}ขยาย</button></div><div class="hold" id="hGd"><div class="frm" id="fGd" style="width:max-content"><div data-mount="kds" data-eng="main" data-w="676" data-bw="760" data-bh="200" data-cols="5" data-max="5"></div></div></div></div>
+    </div>
+  </div>
+  <div class="zoomed" style="inset:-18px -36px -40px"><button class="btn zx">{{i:shrink}}ย่อกลับ</button><div class="zi"></div></div>
+</section>
+
+<section class="slide" data-sec="3" data-key="simT" data-phase="next" data-title="จำลอง: เปิดโต๊ะ" data-sub="สั่งหลายรอบจากสลิป QR 1 ใบ = 1 บิล · ข้อมูลสมมติ">
+  <div class="simT">
+    <div class="col" style="gap:12px">
+      <div class="dev"><div class="cap"><span>{{i:tablet}}ผังโต๊ะ (แท็บเล็ตพนักงาน)</span><button class="zm no-print" data-zoom="#hTt">{{i:expand}}ขยาย</button></div><div class="hold" id="hTt"><div class="frm" id="fTt" style="width:max-content"><div data-mount="tables" data-eng="main" data-w="386" data-bw="420" data-bh="290"></div></div></div></div>
+      <div class="dev"><div class="cap"><span>{{i:chef-hat}}จอครัว</span><button class="zm no-print" data-zoom="#hTd">{{i:expand}}ขยาย</button></div><div class="hold" id="hTd"><div class="frm" id="fTd" style="width:max-content"><div data-mount="kds" data-eng="main" data-w="386" data-bw="480" data-bh="270" data-cols="3" data-max="6"></div></div></div></div>
+    </div>
+    <div class="col" style="gap:10px">
+      <div class="dev"><div class="cap"><span>{{i:smartphone}}มือถือลูกค้า</span></div><div class="hold" id="hTp"><div class="frm" id="fTp" style="width:max-content"><div data-mount="tphone" data-eng="main" data-w="196"></div></div></div></div>
+      <div class="dev"><div class="cap"><span>{{i:printer}}สลิป QR โต๊ะ</span></div><div class="vtray" id="vtray"></div></div>
+    </div>
+    <div class="col" style="gap:12px">
+      <div class="card ctrl" style="height:150px"><div class="bt no-print"><button class="btn p" data-demo="table">{{i:play}}เล่นสาธิต</button><button class="btn" data-clear>{{i:eraser}}ล้างข้อมูล</button></div>
+        <div class="nar" aria-live="polite"><b>เล่นเองได้ทันที</b>เลือกโต๊ะว่าง กด “เปิดโต๊ะ” แล้วสั่งจากมือถือลูกค้า ขอเช็คบิล และปิดบิลที่แคชเชียร์</div></div>
+      <div class="dev"><div class="cap"><span>{{i:monitor}}แคชเชียร์ · ปิดบิลโต๊ะ</span><button class="zm no-print" data-zoom="#hTc">{{i:expand}}ขยาย</button></div><div class="hold" id="hTc"><div class="frm" id="fTc" style="width:max-content"><div data-mount="cashier" data-eng="main" data-w="552" data-bw="440" data-bh="290" data-tables="1"></div></div></div></div>
+    </div>
+  </div>
+  <div class="zoomed" style="inset:-18px -36px -40px"><button class="btn zx">{{i:shrink}}ย่อกลับ</button><div class="zi"></div></div>
+</section>
+
+<section class="slide" data-sec="3" data-title="จำลองภาพรวมผู้จัดการ" data-sub="ตัวเลขมาจากหน้าจำลอง {{p:simS}}–{{p:simT}} เปลี่ยนตามทุกการกด · ข้อมูลตัวอย่าง"><div data-mount="mgr" data-eng="main"></div></section>
+
+<section class="slide" data-sec="4" data-phase="mvp" data-title="ลูกค้า: สั่งที่ตู้ 4 ขั้น" data-sub="แตะไม่กี่ครั้ง ได้ใบรับออเดอร์">
+  <div class="steps4">
+    <div><div class="frm"><div data-mount="kiosk" data-screen="menu" data-w="276"></div></div><p><span class="num g">1</span><span><b>เลือกเมนู</b><br><span class="mut">แบ่งหมวด มีภาพ ของหมดกดไม่ได้</span></span></p></div>
+    <div><div class="frm"><div data-mount="kiosk" data-screen="item" data-w="276"></div></div><p><span class="num g">2</span><span><b>เลือกตัวเลือก</b><br><span class="mut">น้ำ / แห้ง เส้น ความเผ็ด ขนาด</span></span></p></div>
+    <div><div class="frm"><div data-mount="kiosk" data-screen="pay" data-w="276"></div></div><p><span class="num g">3</span><span><b>เลือกวิธีชำระ</b><br><span class="mut">ตู้แสดงเฉพาะวิธีที่ร้านเปิดใช้</span></span></p></div>
+    <div><div class="frm"><div data-mount="kiosk" data-screen="done" data-w="276"></div></div><p><span class="num g">4</span><span><b>รับเลขคิวและใบรับ</b><br><span class="mut">รอเรียกที่จอ แล้วรับที่เคาน์เตอร์</span></span></p></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="4" data-phase="mvp" data-title="ครัวและแคชเชียร์: งานประจำ" data-sub="ปุ่มน้อย ทำตามสีและป้ายบนจอ">
+  <div class="col h100">
+    <div class="g2 md" style="flex:1">
+      <div class="card" style="display:flex;gap:16px"><div class="tvf" style="align-self:flex-start"><div data-mount="kds" data-w="300" data-bw="480" data-bh="290"></div></div><div><h3 style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span class="tile b">{{i:chef-hat}}</span>ครัว</h3><ul class="ck"><li>{{i:check}}<span>เห็นเฉพาะของสถานีตัวเอง</span></li><li>{{i:check}}<span>ทำเสร็จกด “พร้อมเสิร์ฟ”</span></li><li>{{i:check}}<span>ครบทุกสถานี จอเรียกคิวเอง</span></li></ul></div></div>
+      <div class="card" style="display:flex;gap:16px"><div class="tvf" style="align-self:flex-start"><div data-mount="cashier" data-w="300" data-bw="420" data-bh="260"></div></div><div><h3 style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span class="tile">{{i:monitor}}</span>แคชเชียร์</h3><ul class="ck"><li>{{i:check}}<span>รับเงินสด ยืนยันสลิปที่รอตรวจ</span></li><li>{{i:check}}<span>กด “ส่งมอบแล้ว” เมื่อลูกค้ารับอาหาร</span></li><li>{{i:check}}<span>ปิดกะ นับเงิน เทียบยอดที่ตัดแล้ว</span></li></ul></div></div>
+    </div>
+    <div class="card"><h3 style="margin-bottom:8px">เจอแบบนี้ ทำอย่างไร</h3><table class="t">
+      <tr><th style="width:26%">สถานการณ์</th><th>ทำอย่างไร</th></tr>
+      <tr><td>สลิปไม่ผ่าน</td><td>ตู้ให้ลูกค้ายื่นใหม่ ถ้ายังไม่ผ่าน แคชเชียร์ดูสลิปแล้วยืนยันหรือปฏิเสธ</td></tr>
+      <tr><td>ลูกค้าไม่มารับ</td><td>เลขค้างที่ “พร้อมรับ” บนจอ เรียกซ้ำได้จากแคชเชียร์</td></tr>
+      <tr><td>ของหมด</td><td>ปิดเมนูที่หน้าเมนู ตู้ขึ้น “หมดชั่วคราว” ทันที</td></tr>
+      <tr><td>อินเทอร์เน็ตล่ม</td><td>ขายต่อได้ด้วย QR ร้านและเงินสด ยอดส่งขึ้นเองเมื่อกลับมา</td></tr></table></div>
+  </div>
+</section>
+
+<section class="slide" data-sec="4" data-phase="next" data-title="ผู้จัดการและ HQ" data-sub="ดูทุกสาขาจากที่เดียว · ตัวเลขในหน้านี้เป็นข้อมูลตัวอย่าง">
+  <div style="display:grid;grid-template-columns:1fr 360px;gap:16px" class="h100">
+    <div class="card" style="padding:10px">{{d:hq}}</div>
+    <div class="col md">
+      <div class="card" style="flex:1"><h3 style="margin-bottom:12px">ทำอะไรได้</h3><ul class="ck"><li>{{i:check}}<span>เมนูกลาง และราคาแยกต่อสาขา</span></li><li>{{i:check}}<span>โปรโมชันทั้งเครือ หรือเฉพาะสาขา</span></li><li>{{i:check}}<span>สมาชิกสะสมแต้มด้วยเบอร์โทร</span></li><li>{{i:check}}<span>ดูยอดขายและออเดอร์ทุกสาขาสด</span></li></ul></div>
+      <div class="card"><h3 style="margin-bottom:8px">สาขาเป็นเจ้าของข้อมูลของตัวเอง</h3><p class="mut sm">สาขาขายต่อได้แม้ HQ ติดต่อไม่ได้ ยอดค้างส่งขึ้นเองเมื่อกลับมา</p></div>
+      <div class="card" style="display:flex;gap:10px;align-items:center"><span class="ph-tag" style="margin:0">เฟสถัดไป</span><span class="sm mut">เริ่มหลังผ่านการทดสอบ MVP</span></div>
+    </div>
+  </div>
+</section>
+
+</div></main>
+<footer class="bar">
+  <div class="prog"><i></i></div>
+  <button id="bToc" title="สารบัญ (T)" aria-label="เปิดหรือปิดสารบัญ">{{i:list}}<span class="lb">สารบัญ</span></button>
+  <button id="bPrev" aria-label="หน้าก่อนหน้า">{{i:chevron-left}}</button><span class="count" id="count">1 / {{total}}</span><button id="bNext" aria-label="หน้าถัดไป">{{i:chevron-right}}</button>
+  <span class="now" id="now"></span>
+  <button id="bTheme" title="สลับธีมสว่าง/มืด (D)" aria-label="สลับธีมสว่างหรือมืด">{{i:moon}}</button>
+  <button id="bFull" title="เต็มจอ (F)">{{i:maximize}}<span class="lb">เต็มจอ</span></button>
+  <button id="bPdf" class="go" title="บันทึกเป็น PDF (P)">{{i:file-down}}<span class="lb">ส่งออก PDF</span></button>
+</footer>
+</div>
+<script>/*JS*/</script>
+</body>
+</html>

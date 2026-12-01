@@ -1,12 +1,12 @@
 {"type": "flow", "id": "devloop", "width": 640, "cx": 400, "side_x": 118,
- "aria": "รอบการทำงานของ dev: รับงานจาก checklist หรือ issue, แตก branch, เขียนเทสต์ที่พังก่อน, แก้โค้ด, ตรวจก่อน commit ถ้าไม่ผ่านกลับไปแก้, ผ่านแล้ว commit push เปิด PR, อัปเดตหน้า overview ถ้า flow เปลี่ยน, แล้วติ๊ก checklist แนบใน PR",
+ "aria": "รอบการทำงานของ dev: รับงานจาก issue, แตก branch, เขียนเทสต์ที่พังก่อน, แก้โค้ด, ตรวจก่อน commit ถ้าไม่ผ่านกลับไปแก้, ผ่านแล้ว commit push เปิด PR, อัปเดตหน้าสาธิตถ้า flow หรือหน้าจอเปลี่ยน, แล้วแนบผลทดสอบใน PR",
  "nodes": [
-  {"kind": "term", "text": "รับงานจาก checklist / issue"},
+  {"kind": "term", "text": "รับงานจาก issue"},
   {"kind": "proc", "text": "แตก branch ต่อเรื่อง", "sub": "fix/… · test/…"},
   {"kind": "proc", "text": "เขียนเทสต์ที่พังก่อน", "sub": "ถ้าเป็นบั๊ก"},
   {"id": "code", "kind": "proc", "text": "แก้โค้ด"},
   {"kind": "dec", "text": "ตรวจก่อน commit ผ่าน?", "yes": "ผ่าน",
    "no": {"kind": "alt", "text": "แก้ให้ผ่าน", "label": "ไม่ผ่าน", "to": "code", "to_label": "แก้ใหม่"}},
   {"kind": "proc", "text": "commit · push · เปิด PR"},
-  {"kind": "proc", "text": "อัปเดต docs/overview", "sub": "ถ้า flow / endpoint / setting เปลี่ยน"},
-  {"kind": "term", "text": "ติ๊ก checklist แนบใน PR"}]}
+  {"kind": "proc", "text": "อัปเดต docs/overview", "sub": "ถ้า flow / หน้าจอเปลี่ยน"},
+  {"kind": "term", "text": "แนบผลทดสอบใน PR"}]}

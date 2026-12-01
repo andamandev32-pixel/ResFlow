@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- ResFlow mark: ชามอาหาร + ลูกศรวน (ออเดอร์ไหลจากสั่งถึงส่งมอบ) · แดงตามโลโก้ร้าน #D7210B · ไม่มีตัวอักษร ไม่ไล่เฉด
+       ต้นฉบับของ resflow-mark.png (256px) — แก้ที่ไฟล์นี้แล้ว export ใหม่ -->
+  <rect width="256" height="256" fill="#D7210B"/>
+  <!-- ลูกศรวนเหนือชาม -->
+  <path d="M70 104c10-40 46-60 84-52 20 4 36 16 44 32" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+  <path d="M214 66l-6 44-40-18z" fill="#fff"/>
+  <!-- ชาม -->
+  <path d="M44 124h168c0 46-38 78-84 78s-84-32-84-78z" fill="#fff"/>
+  <path d="M70 146h116" stroke="#D7210B" stroke-width="8" stroke-linecap="round"/>
+  <rect x="98" y="208" width="60" height="14" rx="7" fill="#fff"/>
+</svg>

@@ -20,6 +20,9 @@ const ART_C = { sukisoup: '#C8452B', sukidry: '#D98A3A', noodle: '#D9B45A', iced
 const artKey = (m) => m.art || (/แห้ง/.test(m.name) ? 'sukidry' : CATS.find((c) => c.id === m.cat).art);
 function art(m, cls = '', key) {
   const k = key || artKey(m), t = TINT[m.cat] || ['#F2F3F2', '#6B7B73'];
+  // รูปจริงจาก app/img/menu (build.mjs ฝังมาใน PHOTO) — ไม่มีรูปค่อยใช้ภาพวาด
+  const ph = PHOTO[k === 'dinein' || k === 'takeaway' ? k : m.id];
+  if (ph) return `<span class="art photo ${cls}" style="background:${t[0]}"><img src="${ph}" alt="" decoding="async"></span>`;
   return `<span class="art ${cls}" style="background:${t[0]}"><svg viewBox="0 0 120 120" style="--art-a:${ART_C[k] || t[1]}"><use href="#cfa-${k}"/></svg></span>`;
 }
 /* QR ตัวอย่าง (ลายสุ่มจาก seed ไม่ใช่ QR ที่สแกนได้) */

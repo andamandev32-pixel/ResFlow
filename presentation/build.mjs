@@ -168,10 +168,35 @@ const art = fs.readFileSync(path.join(root, 'app', 'js', 'cf-kiosk-art.js'), 'ut
 const SPRITE = (/SPRITE:\s*`([\s\S]*?)`,/.exec(art) || [])[1];
 if (!SPRITE) throw new Error('หา SPRITE ใน cf-kiosk-art.js ไม่เจอ');
 const IMG = { at: `data:image/png;base64,${b64('at.png')}`, logo: `data:image/png;base64,${b64('logo.png')}`, kiosk: `data:image/svg+xml;base64,${b64('kiosk-line.svg')}` };
+
+/* ---------- รูปเมนูจริง (Canva AI) จาก app/img/menu ----------
+   อ่านแผนที่ IMG ใน cf-data.js ชุดเดียวกับแอป รูปที่ทำใหม่จึงตามมาเองเมื่อ build ใหม่
+   ย่อเหลือ 400px ก่อนฝัง เพราะในสไลด์รูปใหญ่สุดแค่ 400×300 (ต้นฉบับ 600px ทำให้ไฟล์บวมเปล่าๆ)
+   ย่อด้วย @napi-rs/canvas ที่ติดตั้งอยู่ใน api/ ถ้ายังไม่ได้ npm install ใน api/ จะฝังต้นฉบับแทน */
+const dataJs = fs.readFileSync(path.join(root, 'app', 'js', 'cf-data.js'), 'utf8');
+const imgMap = /const IMG = \{([\s\S]*?)\};/.exec(dataJs);
+if (!imgMap) throw new Error('หาแผนที่ IMG ใน cf-data.js ไม่เจอ');
+const photoFiles = Object.fromEntries([...imgMap[1].matchAll(/'(P-[A-Z0-9]+)':\s*'([a-z0-9-]+)'/g)].map((x) => [x[1], x[2]]));
+photoFiles.dinein = 'dinein'; photoFiles.takeaway = 'takeaway';
+let canvas = null;
+try { canvas = createRequire(path.join(root, 'api', 'package.json'))('@napi-rs/canvas'); } catch { console.warn('ไม่มี @napi-rs/canvas ใน api/ — ฝังรูปขนาดเต็ม'); }
+const PHOTO = {};
+for (const [k, f] of Object.entries(photoFiles)) {
+  const p = path.join(root, 'app', 'img', 'menu', f + '.jpg');
+  if (!fs.existsSync(p)) { console.warn('ไม่มีรูป', f + '.jpg — ใช้ภาพวาดแทน'); continue; }
+  let buf = fs.readFileSync(p);
+  if (canvas) {
+    const im = await canvas.loadImage(buf), s = Math.min(1, 400 / Math.max(im.width, im.height));
+    const c = canvas.createCanvas(Math.round(im.width * s), Math.round(im.height * s));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    buf = c.toBuffer('image/jpeg', 78);
+  }
+  PHOTO[k] = `data:image/jpeg;base64,${buf.toString('base64')}`;
+}
 const font = (f, u) => `@font-face{font-family:Anuphan;font-weight:400 700;font-display:block;src:url(data:font/woff2;base64,${b64(f)}) format("woff2");unicode-range:${u}}`;
 const css = font('th.woff2', 'U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC') + font('la.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+200E-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215') + rd('deck.css') + rd('rf.css');
 html = html.replace(/src="@@(\w+)"/g, 'data-img="$1"');
-html = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => `(()=>{const IMG=${JSON.stringify(IMG)},ICONS=${JSON.stringify(ICONS)},ART_SPRITE=${JSON.stringify(SPRITE)};document.querySelectorAll('[data-img]').forEach(e=>{e.src=IMG[e.dataset.img]});\n${js.join('\n')}\n})();`);
+html = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => `(()=>{const IMG=${JSON.stringify(IMG)},PHOTO=${JSON.stringify(PHOTO)},ICONS=${JSON.stringify(ICONS)},ART_SPRITE=${JSON.stringify(SPRITE)};document.querySelectorAll('[data-img]').forEach(e=>{e.src=IMG[e.dataset.img]});\n${js.join('\n')}\n})();`);
 const left = html.match(/\{\{[^}]+\}\}/); if (left) throw new Error('แทนค่าไม่ครบ ' + left[0]);
 const out = path.join(root, 'นำเสนอระบบ-ResFlow.html');
 fs.writeFileSync(out, html);

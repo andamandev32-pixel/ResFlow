@@ -1,0 +1,56 @@
+/* ResFlow — หน้าภาพรวม (dashboard) · ไม่มีเงา · สีสถานะคงความหมาย (สำเร็จ = เขียว) */
+body[data-page="dashboard"] .cf-dash-head .page-title { font-size: 22px; font-weight: 800; }
+body[data-page="dashboard"] .cf-dash-head .section-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.cf-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px;
+           font-size: 13px; font-weight: 600; border: 1px solid var(--border-light); background: var(--surface, #fff); color: var(--text-muted); }
+.cf-pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.cf-pill.ok { color: var(--status-success, #15803d); background: var(--status-success-bg, #e8f6ee); border-color: transparent; }
+.cf-pill.ok-soft { color: var(--status-success, #15803d); }
+.cf-pill.bad { color: var(--status-danger, #c62828); background: var(--status-danger-bg, #fdecec); border-color: transparent; }
+
+/* KPI 4 ใบ — ป้ายอยู่บน ตัวเลขใหญ่ */
+body[data-page="dashboard"] .cf-kpi4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.cf-kpi { background: var(--surface, #fff); border: 1px solid var(--border-light); border-radius: 14px; padding: 16px 20px; min-width: 0; position: relative; }
+.cf-kpi-link { cursor: pointer; }
+.cf-kpi-link:hover { border-color: var(--primary); }
+.cf-kpi-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.cf-kpi-value { font-size: 30px; font-weight: 800; line-height: 1.25; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.cf-kpi-sep { color: var(--text-muted); font-weight: 400; }
+.cf-kpi-note { font-size: 12.5px; color: var(--text-muted); }
+.cf-kpi.warn .cf-kpi-value { color: var(--status-warning, #b45309); }
+
+.cf-dash-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0; align-items: stretch; }
+.cf-dash-row3 > .clinical-card { margin: 0; }
+
+.cf-mix-row { margin-bottom: 14px; }
+.cf-mix-top { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 6px; }
+.cf-mix-top b { font-variant-numeric: tabular-nums; }
+.cf-mix-fill { height: 100%; border-radius: 99px; background: var(--primary); }
+.cf-mix-fill.CASH { background: var(--status-success, #15803d); }
+.cf-mix-fill.CARD { background: var(--text-muted); opacity: .7; }
+
+.cf-live-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+                 color: var(--status-success, #15803d); background: var(--status-success-bg, #e8f6ee); padding: 3px 10px; border-radius: 99px; }
+.cf-live-badge i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: cfPulse 1.6s infinite; }
+@keyframes cfPulse { 50% { opacity: .25; } }
+.cf-soft-badge { font-size: 12px; font-weight: 600; color: var(--text-muted); background: var(--bg-muted, #f1f2f4); padding: 3px 10px; border-radius: 99px; }
+
+.cf-act-row { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-light); font-size: 13.5px; }
+.cf-act-row:last-child { border-bottom: 0; }
+.cf-act-row.bad { color: var(--status-danger, #c62828); }
+.cf-act-time { color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+.cf-cmp-row { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-light); }
+.cf-cmp-row b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cf-cmp-note { display: flex; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+.cf-dash-branches { opacity: .92; }
+
+/* กริดล่าง 2 คอลัมน์ */
+body[data-page="dashboard"] .cf-dash-grid { grid-template-areas: "hours live"; }
+
+@media (max-width: 1100px) {
+    body[data-page="dashboard"] .cf-kpi4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cf-dash-row3 { grid-template-columns: 1fr; }
+    body[data-page="dashboard"] .cf-dash-grid { grid-template-areas: "hours" "live"; }
+}

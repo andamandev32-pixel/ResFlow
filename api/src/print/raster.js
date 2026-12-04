@@ -15,6 +15,15 @@ const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
 
 const WIDTH = { '58mm': 384, '80mm': 576 };
 
+/** ความละเอียดจากจำนวนจุด — 512/360 = เครื่อง 180 dpi (Epson รุ่นใหญ่) · นอกนั้น 203 dpi */
+const dpiOf = (dots) => (dots === 512 || dots === 360 ? 180 : 203);
+
+/** ความกว้างจริงบนกระดาษ (มม.) ของภาพกว้าง dots จุด — ใช้ตอนเบราว์เซอร์พิมพ์ภาพแทนเครื่องพิมพ์ */
+const mmOf = (dots) => Math.round(dots / dpiOf(dots) * 25.4 * 10) / 10;
+
+const SEGMENTER = new Intl.Segmenter('th', { granularity: 'word' });
+const GRAPHEMES = new Intl.Segmenter('th', { granularity: 'grapheme' });
+
 /** ฟอนต์ไทยที่ใช้ได้ เรียงตามความชอบ — เลือกตัวแรกที่เครื่องมีจริง */
 const THAI_FONTS = ['Leelawadee UI', 'TH SarabunPSK', 'Tahoma', 'Leelawadee', 'Angsana New'];
 let FONT = null;
@@ -33,11 +42,19 @@ function fontFamily() {
  * วาดสองรอบ: รอบแรกวัดความสูงที่ต้องใช้ รอบสองวาดจริง
  * เพราะกระดาษม้วนไม่มีความสูงตายตัว ต้องรู้ก่อนว่าจะยาวเท่าไหร่
  */
-function createSheet(widthDots) {
+/**
+ * ขนาดตัวอักษรที่ส่งเข้ามาคิดเป็นจุดที่ความละเอียด `base` dpi (ค่าเริ่มต้น 203 = ของเดิม) แล้วปรับตาม dpi จริง
+ * ของเครื่อง (จากความกว้างจุด) ตอนวาด — เครื่อง 180 dpi จึงได้ตัวหนังสือขนาดจริงบนกระดาษเท่ากัน
+ * native = วาดตามจุดจริงไม่ปรับ (ใบทดสอบ — กรอบกับไม้บรรทัดต้องตรงจุดของหัวพิมพ์)
+ */
+function createSheet(widthDots, { native = false, base = 203 } = {}) {
+    const measure = createCanvas(1, 1).getContext('2d');
     let y = 0;
     const ops = [];
-    const pad = Math.round(widthDots * 0.03);
-    const inner = widthDots - pad * 2;
+    const k = native ? 1 : dpiOf(widthDots) / base;
+    const sheetW = widthDots / k;
+    const pad = Math.round(sheetW * 0.03);
+    const inner = sheetW - pad * 2;
 
     const api = {
         get y() { return y; },
@@ -52,6 +69,61 @@ function createSheet(widthDots) {
             return api;
         },
 
+        /**
+         * ข้อความยาวที่ต้องอ่านครบทุกคำ — ตัดขึ้นบรรทัดใหม่ตามคำไทย (Intl.Segmenter) ไม่ตัดทิ้ง
+         * hang = ระยะเยื้องของบรรทัดต่อ ๆ ไป · right = ข้อความชิดขวาบนบรรทัดแรก (เช่น ราคา)
+         */
+        wrap(text, o = {}) {
+            const size = o.size || 22;
+            const weight = o.bold ? '700 ' : '';
+            const indent = o.indent || 0;
+            measure.font = `${weight}${size}px "${fontFamily()}"`;
+            const hang = typeof o.hang === 'string' ? measure.measureText(o.hang).width : (o.hang || 0);
+            const right = o.right != null ? String(o.right) : null;
+            const reserve = right ? measure.measureText(right).width + 14 : 0;
+
+            const words = [...SEGMENTER.segment(String(text))].map((x) => x.segment);
+            const lines = [];
+            let cur = '';
+            const room = () => inner - indent - (lines.length ? hang : reserve);
+            for (const w of words) {
+                if (!cur && !w.trim()) continue;
+                if (measure.measureText(cur + w).width <= room()) { cur += w; continue; }
+                if (cur) { lines.push(cur.trimEnd()); cur = ''; if (!w.trim()) continue; }
+                for (const g of [...GRAPHEMES.segment(w)].map((x) => x.segment)) {
+                    if (cur && measure.measureText(cur + g).width > room()) { lines.push(cur); cur = ''; }
+                    cur += g;
+                }
+            }
+            if (cur.trim()) lines.push(cur.trimEnd());
+
+            lines.forEach((ln, i) => {
+                const off = indent + (i ? hang : 0);
+                if (i === 0 && right) {
+                    ops.push({ t: 'row', left: ln, right, size, weight, y, pad: pad + off, inner: inner - off });
+                } else {
+                    ops.push({ t: 'text', text: ln, size, weight, align: o.align || 'left', y,
+                               pad: pad + off, inner: inner - off });
+                }
+                y += Math.round(size * (o.lh || 1.3));
+            });
+            if (lines.length) y += Math.round(size * ((o.lh || 1.45) - (o.lh || 1.3)));
+            return api;
+        },
+
+        /** แถบดำตัวขาว — สิ่งที่ห้ามพลาดบนสลิป เช่น สถานะการจ่าย */
+        banner(text, o = {}) {
+            let size = o.size || 24;
+            const weight = o.bold === false ? '' : '700 ';
+            measure.font = `${weight}${size}px "${fontFamily()}"`;
+            const tw = measure.measureText(String(text)).width;
+            if (tw > inner - 12) size = Math.floor(size * (inner - 12) / tw);
+            const h = Math.round(size * 1.55);
+            ops.push({ t: 'banner', text: String(text), size, weight, y, h, pad, inner });
+            y += h + (o.after != null ? o.after : 8);
+            return api;
+        },
+
         /** ซ้าย-ขวาในบรรทัดเดียว เช่น ชื่อรายการกับราคา */
         row(left, right, o = {}) {
             const size = o.size || 22;
@@ -62,8 +134,8 @@ function createSheet(widthDots) {
         },
 
         rule(o = {}) {
-            ops.push({ t: 'rule', y, pad, inner, dashed: !!o.dashed });
-            y += 14;
+            ops.push({ t: 'rule', y, pad, inner, dashed: !!o.dashed, thick: !!o.thick });
+            y += o.thick ? 16 : 14;
             return api;
         },
 
@@ -74,17 +146,18 @@ function createSheet(widthDots) {
         qr(text, o = {}) {
             const m = require('qrcode').create(String(text), { errorCorrectionLevel: o.ecl || 'M' }).modules;
             const quiet = 4;
-            const target = o.size || Math.round(inner * 0.72);
+            // คิดเป็นจุดจริงของหัวพิมพ์ (ไม่ผ่านการปรับสเกล) แล้วค่อยแปลงกลับเป็นหน่วยของแผ่น
+            const target = o.size ? Math.round(o.size * k) : Math.round(inner * k * 0.72);
             const cell = Math.max(2, Math.floor(target / (m.size + quiet * 2)));
             const side = cell * (m.size + quiet * 2);
-            ops.push({ t: 'qr', y, cell, quiet, size: m.size, data: m.data,
-                       x: pad + Math.round((inner - side) / 2) });
-            y += side + 6;
+            ops.push({ t: 'qr', y: Math.round(y * k), cell, quiet, size: m.size, data: m.data,
+                       x: Math.round((widthDots - side) / 2) });
+            y += Math.ceil(side / k) + 6;
             return api;
         },
 
         render() {
-            const height = Math.max(8, y + pad);
+            const height = Math.ceil(Math.max(8, y + pad) * k);
             // ปัดความสูงขึ้นให้ลงตัว เผื่อการซอยแถบของ GS v 0
             const canvas = createCanvas(widthDots, height);
             const c = canvas.getContext('2d');
@@ -92,10 +165,12 @@ function createSheet(widthDots) {
             c.fillRect(0, 0, widthDots, height);
             c.fillStyle = '#000';
             c.textBaseline = 'top';
+            c.setTransform(k, 0, 0, k, 0, 0);
             const fam = fontFamily();
 
             for (const op of ops) {
                 if (op.t === 'qr') {
+                    c.setTransform(1, 0, 0, 1, 0, 0);     // QR วาดเป็นจุดจริง ไม่ปรับสเกล
                     for (let r = 0; r < op.size; r++) {
                         for (let col = 0; col < op.size; col++) {
                             if (op.data[r * op.size + col]) {
@@ -104,13 +179,24 @@ function createSheet(widthDots) {
                             }
                         }
                     }
+                    c.setTransform(k, 0, 0, k, 0, 0);
+                    continue;
+                }
+                if (op.t === 'banner') {
+                    c.fillStyle = '#000';
+                    c.fillRect(op.pad, op.y, op.inner, op.h);
+                    c.fillStyle = '#fff';
+                    c.font = `${op.weight}${op.size}px "${fam}"`;
+                    const bw = c.measureText(op.text).width;
+                    c.fillText(op.text, op.pad + (op.inner - bw) / 2, op.y + (op.h - op.size * 1.12) / 2);
+                    c.fillStyle = '#000';
                     continue;
                 }
                 if (op.t === 'rule') {
                     c.save();
                     if (op.dashed) c.setLineDash([4, 4]);
                     c.strokeStyle = '#000';
-                    c.lineWidth = 2;
+                    c.lineWidth = op.thick ? 4 : 2;
                     c.beginPath();
                     c.moveTo(op.pad, op.y + 6);
                     c.lineTo(op.pad + op.inner, op.y + 6);
@@ -182,8 +268,8 @@ const dateTime = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium
 /* ══════════════════════════════════════════════════════════════════
    สลิปครัว (§19) — สะกดเต็มคำเสมอ ไม่ว่ากระดาษจะแคบแค่ไหน
    ══════════════════════════════════════════════════════════════════ */
-function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo }) {
-    const W = WIDTH[width] || WIDTH['58mm'];
+function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo, dots }) {
+    const W = dots || WIDTH[width] || WIDTH['58mm'];
     const s = createSheet(W);
     const big = W >= 576 ? 30 : 26;
 
@@ -222,14 +308,16 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
 /* ══════════════════════════════════════════════════════════════════
    ใบเสร็จรับเงิน — ร้านยังไม่จด VAT จึงไม่มีบรรทัดภาษี
    ══════════════════════════════════════════════════════════════════ */
-function receipt({ order, items, payment, branch, width = '80mm', cashier }) {
-    const W = WIDTH[width] || WIDTH['80mm'];
+function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings }) {
+    const W = dots || WIDTH[width] || WIDTH['80mm'];
     const narrow = W < 576;
     const s = createSheet(W);
     const base = narrow ? 21 : 23;
 
     s.line(branch.name_th, { size: narrow ? 26 : 30, bold: true, align: 'center' });
     if (branch.address && !narrow) s.line(branch.address, { size: 18, align: 'center', lh: 1.3 });
+    const phone = String((settings && settings.shopPhone) || '').trim();
+    if (phone) s.line('โทร ' + phone, { size: 17, align: 'center' });
     if (branch.tax_id) s.line('เลขประจำตัวผู้เสียภาษี ' + branch.tax_id, { size: 17, align: 'center' });
     s.gap(6);
     s.line('ใบเสร็จรับเงิน', { size: base, align: 'center' });
@@ -270,6 +358,9 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier }) {
     }
     s.rule({ dashed: true });
     s.line('ขอบคุณที่ใช้บริการ', { size: base, align: 'center' });
+    // ข้อความท้ายใบเสร็จที่ร้านตั้ง (≤ 4 บรรทัด)
+    String((settings && settings.receiptFooter) || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4)
+        .forEach((x) => s.wrap(x, { size: narrow ? 17 : 18, align: 'center' }));
     const rp = pick(order, 'reprintCount', 'reprint_count');
     if (rp > 0) {
         s.line(`(พิมพ์ซ้ำครั้งที่ ${rp})`, { size: 17, align: 'center' });
@@ -283,8 +374,8 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier }) {
    ใบ QR ประจำการเข้าร้าน — พิมพ์ตอนเปิดโต๊ะ แจกลูกค้า
    ลูกค้าสแกนเพื่อดูบิล/สั่งเพิ่ม · ยื่นที่แคชเชียร์เพื่อสแกนปิดบิล
    ══════════════════════════════════════════════════════════════════ */
-function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true }) {
-    const W = WIDTH[width] || WIDTH['80mm'];
+function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true, dots }) {
+    const W = dots || WIDTH[width] || WIDTH['80mm'];
     const narrow = W < 576;
     const s = createSheet(W);
     const big = narrow ? 28 : 34;
@@ -304,4 +395,122 @@ function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
 }
 
-module.exports = { WIDTH, createSheet, toBits, kitchenSlip, receipt, visitSlip, fontFamily };
+/* ══════════════════════════════════════════════════════════════════
+   บัตรคิวของคีออสก์ — พิมพ์ตอนลูกค้าสั่งเสร็จ (เลขคิว · รายการ · ยอด · วิธีจ่าย)
+   เลขคิวใหญ่ที่สุดในใบ · สถานะการจ่ายเป็นแถบดำ — "ยังไม่ได้จ่าย" ห้ามมองข้าม
+   ขนาดตัวอักษรในใบนี้คิดที่ 180 dpi (base: 180) เหมือน cafeflow
+   ══════════════════════════════════════════════════════════════════ */
+const TICKET_STATUS = {
+    CASH:    ['กรุณาชำระเงินที่เคาน์เตอร์', 'แสดงบัตรนี้กับพนักงาน'],
+    REVIEW:  ['ส่งสลิปแล้ว รอพนักงานตรวจสอบ', 'ตรวจเสร็จแล้วส่งเข้าครัวทันที'],
+    TIMEOUT: ['กรุณาติดต่อพนักงานที่เคาน์เตอร์', 'แสดงบัตรนี้กับพนักงาน'],
+    PAID:    ['ชำระเงินแล้ว', 'รอเรียกหมายเลขที่จอ'],
+};
+
+function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy }) {
+    const W = dots || WIDTH[width] || WIDTH['80mm'];
+    const s = createSheet(W, { base: 180 });
+    const title = 32, base = 25, small = 21;
+
+    s.wrap((branch && branch.name_th) || '', { size: title, bold: true, align: 'center', lh: 1.3 });
+    s.line(copy ? 'บัตรคิว (สำเนา)' : 'บัตรคิว', { size: base, align: 'center', bold: !!copy });
+    s.rule();
+    s.line('หมายเลขคิว', { size: base, align: 'center' });
+    s.line(pick(order, 'orderNo', 'order_no') || '—', { size: 96, bold: true, align: 'center', lh: 1.12 });
+    s.wrap((pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY' ? 'กลับบ้าน' : 'กินที่ร้าน') +
+           ' · ' + dateTime(pick(order, 'createdAt', 'created_at') || Date.now()),
+           { size: small, align: 'center' });
+    s.rule({ dashed: true });
+
+    for (const it of items) {
+        const qty = `${it.qty} x `;
+        s.wrap(qty + (pick(it, 'nameSnapshot', 'name_snapshot') || ''),
+               { size: 26, bold: true, hang: qty, right: money(it.qty * pick(it, 'unitPrice', 'unit_price')), lh: 1.25 });
+        for (const m of it.mods || []) {
+            s.wrap('- ' + (m.label || ''), { size: small, indent: Math.round(26 * 1.2), hang: '- ', lh: 1.3 });
+        }
+    }
+    s.rule();
+    s.row('ยอดรวม', '฿' + money(order.total), { size: base + 6, bold: true, lh: 1.4 });
+    s.gap(6);
+    const [head, sub] = TICKET_STATUS[kind] || TICKET_STATUS.CASH;
+    s.banner(head, { size: 23 });
+    s.wrap(sub, { size: small, align: 'center' });
+    const foot = String((settings && settings.receiptFooter) || '').trim().split(/\r?\n/)[0];
+    if (foot) { s.gap(4); s.wrap(foot, { size: small, align: 'center' }); }
+    s.gap(4);
+
+    const { canvas, height } = s.render();
+    return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
+}
+
+/**
+ * บิตแมป 1 บิตที่จะส่งเข้าเครื่องพิมพ์ → PNG สำหรับพรีวิวบนจอ
+ * วาดจาก "บิตแมป" ไม่ใช่ canvas ต้นฉบับ — พรีวิวจึงเหมือนกระดาษจริง
+ */
+function bitsToPng(bits, width, height) {
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(width, height);
+    const bytesPerRow = width / 8;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const on = bits[y * bytesPerRow + (x >> 3)] & (0x80 >> (x & 7));
+            const i = (y * width + x) * 4;
+            const v = on ? 0 : 255;
+            img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+        }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas.toBuffer('image/png');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ใบทดสอบเครื่องพิมพ์ — ตอนติดตั้ง ไม่ต้องสั่งออเดอร์จริง
+   กรอบรอบใบ = ความกว้างที่ตั้งไว้พอดี · ไม้บรรทัดด้านบนขีดละ 1 มม.
+   ══════════════════════════════════════════════════════════════════ */
+function testPage({ name, conn, width = '80mm', dots }) {
+    const W = dots || WIDTH[width] || WIDTH['80mm'];
+    const dpi = dpiOf(W);
+    const base = 19;
+    const s = createSheet(W, { native: true });
+
+    s.gap(46);
+    s.line('ทดสอบเครื่องพิมพ์', { size: 26, bold: true, align: 'center' });
+    s.line(name || '—', { size: base, align: 'center' });
+    s.rule();
+    s.row('กระดาษ', width === '58mm' ? '58 มม.' : '80 มม.', { size: base });
+    s.row('ความละเอียด', `${dpi} dpi · ${W} จุด`, { size: base });
+    s.row('ต่อแบบ', conn || '—', { size: base });
+    s.rule({ dashed: true });
+    s.wrap('ดูกรอบสี่เหลี่ยมรอบใบนี้', { size: base, bold: true });
+    s.wrap('ถูก: เห็นเส้นกรอบครบทั้งซ้ายและขวา ห่างขอบกระดาษไม่เกิน 4 มม.', { size: base - 2, hang: 'ถูก: ' });
+    s.wrap('ผิด: เส้นกรอบด้านขวาขาดหาย = ตั้งกว้างเกิน เลือกความละเอียด 180 dpi (หรือกระดาษ 58 มม.)',
+           { size: base - 2, hang: 'ผิด: ' });
+    s.wrap('ผิด: นอกกรอบเหลือที่ว่างเกิน 4 มม. = ตั้งแคบไป เลือก 203 dpi (หรือกระดาษ 80 มม.)',
+           { size: base - 2, hang: 'ผิด: ' });
+    s.rule({ dashed: true });
+    s.wrap('ภาษาไทยต้องอ่านออก สระและวรรณยุกต์ไม่หลุด: น้ำแข็ง ผู้ใหญ่ กิ่งก้าน ฤๅษี', { size: base - 2 });
+    s.line('0123456789 ฿1,234.50', { size: base, bold: true });
+    s.line(dateTime(Date.now()), { size: 16, align: 'center' });
+    s.gap(6);
+
+    const { canvas, height } = s.render();
+    const c = canvas.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, W, 3); c.fillRect(0, height - 3, W, 3);
+    c.fillRect(0, 0, 3, height); c.fillRect(W - 3, 0, 3, height);
+    const perMm = dpi / 25.4;
+    c.font = `14px "${fontFamily()}"`;
+    for (let mm = 0; mm * perMm < W; mm++) {
+        const x = Math.round(mm * perMm);
+        const h = mm % 10 === 0 ? 22 : mm % 5 === 0 ? 15 : 8;
+        c.fillRect(x, 3, 2, h);
+        if (mm % 10 === 0 && mm && x + 26 < W) c.fillText(String(mm), x + 3, 24);
+    }
+    return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
+}
+
+module.exports = { WIDTH, dpiOf, mmOf, createSheet, toBits, bitsToPng, kitchenSlip, receipt, visitSlip,
+                   kioskTicket, testPage, fontFamily };

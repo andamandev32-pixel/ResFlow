@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+  ResFlow — รายงาน (ยอดขาย · สินค้า · หมวด · พนักงาน · การชำระ · ใบเสร็จ · ตัวเลือก · ความแม่นสลิป · ภาษี)
+  โครง: .page-container (หน้าเลื่อนปกติ) · ผู้จัดการ + แอดมินเท่านั้น · ข้อมูลจาก GET /api/reports/days (+ /receipts, /slip-accuracy)
+  ========================================================================= -->
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResFlow — รายงาน</title>
+
+    <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-navbar.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-layout.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-components.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-overlays.css">
+    <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
+    <!-- ตาราง DataTables (เก็บในเครื่อง) — ก่อน cf-app.css ให้ธีมทับได้ -->
+    <link rel="stylesheet" href="vendor/datatables/dataTables-2.1.8.min.css">
+    <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-sidebar.css">
+    <link rel="stylesheet" href="css/rf-reports.css">
+    <link rel="stylesheet" href="css/rf-pages-kds.css">
+
+    <script src="js/cf-config.js"></script>
+    <script src="../shared/cf-consts.js"></script>
+    <script src="../shared/rf-settings.js"></script>
+    <script src="../shared/cf-flow.js"></script>
+    <script src="../shared/cf-pricing.js"></script>
+    <script src="../shared/cf-rules.js"></script>
+    <script src="../shared/cf-perms.js"></script>
+    <script src="js/cf-data.js"></script>
+    <script src="js/cf-store.js"></script>
+    <script src="js/cf-auth.js"></script>
+    <script src="js/cf-api.js"></script>
+    <script src="js/cf-boot.js"></script>
+    <script>CFBoot.gate('PRICE_EDIT');</script>
+</head>
+<body data-page="reports">
+
+<nav id="appNavbar"></nav>
+
+<div class="page-container">
+
+    <div class="page-header">
+        <div>
+            <div class="page-title">
+                <i data-lucide="bar-chart-3" class="mi"></i>
+                <span>รายงาน</span>
+            </div>
+            <div class="page-subtitle" id="rangeLine">—</div>
+        </div>
+    </div>
+
+    <div class="cf-rp-range">
+        <div class="ds-segbar" id="rangeSeg"></div>
+        <div class="cf-rp-custom" id="customBox" hidden>
+            <input class="sip-input" type="date" id="dFrom" onchange="ReportsPage.custom()">
+            <span>ถึง</span>
+            <input class="sip-input" type="date" id="dTo" onchange="ReportsPage.custom()">
+        </div>
+    </div>
+
+    <div class="cf-rp-layout">
+        <!-- เมนูรายงาน — RP_LIST ใน page-reports.js · จอแคบกลายเป็นแถบเลื่อนแนวนอน -->
+        <nav class="cf-rp-nav" id="rpNav" aria-label="รายงาน"></nav>
+        <section class="cf-rp-body" id="rpBody"></section>
+    </div>
+
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<script src="../design-system-2/js/ds-icons.js"></script>
+<script src="../design-system-2/js/ds-navbar.js"></script>
+<script src="../design-system-2/js/ds-drawer.js"></script>
+<script src="../design-system-2/js/ds-toast.js"></script>
+
+<script src="js/cf-orders.js"></script>
+<script src="js/cf-kpi.js"></script>
+<script src="js/cf-export.js"></script>
+<script src="js/cf-nav.js"></script>
+<script src="js/cf-app.js"></script>
+<script src="js/rf-alerts.js"></script>
+<script src="vendor/datatables/jquery-3.7.1.min.js"></script>
+<script src="vendor/datatables/dataTables-2.1.8.min.js"></script>
+<script src="js/cf-table.js"></script>
+<script>window.CF_DEVICE_ID = 'CASHIER-01';</script>
+<script src="js/page-reports.js"></script>
+</body>
+</html>

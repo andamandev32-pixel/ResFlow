@@ -21,3 +21,14 @@ api/out/
 
 # HQ (P6)
 hq/node_modules/
+
+# ocr-train — ข้อมูลฝึกและโมเดล (มีชื่อ/เลขบัญชีลูกค้า · ไฟล์ใหญ่) ไม่ขึ้น repo
+/ocr-train/dataset/
+/ocr-train/models/
+/ocr-train/**/*.onnx
+/ocr-train/**/*.pdiparams
+# ocr-svc (ถ้าย้ายมาใช้) — venv และโมเดล
+/ocr-svc/.venv/
+/ocr-svc/.venv-ov/
+/ocr-svc/onnx/
+__pycache__/

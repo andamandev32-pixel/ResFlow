@@ -30,6 +30,20 @@ const CF_ICONS = {
     qr:       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z"/></svg>',
 };
 
+// ไอคอนของกลุ่ม หน้าร้าน / ตั้งค่า / บัญชี (ยกจาก cafeflow + cloud สำหรับส่วนกลาง)
+const _svg = (inner) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+Object.assign(CF_ICONS, {
+    tablet: _svg('<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/>'),
+    wifi:   _svg('<path d="M5 12.6a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><path d="M2 9a15 15 0 0 1 20 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>'),
+    store:  _svg('<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-5h4v5"/>'),
+    user:   _svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0112 0v1"/>'),
+    key:    _svg('<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M16 7l3 3"/><path d="M19 4l2 2"/>'),
+    logout: _svg('<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'),
+    tv:     _svg('<rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/>'),
+    sliders: _svg('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'),
+    cloud:  _svg('<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>'),
+});
+
 Object.assign(DS_ICONS, CF_ICONS);   // DS_ICONS เป็น object ธรรมดา แก้ไขได้
 
 /* ══════════════════════════════════════════════════════════
@@ -39,48 +53,169 @@ const CF_MENU = [
     { link: 'dashboard.html', label: 'ภาพรวม', icon: 'chart' },
 
     {
-        group: 'ops', label: 'หน้างาน', icon: 'listChecks',
+        group: 'ops', label: 'หน้าร้าน', icon: 'store',
         items: [
-            { section: 'ปฏิบัติการวันนี้' },
-            { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks',
-              roles: 'ADMIN MANAGER CASHIER' },
-            { href: 'pos.html',     label: 'POS แคชเชียร์', icon: 'monitor',
-              roles: 'ADMIN MANAGER CASHIER' },
+            { section: 'งานขายวันนี้' },
+            { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks', roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'pos.html',     label: 'POS แคชเชียร์', icon: 'monitor',    roles: 'ADMIN MANAGER CASHIER' },
+            // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
+            { href: 'cashier.html', label: 'แคชเชียร์',     icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'kds.html',     label: 'จอครัว',        icon: 'chefHat',    roles: 'ADMIN MANAGER KITCHEN' },
             { href: 'orders.html',  label: 'จัดการออเดอร์', icon: 'receipt' },
-            { href: 'cashier.html', label: 'แคชเชียร์',     icon: 'banknote',
-              roles: 'ADMIN MANAGER CASHIER', badge: { text: 'Live', type: 'live' } },
-            { href: 'kds.html',     label: 'ครัว (KDS)',    icon: 'chefHat',
-              roles: 'ADMIN MANAGER KITCHEN', badge: { text: 'Live', type: 'live' } },
+            // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
+            { href: 'closing.html', label: 'ปิดรอบ / ปิดวัน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },
         ],
     },
 
-    {
-        group: 'catalog', label: 'เมนูและสินค้า', icon: 'coffee', roles: 'ADMIN MANAGER',
-        items: [
-            { href: 'menu.html', label: 'รายการสินค้า', icon: 'coffee' },
-            { sep: true },
-            { section: 'ข้อมูลอ้างอิง' },
-            { href: 'menu.html#groups', label: 'กลุ่มตัวเลือก (Modifier)', icon: 'listChecks' },
-        ],
-    },
+    { link: 'reports.html', label: 'รายงาน', icon: 'fileText', roles: 'ADMIN MANAGER' },
 
-    { link: 'closing.html', label: 'ปิดรอบ / ปิดวัน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },
+    // รายการสินค้ากับกลุ่มตัวเลือกอยู่หน้าเดียวกัน (menu.html มีแท็บ) — เป็นลิงก์เดียวแบบ cafeflow
+    { link: 'menu.html', label: 'เมนูและสินค้า', icon: 'coffee', roles: 'ADMIN MANAGER' },
 
     {
         group: 'settings', label: '', icon: 'settings', alignRight: true,
         title: 'ตั้งค่าระบบ', roles: 'ADMIN MANAGER',
         items: [
-            { section: 'ตั้งค่าระบบ' },
-            { href: 'kiosk.html',               label: 'เปิดโหมดคีออสก์',      icon: 'monitor' },
-            { href: 'dashboard.html?kiosk=1',   label: 'ตั้งค่าคีออสก์',        icon: 'settings' },
-            { href: 'dashboard.html?devices=1', label: 'อุปกรณ์และเครื่องพิมพ์', icon: 'printer' },
-            { href: 'dashboard.html?users=1',   label: 'ผู้ใช้และสิทธิ์',        icon: 'users', roles: 'ADMIN' },
-            { href: 'dashboard.html?hq=1',      label: 'เชื่อมต่อส่วนกลาง',     icon: 'refresh' },
-            { sep: 'strong' },
-            { href: 'dashboard.html?reset=1',   label: 'รีเซ็ตข้อมูลตัวอย่าง',  icon: 'refresh' },
+            // จัดกลุ่มแบบ cafeflow: ร้าน · อุปกรณ์หน้าร้าน · ส่วนกลาง (ปุ่มหัวหน้าภาพรวมเดิมย้ายมาไว้ที่นี่)
+            { section: 'ร้าน' },
+            { href: 'dashboard.html?shop=1',     label: 'ข้อมูลร้าน',            icon: 'store' },
+            { href: 'dashboard.html?users=1',    label: 'ผู้ใช้และสิทธิ์',        icon: 'users', roles: 'ADMIN' },
+            { href: 'dashboard.html?menus=1',    label: 'ตั้งค่าเมนู',            icon: 'sliders', roles: 'ADMIN' },
+            // "เปิดโหมดคีออสก์" เอาออกแบบ cafeflow — เปิดด้วย ops/screen-edge.bat
+            { section: 'อุปกรณ์หน้าร้าน' },
+            { href: 'dashboard.html?kiosk=1',    label: 'ตั้งค่าคีออสก์',        icon: 'tablet' },
+            { href: 'dashboard.html?display=1',  label: 'ตั้งค่าจอแสดงคิว',      icon: 'tv' },
+            { href: 'dashboard.html?printers=1', label: 'เครื่องพิมพ์',          icon: 'printer' },
+            { href: 'dashboard.html?devices=1',  label: 'อุปกรณ์ในเครือข่าย',    icon: 'wifi' },
+            { section: 'ส่วนกลาง' },
+            { href: 'dashboard.html?hq=1',       label: 'เชื่อมต่อส่วนกลาง',     icon: 'cloud' },
         ],
     },
+
+    // บัญชี — ปุ่มคือชื่อผู้ใช้ · ทุกบทบาทต้องเปลี่ยนรหัสของตัวเองได้ (ครัว/แคชเชียร์เข้าเมนูตั้งค่าไม่ได้)
+    (() => {
+        const u = (window.CFAuth && CFAuth.getUser()) || {};
+        return {
+            group: 'account', label: u.full_name || 'บัญชี', icon: 'user', alignRight: true, title: 'บัญชีของฉัน',
+            items: [
+                { section: u.role_label || 'บัญชีของฉัน' },
+                { href: 'javascript:CFApp.changePassword()', label: 'เปลี่ยนรหัสผ่าน', icon: 'key' },
+                { sep: true },
+                { href: 'javascript:CFAuth.logout()', label: 'ออกจากระบบ', icon: 'logout' },
+            ],
+        };
+    })(),
 ];
+
+/** รายงานทั้งหมด [key, ไอคอน Lucide, ชื่อ] — หน้ารายงานกับหน้าตั้งค่าเมนูใช้ร่วมกัน · ยังไม่มีปุ่มส่วนลดที่หน้าขาย จึงไม่มีรายงานส่วนลด */
+const CF_REPORTS = [
+    ['summary',   'chart-column',       'สรุปยอดขาย'],
+    ['items',     'package',            'ยอดขายตามสินค้า'],
+    ['categories','layers',             'ยอดขายตามหมวดหมู่'],
+    ['staff',     'users',              'ยอดขายตามพนักงาน'],
+    ['payments',  'credit-card',        'ยอดขายตามการชำระเงิน'],
+    ['receipts',  'receipt',            'ใบเสร็จรับเงิน'],
+    ['modifiers', 'sliders-horizontal', 'ยอดขายตามตัวเลือกเพิ่มเติม'],
+    ['slips',     'scan-text',          'ความแม่นการตรวจสลิป'],
+    ['tax',       'landmark',           'ภาษี'],
+];
+
+/**
+ * ตั้งค่าเมนู — แสดง/ซ่อน · จัดลำดับ (แอดมินคนเดียว) เก็บที่ค่าตั้ง menuLayout = { nav, ops, reports }
+ * ซ่อนแค่ในเมนู — คนที่มีสิทธิ์ยังเปิดหน้าตรงได้ · รายการใหม่ที่ยังไม่เคยบันทึกต่อท้ายเอง
+ */
+const CFMenuLayout = {
+    LISTS: {
+        nav: [['dashboard', 'ภาพรวม'], ['ops', 'หน้าร้าน'], ['reports', 'รายงาน'], ['menu', 'เมนูและสินค้า']],
+        ops: [['tables', 'โต๊ะ'], ['pos', 'POS แคชเชียร์'], ['cashier', 'แคชเชียร์'], ['kds', 'จอครัว'],
+              ['orders', 'จัดการออเดอร์'], ['closing', 'ปิดรอบ / ปิดวัน']],
+        reports: CF_REPORTS.map(([k, , l]) => [k, l]),
+    },
+    DEFAULT_HIDDEN: {},
+
+    stored(list) {
+        const s = window.CFStore && CFStore.db && CFStore.settings();
+        const m = s && s.menuLayout;
+        return m && Array.isArray(m[list]) ? m[list] : null;
+    },
+
+    /** [{key, label, hidden}] ตามลำดับที่ตั้งไว้ — รวมรายการใหม่ที่ยังไม่เคยบันทึก */
+    resolve(list, override) {
+        const all = this.LISTS[list];
+        const keys = all.map(([k]) => k);
+        const label = (k) => (all.find(([x]) => x === k) || [])[1];
+        const st = override || this.stored(list) || [];
+        const out = [];
+        st.forEach((x) => { if (keys.includes(x.key) && !out.some((o) => o.key === x.key)) out.push({ key: x.key, hidden: !!x.hidden }); });
+        keys.forEach((k) => { if (!out.some((o) => o.key === k)) out.push({ key: k, hidden: (this.DEFAULT_HIDDEN[list] || []).includes(k) }); });
+        return out.map((o) => Object.assign(o, { label: label(o.key) }));
+    },
+    visible(list) { return this.resolve(list).filter((o) => !o.hidden).map((o) => o.key); },
+
+    /** จัดแถบเมนูบนตามค่าที่ตั้ง — เรียกหลังโหลดข้อมูลและทุกครั้งที่ค่าตั้งเปลี่ยน */
+    applyNav() {
+        const left = document.querySelector('.mc-navbar .mc-nav-left');
+        if (!left) return;
+        const topOf = (k) => left.querySelector(`:scope > .mc-nav-link[data-slug="${k}"], :scope > .mc-nav-dropdown[data-group="${k}"]`);
+        this.resolve('nav').forEach((o) => {
+            const el = topOf(o.key);
+            if (!el) return;
+            el.classList.toggle('cf-menu-hidden', o.hidden);
+            left.appendChild(el);                      // ⚙/บัญชีถูกย้ายไปขวาแล้ว — ต่อท้ายตามลำดับที่ตั้ง
+        });
+        const menu = left.querySelector(':scope > .mc-nav-dropdown[data-group="ops"] .mc-dd-menu');
+        if (menu) this.resolve('ops').forEach((o) => {
+            const a = menu.querySelector(`.mc-dd-item[href="${o.key}.html"]`);
+            if (!a) return;
+            a.classList.toggle('cf-menu-hidden', o.hidden);
+            menu.appendChild(a);
+        });
+    },
+};
+window.CFMenuLayout = CFMenuLayout;
+window.CF_REPORTS = CF_REPORTS;
+
+// จัดแถบเมนูหลังข้อมูลพร้อม + เมื่อแอดมินเปลี่ยนค่าตั้ง (ไม่มีค่า = ลำดับเริ่มต้น)
+if (window.CFBoot) CFBoot.ready(() => {
+    CFMenuLayout.applyNav();
+    if (window.CFStore && CFStore.subscribe) CFStore.subscribe(() => CFMenuLayout.applyNav());
+});
+
+/* ── ปุ่มยุบ/ขยายเมนูข้างซ้าย — จำค่าต่อเครื่อง (localStorage) ── */
+const RFSidebar = {
+    KEY: 'resflow.sidebar',
+    isCollapsed() { try { return localStorage.getItem(this.KEY) === '1'; } catch { return false; } },
+    apply(on) {
+        document.body.classList.toggle('rf-sb-collapsed', on);
+        const b = document.getElementById('rfSbToggle');
+        if (b) {
+            b.title = on ? 'ขยายเมนู' : 'ย่อเมนู';
+            b.setAttribute('aria-label', b.title);
+            b.setAttribute('aria-expanded', String(!on));
+            b.innerHTML = (on
+                ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5M13 17l5-5-5-5"/></svg>'
+                : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 17-5-5 5-5M11 17l-5-5 5-5"/></svg><span>ย่อเมนู</span>');
+        }
+    },
+    toggle() {
+        const on = !document.body.classList.contains('rf-sb-collapsed');
+        try { localStorage.setItem(this.KEY, on ? '1' : '0'); } catch { /* ไม่เป็นไร */ }
+        this.apply(on);
+    },
+    init() {
+        const right = document.querySelector('.mc-navbar .mc-nav-right');
+        if (!right || document.getElementById('rfSbToggle')) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.id = 'rfSbToggle'; b.className = 'rf-sb-toggle';
+        b.addEventListener('click', () => this.toggle());
+        right.insertBefore(b, right.firstChild);
+        // โหมดย่อเหลือแต่ไอคอน — ใส่ชื่อเป็น tooltip
+        document.querySelectorAll('.mc-navbar .mc-nav-left .mc-nav-link, .mc-navbar .mc-nav-left .mc-dd-item').forEach((el) => { if (!el.title) el.title = el.textContent.replace(/\s+/g, ' ').trim(); });
+        this.apply(this.isCollapsed());
+    },
+};
+window.RFSidebar = RFSidebar;
+if (window.CFBoot) CFBoot.ready(() => RFSidebar.init());
 
 // โลโก้ระบบ ResFlow (Canva AI · แดงตามโลโก้ร้าน) แทนไอคอนคลิปบอร์ดของ MediCore
 // แก้ค่าในอ็อบเจกต์ DS_ICONS ตอนรัน — ไม่แตะไฟล์ใน design-system-2
@@ -95,4 +230,22 @@ DSNavbar.configure({
     getUser: () => CFAuth.getUser(),
     getRole: () => CFAuth.getRole(),
     onLogout: () => CFAuth.logout(),
+});
+
+// ตั้งค่า ⚙ + บัญชี ไปชิดขวา (ต่อจากนาฬิกา) แบบ cafeflow — DS วางทุกเมนูไว้ฝั่งซ้าย
+// ลงทะเบียนหลัง ds-navbar.js จึงรันหลัง DSNavbar.init() · ย้าย element เดิม listener ของ dropdown ติดไปด้วย
+// ชิปชื่อ + ปุ่มออกจากระบบของ DS ซ่อนด้วย CSS (cf-app.css) เพราะเมนู "บัญชี" มีเปลี่ยนรหัส/ออกจากระบบแล้ว
+document.addEventListener('DOMContentLoaded', () => {
+    const right = document.querySelector('.mc-navbar .mc-nav-right');
+    if (!right) return;
+    ['settings', 'account'].forEach((g) => {
+        const dd = document.querySelector(`.mc-navbar .mc-nav-dropdown[data-group="${g}"]`);
+        if (dd) right.appendChild(dd);
+    });
+    // รายการที่มี ?xxx / #xxx คือ "เปิดแผงตั้งค่า" ไม่ใช่หน้า — ไม่ไฮไลต์ว่าอยู่หน้านั้น
+    document.querySelectorAll('.mc-navbar .mc-dd-item.active').forEach((a) => {
+        if (/[?#]/.test(a.getAttribute('href') || '')) a.classList.remove('active');
+    });
+    const gear = document.querySelector('.mc-navbar .mc-nav-dropdown[data-group="settings"]');
+    if (gear) gear.classList.remove('active');
 });

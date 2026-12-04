@@ -23,12 +23,15 @@ const n = (v) => (v == null ? 0 : Number(v));
  * สรุปตัวเลขของขอบเขตหนึ่ง (รอบขาย หรือช่วงเวลา)
  * รูปทรงต้องตรงกับ CFKpi.summary() ฝั่งเบราว์เซอร์เป๊ะ — หน้าเว็บอ่านคีย์เดิม
  */
-async function summarize(c, branchId, { shiftId, from, to }) {
+async function summarize(c, branchId, { shiftId, from, to, dayFrom, dayTo }) {
     const where = [];
     const args = [branchId];
     if (shiftId) { args.push(shiftId); where.push(`o.shift_id = $${args.length}`); }
     if (from) { args.push(from); where.push(`o.created_at >= $${args.length}`); }
     if (to) { args.push(to); where.push(`o.created_at < $${args.length}`); }
+    // ช่วงวันทำการ (YYYY-MM-DD ปิดหัวท้าย) — รายงานรายวันนับตามวันทำการของบิล ไม่ใช่เวลาสร้าง
+    if (dayFrom) { args.push(dayFrom); where.push(`o.business_date >= $${args.length}::date`); }
+    if (dayTo) { args.push(dayTo); where.push(`o.business_date <= $${args.length}::date`); }
     const scope = where.length ? 'AND ' + where.join(' AND ') : '';
 
     const sql = (extra) => `SELECT ${extra} FROM cf_order o WHERE o.branch_id = $1 ${scope}`;

@@ -180,6 +180,7 @@ const CFDocs = {
                 <tr><td class="l"><b>เงินสดที่ควรมี</b></td><td class="r"><b>${CFApp.money(cc.expected)}</b></td></tr>
                 <tr><td class="l">เงินสดนับจริง</td><td class="r">${cc.actual == null ? '.....................' : CFApp.money(cc.actual)}</td></tr>
                 <tr><td class="l"><b>ผลต่าง</b></td><td class="r"><b>${cc.difference == null ? '.....................' : CFApp.money(cc.difference)}</b></td></tr>
+                ${shift.closeNote ? `<tr><td class="l">หมายเหตุ</td><td class="l">${e(shift.closeNote)}</td></tr>` : ''}
             </table>
 
             <div class="card-title">ตัวชี้วัดการปฏิบัติงาน</div>

@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <!-- =========================================================================
   ResFlow — จอครัว KDS (§20, §21)
-  โครง: .ds-shell.cols-2 → ต้องมี class="ds-shell-page" ที่ <body>
-        (fallback ของ :has() ที่ล็อกการเลื่อนทั้งหน้า)
+  โครง: แท็บสถานีบนหัว + บอร์ดตั๋ว (ผังเดียวกับ cafeflow) · สไตล์ใน css/rf-pages-kds.css
   ========================================================================= -->
 <html lang="th">
 <head>
@@ -18,7 +17,10 @@
     <link rel="stylesheet" href="../design-system-2/css/ds-overlays.css">
     <link rel="stylesheet" href="../design-system-2/css/ds-print.css">
     <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
     <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-sidebar.css">
+    <link rel="stylesheet" href="css/rf-pages-kds.css">
 
     <script src="js/cf-config.js"></script>
     <script src="../shared/cf-consts.js"></script>
@@ -34,45 +36,23 @@
     <script src="js/cf-boot.js"></script>
     <script>CFBoot.gate('KITCHEN');</script>
 </head>
-<body data-page="kds" class="ds-shell-page">
+<body data-page="kds">
 
 <nav id="appNavbar"></nav>
 
-<div class="ds-shell cols-2" id="shell">
-
-    <aside class="ds-pane-left" id="paneLeft">
-        <div class="ds-pane-header">
-            <h3><i data-lucide="chef-hat" class="mi"></i> สถานีครัว</h3>
-            <span class="ds-pane-count" id="totalCount">0</span>
+<!-- ผังเดียวกับ cafeflow: สถานีเป็นแท็บบนหัว · โหมดจอครัว = ซ่อนแถบเมนู ตั๋วใหญ่ขึ้น (จำค่าต่อเครื่อง) -->
+<div class="cf-kds-page">
+    <div class="cf-kds-bar">
+        <div class="cf-kds-title"><i data-lucide="chef-hat" class="icon-sm"></i> จอครัว</div>
+        <div class="cf-kds-stations" id="stationTabs"></div>
+        <div class="cf-kds-info">
+            <span class="cf-kds-clock" id="stClock">—</span>
+            <button class="btn btn-outline btn-sm" id="focusBtn" onclick="KdsPage.toggleFocus()"></button>
         </div>
-        <div class="ds-pane-scroll" id="stationList"></div>
-        <div class="ds-actions cf-stack">
-            <div class="ds-note" style="margin:0">
-                ตั๋วจะขึ้นเองเมื่อรับชำระเงิน หรือเมื่อโต๊ะสั่งเพิ่ม — ไม่ต้องรีเฟรชหน้า
-            </div>
-        </div>
-    </aside>
-
-    <main class="ds-pane-main" id="paneMain">
-        <div class="ds-context-bar">
-            <button class="ds-pane-toggle" onclick="KdsPage.toggleLeft()" title="ซ่อน/แสดงรายการสถานี">
-                <i data-lucide="panel-left" class="icon-sm"></i>
-            </button>
-            <div class="ds-context-avatar" id="stIcon">B</div>
-            <div class="ds-context-info">
-                <div class="ds-context-name">
-                    <span id="stName">—</span>
-                    <span class="sip-chip sip-chip-progress" id="stChip">0 ใบ</span>
-                </div>
-                <div class="ds-context-meta">
-                    <span id="stWarn">เตือนที่ — นาที</span>
-                    <span id="stClock">—</span>
-                </div>
-            </div>
-        </div>
-        <div class="cf-kds-board" id="board"></div>
-    </main>
-
+    </div>
+    <!-- รวมที่ต้องทำทั้งสถานี (All Day count) — บาร์/ครัวทำหลายจานพร้อมกันได้ ไม่ต้องไล่อ่านทีละตั๋ว -->
+    <div class="cf-kds-allday" id="allDay" hidden></div>
+    <div class="cf-kds-board" id="board"></div>
 </div>
 
 <div id="toastContainer" class="toast-container"></div>
@@ -90,6 +70,7 @@
 <script src="js/cf-export.js"></script>
 <script src="js/cf-nav.js"></script>
 <script src="js/cf-app.js"></script>
+<script src="js/rf-alerts.js"></script>
 <script>window.CF_DEVICE_ID = 'BAR-KDS';</script>
 <script src="js/page-kds.js"></script>
 </body>

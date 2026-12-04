@@ -17,7 +17,10 @@
     <link rel="stylesheet" href="../design-system-2/css/ds-overlays.css">
     <link rel="stylesheet" href="../design-system-2/css/ds-print.css">
     <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
     <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-sidebar.css">
+    <link rel="stylesheet" href="css/rf-pages-dashboard.css">
 
     <script src="js/cf-config.js"></script>
     <script src="../shared/cf-consts.js"></script>
@@ -39,68 +42,53 @@
 
 <div class="page-container">
 
-    <div class="page-header">
+    <div class="page-header cf-dash-head">
         <div>
-            <div class="page-title">
-                <i data-lucide="layout-dashboard" class="mi"></i>
-                <span>ภาพรวมการปฏิบัติงาน</span>
-            </div>
-            <div class="page-subtitle" id="shiftLine">—</div>
+            <div class="page-title"><span id="dashTitle">ภาพรวมวันนี้</span></div>
+            <div class="page-subtitle" id="dayLine">—</div>
         </div>
-        <div class="section-actions">
-            <button class="btn btn-outline" onclick="DashPage.openDevices()">
-                <i data-lucide="monitor" class="icon-sm"></i> อุปกรณ์
-            </button>
-            <button class="btn btn-outline" data-role-gate="ADMIN MANAGER"
-                    onclick="DashPage.openKioskSettings()">
-                <i data-lucide="tablet-smartphone" class="icon-sm"></i> ตั้งค่าคีออสก์
-            </button>
-            <button class="btn btn-outline" data-role-gate="ADMIN MANAGER" onclick="DashPage.openHqLink()">
-                <i data-lucide="cloud" class="icon-sm"></i> ส่วนกลาง
-            </button>
-            <button class="btn btn-outline" data-role-gate="ADMIN" onclick="DashPage.openUsers()">
-                <i data-lucide="users" class="icon-sm"></i> ผู้ใช้และสิทธิ์
-            </button>
-            <button class="btn btn-ghost" onclick="CFApp.confirmReset()">
-                <i data-lucide="rotate-ccw" class="icon-sm"></i> รีเซ็ตข้อมูลตัวอย่าง
-            </button>
-        </div>
+        <div class="section-actions" id="shiftLine"></div>
     </div>
 
-    <!-- ยอดขาย (§25) -->
-    <div class="ds-kpi-grid" id="kpiSales"></div>
+    <div class="ds-kpi-grid cf-kpi4" id="kpis"></div>
 
-    <!-- สถานะการปฏิบัติงาน -->
-    <div class="ds-kpi-grid" id="kpiOps"></div>
+    <!-- ต้องจัดการ — รวมทุกเรื่องที่รอคนทำไว้ที่เดียว · ไม่มีเรื่อง = ซ่อนทั้งกล่อง
+         ตั้งค่า (อุปกรณ์ · เครื่องพิมพ์ · คีออสก์ · ส่วนกลาง · ผู้ใช้) อยู่ที่เมนู ⚙ บนแถบเมนู -->
+    <div class="section-card cf-attn" id="attn" hidden></div>
 
-    <div class="cards-row">
-        <div class="clinical-card">
-            <div class="card-title">ภาระงานแต่ละสถานี</div>
+    <!-- ยอดรายชั่วโมง + ตอนนี้ในร้าน -->
+    <div class="cf-dash-grid">
+        <div class="clinical-card cf-dash-hours">
+            <div class="card-title">ยอดขายรายชั่วโมง · วันนี้</div>
+            <div id="hourChart"></div>
+        </div>
+        <div class="clinical-card cf-dash-live">
+            <div class="card-title">ตอนนี้ในร้าน</div>
+            <div id="liveOps"></div>
+            <div class="cf-dash-sub">ภาระงานแต่ละสถานี</div>
             <div id="stationLoad"></div>
             <div class="card-footer">นับเฉพาะออเดอร์ที่ยังอยู่ในสายการผลิต</div>
         </div>
+    </div>
+
+    <div class="cf-dash-row3">
         <div class="clinical-card">
-            <div class="card-title">สินค้าหมดวันนี้</div>
-            <div id="soldOut"></div>
+            <div class="card-title cf-card-title-row">บิลล่าสุด
+                <a class="btn btn-outline btn-sm" href="orders.html">ดูทั้งหมด <i data-lucide="arrow-right" class="icon-sm"></i></a>
+            </div>
+            <div id="recent"></div>
+        </div>
+        <div class="clinical-card">
+            <div class="card-title cf-card-title-row">เมนูขายดี
+                <a class="btn btn-outline btn-sm" href="reports.html#items" data-role-gate="ADMIN MANAGER">ดูทั้งหมด <i data-lucide="arrow-right" class="icon-sm"></i></a>
+            </div>
+            <div id="topToday"></div>
+        </div>
+        <div class="clinical-card">
+            <div class="card-title">ยอดตามช่องทางชำระ</div>
+            <div id="payMix"></div>
         </div>
     </div>
-
-    <div class="section-card">
-        <div class="section-header">
-            <div class="section-title">
-                <i data-lucide="activity" class="mi"></i> กิจกรรมล่าสุด
-            </div>
-            <div class="section-actions">
-                <a class="btn btn-outline btn-sm" href="orders.html">
-                    ดูออเดอร์ทั้งหมด <i data-lucide="arrow-right" class="icon-sm"></i>
-                </a>
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="ds-timeline" id="activity"></div>
-        </div>
-    </div>
-
 </div>
 
 <div id="toastContainer" class="toast-container"></div>
@@ -118,6 +106,9 @@
 <script src="js/cf-export.js"></script>
 <script src="js/cf-nav.js"></script>
 <script src="js/cf-app.js"></script>
+<script src="js/rf-alerts.js"></script>
 <script src="js/page-dashboard.js"></script>
+<script src="js/rf-dash-printers.js"></script>
+<script src="js/rf-dash-users.js"></script>
 </body>
 </html>

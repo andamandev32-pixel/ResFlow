@@ -1,0 +1,135 @@
+/* ResFlow — จอครัว (kds.html) และรายงาน (reports.html) ให้หน้าตาเหมือน cafeflow
+   ไฟล์นี้โหลดเฉพาะสองหน้านั้น ทุกกฎผูกกับ body[data-page] · ไม่มีเงา (กติกา ResFlow) */
+
+/* ══ KDS ══ */
+body[data-page="kds"] { background: var(--surface-2, #F5F5F5); }
+body[data-page="kds"] .cf-span-all { grid-column: 1 / -1; }
+body[data-page="kds"] .cf-kds-page { min-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+body[data-page="kds"] .cf-kds-bar  { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+               padding: 12px 16px; background: var(--white); border-bottom: 1px solid var(--border); }
+body[data-page="kds"] .cf-kds-stations { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+body[data-page="kds"] .cf-kds-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; cursor: pointer;
+              border: var(--hairline, 0.8px) solid var(--brand-border); background: var(--white); font: inherit; font-size: 15px;
+              font-weight: 700; color: var(--text-secondary); }
+body[data-page="kds"] .cf-kds-tab:hover  { background: var(--brand-bg); }
+body[data-page="kds"] .cf-kds-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+body[data-page="kds"] .cf-kds-tab-n { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--brand-bg-strong); color: var(--text-muted);
+                font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+body[data-page="kds"] .cf-kds-tab-n.has { background: var(--status-danger); color: #fff; }
+body[data-page="kds"] .cf-kds-tab.active .cf-kds-tab-n { background: rgba(255,255,255,.25); color: #fff; }
+body[data-page="kds"] .cf-kds-info  { display: flex; align-items: center; gap: 14px; color: var(--text-secondary); font-size: 14px; }
+body[data-page="kds"] .cf-kds-stat b { font-size: 18px; color: var(--text); }
+body[data-page="kds"] .cf-kds-late  { color: var(--status-danger); font-weight: 700; }
+body[data-page="kds"] .cf-kds-clock { font-size: 22px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+body[data-page="kds"] .cf-kds-page .cf-kds-board { flex: 1; align-content: start; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+body[data-page="kds"] .cf-kds-page .ds-empty-state { padding: 80px 20px; }
+
+/* ตั๋ว: แถบสีบน 4px ตามอายุ (เขียว → เหลือง → แดง) แบบ cafeflow */
+body[data-page="kds"] .cf-kds-card { border: 0.8px solid var(--brand-border) !important; border-top: 4px solid var(--status-success) !important; }
+body[data-page="kds"] .cf-kds-card.warn   { border-top-color: var(--status-warning) !important; }
+body[data-page="kds"] .cf-kds-card.danger { border-top-color: var(--status-danger) !important; }
+body[data-page="kds"] .cf-kds-card.is-pending { border-top-color: var(--primary) !important; background: var(--primary-bg); }
+body[data-page="kds"] .cf-kds-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+               padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--primary-border);
+               color: var(--primary-dark); font-weight: 700; }
+body[data-page="kds"] .cf-kds-undo span { display: inline-flex; align-items: center; gap: 6px; }
+body[data-page="kds"] .cf-kds-undo b { font-size: 18px; min-width: 1ch; }
+
+/* รวมที่ต้องทำ (All Day) */
+body[data-page="kds"] .cf-kds-allday { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px;
+                 background: #FFFCF2; border-bottom: 1px solid #F3E3B3; }
+body[data-page="kds"] .cf-kds-allday[hidden] { display: none; }
+body[data-page="kds"] .cf-kds-allday-label { font-size: 13px; font-weight: 700; color: #8A6400; margin-right: 4px; }
+body[data-page="kds"] .cf-kds-allday-chip { padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid #F0D98A;
+                      font-size: 14px; color: var(--text); white-space: nowrap; }
+body[data-page="kds"] .cf-kds-allday-chip b { font-size: 16px; color: #8A6400; margin-right: 2px; }
+
+/* ตั๋วใหม่กะพริบ — ไม่ใช้เงา: เปลี่ยนสีพื้น + เส้นขอบ */
+body[data-page="kds"] .cf-kds-card.is-flash { animation: rf-kds-flash 1s ease-in-out 4; }
+@keyframes rf-kds-flash { 50% { background: #EEF4FE; outline: 3px solid rgba(53, 121, 234, .45); outline-offset: -1px; } }
+@media (prefers-reduced-motion: reduce) { body[data-page="kds"] .cf-kds-card.is-flash { animation: none; outline: 3px solid var(--blue); } }
+body[data-page="kds"] .cf-kds-new { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 8px; border-radius: 999px;
+              background: var(--blue); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+
+/* ติ๊กทีละรายการ */
+body[data-page="kds"] .cf-kds-li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; margin: 0 -8px; border-radius: 8px;
+             cursor: pointer; user-select: none; }
+body[data-page="kds"] .cf-kds-li:hover { background: var(--surface-1); }
+body[data-page="kds"] .cf-kds-check { width: 22px; height: 22px; flex-shrink: 0; margin-top: 1px; border-radius: 6px;
+                border: 2px solid var(--brand-border-strong); display: grid; place-items: center; color: transparent; }
+body[data-page="kds"] .cf-kds-li.is-done .cf-kds-check { background: var(--primary); border-color: var(--primary); color: #fff; }
+body[data-page="kds"] .cf-kds-li.is-done .cf-kds-item, body[data-page="kds"] .cf-kds-li.is-done .cf-kds-mods { text-decoration: line-through; color: var(--text-muted); }
+
+/* โหมดจอครัว — ไม่มีแถบเมนู · ตั๋ว/ตัวอักษรใหญ่ขึ้น อ่านจากระยะไกล */
+body[data-page="kds"].cf-kitchen-mode #appNavbar { display: none; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-page { min-height: 100vh; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-no    { font-size: 38px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 24px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-item  { font-size: 19px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-mods  { font-size: 16px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-where { font-size: 24px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-card .btn-primary { padding: 12px; font-size: 16px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-allday-chip { font-size: 17px; padding: 7px 14px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-allday-chip b { font-size: 20px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-check { width: 28px; height: 28px; }
+
+@media (max-width: 640px) {
+    body[data-page="kds"] .cf-kds-bar { padding: 10px 12px; }
+    body[data-page="kds"] .cf-kds-info { width: 100%; justify-content: space-between; }
+    body[data-page="kds"] .cf-kds-page .cf-kds-board { grid-template-columns: 1fr; padding: 12px; }
+}
+
+/* ══ รายงาน ══ (ค่าเดียวกับ cafeflow: cf-app.css ของ cafeflow ตั้งไว้ทั้งแอป ฝั่ง ResFlow ผูกเป็นรายหน้า) */
+body[data-page="reports"] .page-header { margin-bottom: 18px; }
+body[data-page="reports"] .sip-kpi { padding: 18px 20px; }
+body[data-page="reports"] .sip-kpi .sip-kpi-icon { border-radius: 12px; }
+body[data-page="reports"] .sip-kpi .sip-kpi-value { letter-spacing: -.01em; }
+
+/* ══ KDS แบบกระชับ (ตามภาพ): หัวชื่อหน้า + ปุ่มสถานีทรงเม็ดยา · ตั๋วขอบสีตามอายุ · ปุ่มพร้อมเสิร์ฟเขียวเต็มแถว ══ */
+body[data-page="kds"] .cf-kds-bar { padding: 8px 14px; gap: 10px; flex-wrap: nowrap; }
+body[data-page="kds"] .cf-kds-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; flex-shrink: 0; }
+body[data-page="kds"] .cf-kds-stations { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+body[data-page="kds"] .cf-kds-tab { padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; gap: 5px;
+    border: 1px solid var(--border-light, #cfd3d9); color: var(--text-secondary); background: #fff; }
+body[data-page="kds"] .cf-kds-tab-n { background: transparent; padding: 0; min-width: 0; font-size: inherit; color: inherit; }
+body[data-page="kds"] .cf-kds-tab-n.has { background: transparent; color: inherit; }
+body[data-page="kds"] .cf-kds-tab.active { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); font-weight: 800; }
+body[data-page="kds"] .cf-kds-tab.active .cf-kds-tab-n { background: transparent; color: inherit; }
+body[data-page="kds"] .cf-kds-info { gap: 10px; flex-shrink: 0; }
+body[data-page="kds"] .cf-kds-clock { font-size: 15px; }
+body[data-page="kds"] .cf-kds-page .cf-kds-board { padding: 10px; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+body[data-page="kds"] .cf-kds-card { border: 1.5px solid #e8c34a !important; border-top: 1.5px solid #e8c34a !important; border-radius: 12px; padding: 12px 12px 10px; gap: 2px; background: #fff; }
+body[data-page="kds"] .cf-kds-card.warn, body[data-page="kds"] .cf-kds-card.danger { border-color: #e8c34a !important; border-top-color: #e8c34a !important; animation: none; }
+body[data-page="kds"] .cf-kds-card:not(.warn):not(.danger) { border-color: var(--border-light, #d9dde3) !important; border-top-color: var(--border-light, #d9dde3) !important; }
+body[data-page="kds"] .cf-kds-no { font-size: 22px; color: var(--text); }
+body[data-page="kds"] .cf-kds-timer { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+body[data-page="kds"] .cf-kds-card.warn .cf-kds-timer, body[data-page="kds"] .cf-kds-card.danger .cf-kds-timer { color: var(--text-muted); }
+body[data-page="kds"] .cf-kds-stline { font-size: 13px; font-weight: 700; color: #3b5bdb; margin-bottom: 4px; }
+body[data-page="kds"] .cf-kds-li { padding: 2px 0; margin: 0; }
+body[data-page="kds"] .cf-kds-item { font-size: 15px; font-weight: 500; }
+body[data-page="kds"] .cf-kds-mods { font-size: 12.5px; color: var(--text-muted); }
+body[data-page="kds"] .cf-kds-wait { font-size: 12px; color: var(--status-warning-strong); margin-top: 4px; }
+body[data-page="kds"] .cf-kds-acts { display: flex; gap: 6px; margin-top: 8px; }
+body[data-page="kds"] .cf-kds-slip { width: 36px; padding: 0; justify-content: center; flex-shrink: 0; }
+body[data-page="kds"] .cf-kds-ready { flex: 1; justify-content: center; background: var(--status-success, #15803d); border-color: var(--status-success, #15803d); color: #fff; font-weight: 800; }
+body[data-page="kds"] .cf-kds-ready:hover { filter: brightness(.94); }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-no { font-size: 32px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-stline { font-size: 17px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 20px; }
+@media (max-width: 640px) { body[data-page="kds"] .cf-kds-bar { flex-wrap: wrap; } }
+
+/* ══ KDS: แถบบนเป็นวิดเจ็ต (การ์ดมนลอยในหน้า) แทนแถบเต็มความกว้าง ══ */
+body[data-page="kds"] .cf-kds-page { padding: 24px 32px 32px; gap: 16px; }
+body[data-page="kds"] .cf-kds-bar { position: static; border: 1px solid var(--border-light, #d9dde3); border-radius: 14px; padding: 10px 16px; }
+body[data-page="kds"] .cf-kds-allday { border: 1px solid #F3E3B3; border-radius: 12px; }
+body[data-page="kds"] .cf-kds-page .cf-kds-board { padding: 0; gap: 14px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-page { padding: 20px 24px 24px; }
+@media (max-width: 640px) { body[data-page="kds"] .cf-kds-page { padding: 12px; } }
+
+/* จอครัว: แถวละ 4 ตั๋ว (จอเล็กลดเหลือ 2 / 1) */
+body[data-page="kds"] .cf-kds-page .cf-kds-board,
+body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { body[data-page="kds"] .cf-kds-page .cf-kds-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px)  { body[data-page="kds"] .cf-kds-page .cf-kds-board { grid-template-columns: 1fr; } }

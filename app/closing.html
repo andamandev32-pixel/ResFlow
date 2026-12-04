@@ -17,7 +17,10 @@
     <link rel="stylesheet" href="../design-system-2/css/ds-overlays.css">
     <link rel="stylesheet" href="../design-system-2/css/ds-print.css">
     <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
     <link rel="stylesheet" href="css/cf-app.css">
+    <link rel="stylesheet" href="css/rf-sidebar.css">
+    <link rel="stylesheet" href="css/rf-pages-cashier.css">
 
     <script src="js/cf-config.js"></script>
     <script src="../shared/cf-consts.js"></script>
@@ -37,8 +40,9 @@
 
 <nav id="appNavbar"></nav>
 
-<div class="page-container narrow">
+<div class="page-container">
 
+    <!-- ซ้าย = 3 ขั้นที่ต้องทำ ปุ่มปิดรอบอยู่ท้ายขั้น 3 ที่เดียว · ขวา = สรุปรอบนี้ ติดหน้าจอ (โครงเดียวกับ cafeflow) -->
     <div class="page-header">
         <div>
             <div class="page-title">
@@ -51,59 +55,109 @@
             <button class="btn btn-outline" onclick="ClosingPage.preview()">
                 <i data-lucide="printer" class="icon-sm"></i> ดูตัวอย่างใบปิดรอบ
             </button>
-            <button class="btn btn-outline" onclick="CFExport.all()">
-                <i data-lucide="download" class="icon-sm"></i> ส่งออก CSV
-            </button>
-            <button class="btn btn-primary" onclick="ClosingPage.closeShift()">
-                <i data-lucide="lock" class="icon-sm"></i> ปิดรอบ
-            </button>
         </div>
     </div>
 
-    <div class="ds-kpi-grid" id="kpiStrip"></div>
-
-    <div class="cards-row">
-        <div class="clinical-card">
-            <div class="card-title">สรุปยอดขาย (§27)</div>
-            <table class="ds-table-grid" id="salesTable"></table>
+    <!-- ยังไม่มีรอบเปิด (ติดตั้งใหม่ / ปิดร้านเมื่อวาน) — คีออสก์ไม่รับออเดอร์จนกว่าจะเปิดรอบ -->
+    <div class="section-card cf-cl-open" id="openShiftCard" hidden>
+        <i data-lucide="unlock" class="icon-lg" style="color:var(--primary)"></i>
+        <div class="cf-cl-open-title">เปิดรอบการขายก่อนเริ่มงาน</div>
+        <div class="ds-note">ตอนนี้ยังไม่รับออเดอร์ · นับเงินทอนในลิ้นชักแล้วกรอกด้านล่าง เพื่อให้ยอด "เงินสดที่ควรมี" ตอนปิดรอบถูกต้อง</div>
+        <div class="sip-field" style="margin-top:12px;text-align:left">
+            <label class="sip-label">เงินตั้งต้นในลิ้นชัก (บาท)</label>
+            <input class="sip-input" id="openingCash" type="number" min="0" step="1" placeholder="0"
+                   onkeydown="if(event.key==='Enter')ClosingPage.openShift()">
         </div>
+        <button class="btn btn-primary" id="openShiftBtn" style="width:100%" onclick="ClosingPage.openShift()">
+            <i data-lucide="unlock" class="icon-sm"></i> เปิดรอบ
+        </button>
+    </div>
 
-        <div class="clinical-card">
-            <div class="card-title">การควบคุมเงินสด</div>
-            <table class="ds-table-grid" id="cashTable"></table>
+    <div class="cf-cl-layout" id="closeLayout">
+        <div class="cf-cl-steps">
 
-            <div class="sip-field" style="margin-top:6px">
-                <label class="sip-label">นับเงินสดจริงในลิ้นชัก</label>
-                <input class="sip-input" id="actualCash" type="number" min="0" step="1"
-                       placeholder="0.00" oninput="ClosingPage.onCash(this.value)">
+            <!-- ขั้น 1: ออเดอร์ที่ยังไม่จบ — สรุปเป็นกลุ่ม พาไปจัดการที่หน้าแคชเชียร์ / โต๊ะ -->
+            <div class="section-card cf-cl-step" id="step1">
+                <div class="cf-cl-step-head">
+                    <span class="cf-stepno" id="step1No">1</span>
+                    <div class="cf-cl-step-title">เคลียร์ออเดอร์ที่ยังไม่จบ</div>
+                    <span class="cf-cl-step-state" id="step1State"></span>
+                </div>
+                <div class="cf-cl-step-body" id="pendingBody"></div>
             </div>
-            <div id="diffBox"></div>
-        </div>
-    </div>
 
-    <div class="section-card">
-        <div class="section-header">
-            <div class="section-title"><i data-lucide="trophy" class="mi"></i> สินค้าขายดีรอบนี้</div>
-        </div>
-        <div class="table-responsive">
-            <table class="data-table compact">
-                <thead><tr><th>#</th><th>สินค้า</th><th class="cf-right">จำนวน</th><th class="cf-right">ยอดเงิน</th></tr></thead>
-                <tbody id="topRows"></tbody>
-            </table>
-        </div>
-    </div>
+            <!-- ขั้น 2: นับเงิน — input อยู่นอกส่วนที่วาดใหม่ พิมพ์แล้ว cursor ไม่เด้ง -->
+            <div class="section-card cf-cl-step" id="step2">
+                <div class="cf-cl-step-head">
+                    <span class="cf-stepno" id="step2No">2</span>
+                    <div class="cf-cl-step-title">นับเงินสดในลิ้นชัก</div>
+                    <span class="cf-cl-step-state" id="step2State"></span>
+                </div>
+                <div class="cf-cl-step-body">
+                    <div class="cf-cl-cashrow">
+                        <div class="cf-cl-expect" id="cashExpect"></div>
+                        <div class="sip-field cf-cl-actual">
+                            <label class="sip-label">นับได้จริง (บาท)</label>
+                            <input class="sip-input cf-cl-cash" id="actualCash" type="number" min="0" step="1" inputmode="decimal"
+                                   placeholder="0" oninput="ClosingPage.onCash(this.value)">
+                        </div>
+                    </div>
+                    <div id="diffBox"></div>
+                    <!-- หมายเหตุ — ไม่บังคับ · เด่นขึ้นเมื่อเงินขาด/เกิน · พิมพ์บนใบปิดรอบ -->
+                    <div class="sip-field" id="noteField" style="margin-top:10px">
+                        <label class="sip-label" id="noteLabel">หมายเหตุ (ถ้ามี)</label>
+                        <input class="sip-input" id="closeNote" maxlength="500"
+                               placeholder="เช่น ทอนเงินผิด 20 บาท · จ่ายค่าน้ำแข็งจากลิ้นชัก 50 บาท">
+                    </div>
+                </div>
+            </div>
 
-    <div class="section-card">
-        <div class="section-header">
-            <div class="section-title"><i data-lucide="file-spreadsheet" class="mi"></i> ไฟล์ส่งออก (§28)</div>
-        </div>
-        <div class="card-body">
-            <div class="ds-quick-nav" id="csvLinks"></div>
-            <div class="ds-note">
-                ไฟล์ทั้งหมดเป็น UTF-8 พร้อม BOM เปิดใน Excel ภาษาไทยได้โดยตัวอักษรไม่เพี้ยน
+            <!-- ขั้น 3: ยืนยัน — ปุ่มปิดรอบที่เดียวของหน้า · ยังไม่พร้อมบอกว่าขาดอะไร -->
+            <div class="section-card cf-cl-step" id="step3">
+                <div class="cf-cl-step-head">
+                    <span class="cf-stepno">3</span>
+                    <div class="cf-cl-step-title">ปิดรอบ</div>
+                </div>
+                <div class="cf-cl-step-body">
+                    <div class="cf-set-row cf-cl-reopen">
+                        <div class="cf-set-text"><div class="cf-set-title">เปิดรอบใหม่ต่อทันที (เปลี่ยนกะ)</div>
+                            <div class="cf-set-desc">ปิดร้าน: ไม่ต้องเปิด — พรุ่งนี้เช้าค่อยกด "เปิดรอบ" แล้วกรอกเงินทอน ·
+                                เปลี่ยนกะกลางวัน: เปิดไว้ รอบใหม่ใช้เงินที่นับได้เป็นเงินตั้งต้น</div></div>
+                        <div class="cf-set-ctl"><div class="cf-boxsel" id="reopenToggle" role="group">
+                            <button type="button" class="ds-seg" data-v="true" onclick="ClosingPage.setReopen(true)">เปิด</button>
+                            <button type="button" class="ds-seg active" data-v="false" onclick="ClosingPage.setReopen(false)">ไม่เปิด</button>
+                        </div></div>
+                    </div>
+                    <div class="cf-cl-closebar">
+                        <div class="cf-cl-ready" id="readyHint"></div>
+                        <button class="btn btn-primary cf-close-step" id="closeBtn" onclick="ClosingPage.closeShift()">
+                            <i data-lucide="lock" class="icon-sm"></i> ปิดรอบ
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
+
+        <!-- สรุปรอบนี้ — ติดหน้าจอ (sticky) -->
+        <aside class="cf-cl-side">
+            <div class="clinical-card">
+                <div class="card-title">สรุปรอบนี้</div>
+                <div id="summary"></div>
+            </div>
+            <div class="clinical-card">
+                <div class="card-title">สินค้าขายดีรอบนี้</div>
+                <div id="topList"></div>
+            </div>
+            <div class="clinical-card">
+                <div class="card-title">ส่งออกไฟล์ (เปิดด้วย Excel)</div>
+                <button class="btn btn-outline btn-sm" style="width:100%" onclick="CFExport.all()">
+                    <i data-lucide="download" class="icon-sm"></i> ส่งออกทั้งหมด (4 ไฟล์)
+                </button>
+                <details class="cf-cl-filelist"><summary>ดูรายชื่อไฟล์ / โหลดทีละไฟล์</summary>
+                    <div class="cf-cl-files" id="csvLinks"></div></details>
+            </div>
+        </aside>
+    </div><!-- /closeLayout -->
 
 </div>
 
@@ -122,6 +176,7 @@
 <script src="js/cf-export.js"></script>
 <script src="js/cf-nav.js"></script>
 <script src="js/cf-app.js"></script>
+<script src="js/rf-alerts.js"></script>
 <script>window.CF_DEVICE_ID = 'CASHIER-01';</script>
 <script src="js/page-closing.js"></script>
 </body>

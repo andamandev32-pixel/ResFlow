@@ -1,87 +1,241 @@
 /** ResFlow — ปิดรอบ / ปิดวัน (§27, §28) */
+
+/* ออเดอร์ที่ยังไม่จบ — ต้องตรงกับรายการสถานะใน closeShift (api/src/routes/admin.js)
+   บิลเปิดโต๊ะไม่มีปุ่มเคลียร์: ของที่ลูกค้ากินไปแล้วต้องปิดบิลที่หน้าโต๊ะ ไม่ใช่ยกเลิกตอนปิดรอบ */
+const CLOSE_UNPAID = ['DRAFT', 'ORDER_CONFIRMED', 'WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'];
+const CLOSE_REVIEW = ['PAYMENT_REVIEW'];
+const CLOSE_PAID   = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED'];
+const CLOSE_TAB    = ['OPEN_TAB', 'BILL_REQUESTED'];
+/** ทางเดินไป COMPLETED ตามผังสถานะบิลจ่ายก่อน */
+const CLOSE_NEXT = { PAID: 'SENT_TO_KITCHEN', SENT_TO_KITCHEN: 'READY', PREPARING: 'READY', READY: 'SERVED', SERVED: 'COMPLETED' };
+const CLOSE_CANCEL_REASON = 'ค้างไม่ได้ชำระ — เคลียร์ตอนปิดรอบ';
+
 const ClosingPage = {
 
-    state: { actual: null },
+    state: { actual: null, reopen: true, listOpen: false, busy: false },
+
+    isTab(o) { return o.serviceMode === 'OPEN_TABLE' || CLOSE_TAB.includes(o.status); },
+    /** แบ่งกลุ่มบิลค้างตามสิ่งที่ทำได้ตอนปิดรอบ */
+    groups(list) {
+        const pf = list.filter((o) => !this.isTab(o));
+        return {
+            tabs: list.filter((o) => this.isTab(o)),
+            unpaid: pf.filter((o) => CLOSE_UNPAID.includes(o.status)),
+            review: pf.filter((o) => CLOSE_REVIEW.includes(o.status)),
+            paid: pf.filter((o) => CLOSE_PAID.includes(o.status)),
+        };
+    },
+
+    /** ออเดอร์ที่ยังไม่จบทั้งหมด ไม่จำกัดรอบ — ของค้างจากวันก่อนผูกกับรอบที่ปิดไปแล้ว */
+    pendingOrders() {
+        const open = CLOSE_UNPAID.concat(CLOSE_REVIEW, CLOSE_PAID, CLOSE_TAB);
+        return CFStore.where('orders', (o) => open.includes(o.status))
+            .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    },
+
+    renderPending() {
+        const e = CFApp.esc;
+        const list = this.pendingOrders();
+        const body = document.getElementById('pendingBody');
+        const done = !list.length;
+        document.getElementById('step1').classList.toggle('is-done', done);
+        document.getElementById('step1State').innerHTML = done
+            ? '<span class="sip-chip sip-chip-success">เรียบร้อย</span>'
+            : `<span class="sip-chip sip-chip-danger">ค้าง ${list.length} ใบ</span>`;
+        if (done) {
+            body.innerHTML = '<div class="cf-cl-ok"><i data-lucide="check-circle" class="icon-sm"></i> ไม่มีออเดอร์ค้าง — ไปขั้นที่ 2 ได้เลย</div>';
+            return;
+        }
+        const sum = (l) => CFApp.baht(l.reduce((a, o) => a + o.total, 0));
+        const { unpaid, review, paid: kitchen, tabs } = this.groups(list);
+        const dis = this.state.busy ? 'disabled' : '';
+        const go = (href, label) => `<a class="btn btn-outline btn-sm" href="${href}">${label} <i data-lucide="arrow-right" class="icon-sm"></i></a>`;
+        const group = (l, icon, tone, title, sub, btn) => l.length ? `
+            <div class="cf-cl-group ${tone}">
+                <span class="cf-cl-group-ico"><i data-lucide="${icon}" class="icon-sm"></i></span>
+                <div class="cf-cl-group-body">
+                    <div class="cf-cl-group-title">${title} <b>${l.length} ใบ</b> · ${sum(l)}</div>
+                    <div class="cf-cl-group-sub">${sub}</div>
+                </div>
+                ${btn}
+            </div>` : '';
+
+        const rows = list.map((o) => {
+            const act = this.isTab(o) ? `<a class="btn btn-outline btn-sm" href="tables.html">ไปหน้าโต๊ะ</a>`
+                : CLOSE_UNPAID.includes(o.status)
+                    ? `<button class="btn btn-outline btn-sm btn-danger-soft" ${dis} onclick="ClosingPage.cancelOne('${o.id}')">ยกเลิก</button>`
+                    : CLOSE_PAID.includes(o.status)
+                        ? `<button class="btn btn-outline btn-sm" ${dis} onclick="ClosingPage.finishOne('${o.id}')">ปิดรายการ</button>`
+                        : `<a class="btn btn-outline btn-sm" href="cashier.html?order=${encodeURIComponent(o.id)}">ไปตรวจ</a>`;
+            return `<tr>
+                <td class="td-name">${e(o.tableLabel ? 'โต๊ะ ' + o.tableLabel + ' · ' : '')}${e(o.orderNo)}</td>
+                <td class="cf-nowrap td-sub">${CFApp.dateTime(o.createdAt)}</td>
+                <td>${CFApp.statusChip(o.status)}</td>
+                <td class="cf-right cf-money">${CFApp.money(o.total)}</td>
+                <td class="cf-right">${act}</td></tr>`;
+        }).join('');
+
+        body.innerHTML =
+            group(unpaid, 'circle-slash', 'warn', 'ยังไม่ได้รับเงิน', 'รับเงินที่หน้าแคชเชียร์ หรือยกเลิกทั้งหมดตรงนี้',
+                `<button class="btn btn-outline btn-sm btn-danger-soft" ${dis} onclick="ClosingPage.clearGroup('unpaid')"><i data-lucide="trash-2" class="icon-sm"></i> ยกเลิกทั้งหมด</button>`) +
+            group(review, 'scan-text', 'danger', 'รอตรวจการชำระ', 'อาจมีเงินเข้าแล้ว — ตรวจและยืนยันที่หน้าแคชเชียร์', go('cashier.html', 'ไปตรวจ')) +
+            group(tabs, 'utensils', 'info', 'โต๊ะที่ยังไม่ปิดบิล', 'เก็บเงินและปิดโต๊ะที่หน้าโต๊ะก่อน — ไม่ยกเลิกให้อัตโนมัติ เพราะของที่ลูกค้าทานไปแล้วต้องนับเป็นยอดขาย', go('tables.html', 'ไปหน้าโต๊ะ')) +
+            group(kitchen, 'package-check', 'info', 'จ่ายแล้ว ยังไม่ส่งมอบ', 'ใช้เมื่อลูกค้ารับของไปแล้ว — ยอดขายนับตามเดิม',
+                `<button class="btn btn-outline btn-sm" ${dis} onclick="ClosingPage.clearGroup('paid')">ปิดรายการทั้งหมด</button>`) +
+            `<details class="cf-cl-details" ${this.state.listOpen ? 'open' : ''} ontoggle="ClosingPage.state.listOpen = this.open">
+                <summary>ดูรายการทีละใบ (${list.length})</summary>
+                <div class="table-responsive"><table class="data-table compact">
+                    <thead><tr><th>ออเดอร์</th><th>สั่งเมื่อ</th><th>สถานะ</th><th class="cf-right">ยอด</th><th></th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table></div>
+            </details>`;
+    },
+
+    async cancelOne(id) {
+        const o = CFStore.byId('orders', id);
+        const ok = await Drawer.confirm({
+            title: 'ยกเลิกออเดอร์นี้?', message: (o ? o.orderNo + ' · ' + CFApp.baht(o.total) : id),
+            note: 'ยกเลิกด้วยเหตุผล "' + CLOSE_CANCEL_REASON + '" — ย้อนกลับไม่ได้',
+            confirmText: 'ยกเลิกออเดอร์', danger: true,
+        });
+        if (ok) await this.run(() => CFOrders.transition(id, 'CANCELLED', { reason: CLOSE_CANCEL_REASON }));
+    },
+
+    async finishOne(id) { await this.run(() => this.walkToCompleted(id)); },
+
+    /** เดินทีละขั้นจนถึง COMPLETED — รอ snapshot ใหม่ทุกครั้ง สถานะในเครื่องจึงตรงก่อนขั้นถัดไป */
+    async walkToCompleted(id) {
+        let o = CFStore.byId('orders', id);
+        while (o && CLOSE_NEXT[o.status]) {
+            if (!(await CFOrders.transition(id, CLOSE_NEXT[o.status]))) return false;
+            o = CFStore.byId('orders', id);
+        }
+        return true;
+    },
+
+    /** จัดการทั้งกลุ่ม — unpaid = ยกเลิก · paid = เดินไปจนปิดรายการ (รอตรวจสลิปและโต๊ะเปิดต้องทำที่หน้าต้นทาง) */
+    async clearGroup(kind) {
+        const list = this.groups(this.pendingOrders())[kind];
+        if (!list || !list.length) return;
+        const unpaid = kind === 'unpaid';
+        const ok = await Drawer.confirm({
+            title: unpaid ? 'ยกเลิกออเดอร์ที่ยังไม่ได้รับเงิน?' : 'ปิดรายการออเดอร์ที่จ่ายแล้ว?',
+            message: list.length + ' ใบ · ' + CFApp.baht(list.reduce((a, o) => a + o.total, 0)),
+            lines: list.slice(0, 8).map((o) => o.orderNo + ' · ' + CFApp.statusLabel(o.status) + ' · ' + CFApp.baht(o.total))
+                .concat(list.length > 8 ? ['และอีก ' + (list.length - 8) + ' ใบ'] : []),
+            note: unpaid ? 'ยกเลิกด้วยเหตุผล "' + CLOSE_CANCEL_REASON + '" — ย้อนกลับไม่ได้'
+                : 'ใช้เมื่อลูกค้ารับของไปแล้ว — ยอดขายยังนับตามเดิม',
+            confirmText: unpaid ? 'ยกเลิกทั้งหมด' : 'ปิดรายการทั้งหมด', danger: unpaid,
+        });
+        if (!ok) return;
+        await this.run(async () => {
+            let fail = 0;
+            for (const o of list) {
+                const r = unpaid ? await CFOrders.transition(o.id, 'CANCELLED', { reason: CLOSE_CANCEL_REASON })
+                    : await this.walkToCompleted(o.id);
+                if (!r) fail++;
+            }
+            showToast(fail ? 'ทำไม่สำเร็จ ' + fail + ' ใบ' : 'เรียบร้อย ' + list.length + ' ใบ', fail ? 'error' : 'success', 4000);
+        });
+    },
+
+    /** กันกดซ้ำระหว่างที่กำลังเดินสถานะ */
+    async run(fn) {
+        if (this.state.busy) return;
+        this.state.busy = true;
+        this.renderPending();
+        try { await fn(); } finally { this.state.busy = false; this.render(); }
+    },
 
     render() {
         const e = CFApp.esc;
-        const shift = CFStore.openShift() || CFStore.all('shifts').slice(-1)[0];
-        if (!shift) return;
+        const open = CFStore.openShift();
+        const shift = open || CFStore.all('shifts').slice(-1)[0];
+        // ไม่มีรอบเปิด → โชว์การ์ด "เปิดรอบ" แทนหน้าปิดรอบ
+        document.getElementById('openShiftCard').hidden = !!open;
+        document.getElementById('closeLayout').hidden = !open;
+        if (!open) {
+            document.getElementById('shiftLine').textContent = shift && shift.closedAt
+                ? 'รอบล่าสุดปิดเมื่อ ' + CFApp.dateTime(shift.closedAt) : 'ยังไม่มีรอบการขาย';
+            refreshIcons();
+            return;
+        }
 
         const k = CFKpi.summary(shift.id);
         const cc = CFKpi.cashControl(shift.id);
 
         document.getElementById('shiftLine').textContent =
-            'รอบ ' + shift.id + ' · เปิด ' + CFApp.time(shift.openedAt) +
-            (shift.closedAt ? ' · ปิด ' + CFApp.time(shift.closedAt) : ' · ยังไม่ปิดรอบ') +
-            ' · ผู้เปิดรอบ ' + CFApp.actorName(shift.openedBy);
+            'รอบ ' + shift.id + ' · เปิด ' + CFApp.dateTime(shift.openedAt) + ' · โดย ' + CFApp.actorName(shift.openedBy);
 
-        const kpi = (icon, value, label, critical) => `
-            <div class="sip-kpi ${critical ? 'critical' : ''}">
-                <i data-lucide="${icon}" class="sip-kpi-icon icon-lg"></i>
-                <div class="sip-kpi-value">${value}</div>
-                <div class="sip-kpi-label">${label}</div>
-            </div>`;
+        this.renderPending();
+        const pending = this.pendingOrders().length;
 
-        document.getElementById('kpiStrip').innerHTML =
-            kpi('wallet',  CFApp.baht(k.sales), 'ยอดขายรวม') +
-            kpi('receipt', CFApp.int(k.orderCount), 'จำนวนบิล') +
-            kpi('x-circle', CFApp.int(k.cancelledCount), 'ยกเลิก', k.cancelledCount > 0) +
-            kpi('undo-2',  CFApp.int(k.refundedCount), 'คืนเงิน', k.refundedCount > 0);
-
-        /* ── สรุปยอดขาย ── */
-        const row = (label, count, amount, strong) => `<tr>
-            <td class="l">${strong ? '<b>' + label + '</b>' : label}</td>
-            <td class="c">${count}</td>
-            <td class="r">${strong ? '<b>' + amount + '</b>' : amount}</td></tr>`;
-
-        document.getElementById('salesTable').innerHTML = `
-            <tr><th class="l">รายการ</th><th style="width:20%">จำนวน</th><th style="width:30%">บาท</th></tr>
-            ${row('ยอดขายเงินสด', '—', CFApp.money(k.cash))}
-            ${row('ยอดขาย QR / โอน', '—', CFApp.money(k.qr))}
-            ${row('ยอดขายรวม', k.orderCount, CFApp.money(k.sales), true)}
-            ${row('ยกเลิก', k.cancelledCount, CFApp.money(k.cancelledAmount))}
-            ${row('คืนเงิน', k.refundedCount, CFApp.money(k.refundedAmount))}
-            ${row('เฉลี่ยต่อบิล', '—', CFApp.money(k.avgOrder))}`;
-
-        /* ── การควบคุมเงินสด ── */
+        /* ── ขั้น 2: นับเงิน ── */
         const actual = this.state.actual != null ? this.state.actual : cc.actual;
         const diff = actual == null ? null : actual - cc.expected;
-
-        document.getElementById('cashTable').innerHTML = `
-            <tr><td class="l">เงินตั้งต้น</td><td class="r">${CFApp.money(cc.opening)}</td></tr>
-            <tr><td class="l">ยอดขายเงินสด</td><td class="r">${CFApp.money(cc.cashSales)}</td></tr>
-            <tr><td class="l"><b>เงินสดที่ควรมี</b></td><td class="r"><b>${CFApp.money(cc.expected)}</b></td></tr>`;
-
+        document.getElementById('cashExpect').innerHTML = `
+            <div class="cf-cl-expect-label">เงินสดที่ควรมีในลิ้นชัก</div>
+            <div class="cf-cl-expect-value">${CFApp.baht(cc.expected)}</div>
+            <div class="td-sub">เงินตั้งต้น ${CFApp.baht(cc.opening)} + ขายเงินสด ${CFApp.baht(cc.cashSales)}</div>`;
         document.getElementById('diffBox').innerHTML = diff == null
-            ? '<div class="ds-note">กรอกยอดเงินสดที่นับได้จริงเพื่อคำนวณผลต่าง</div>'
+            ? '<div class="cf-cl-diff is-none"><span>ผลต่างเงินสด</span><b>—</b><small>กรอกยอดที่นับได้ ระบบคิดผลต่างให้ทันที</small></div>'
             : diff === 0
-                ? '<div class="sip-banner sip-banner-success"><i data-lucide="check-circle" class="icon-sm"></i> เงินสดตรงพอดี</div>'
-                : `<div class="sip-banner ${diff < 0 ? 'sip-banner-danger' : 'sip-banner-warning'}">
-                     <i data-lucide="${diff < 0 ? 'alert-circle' : 'alert-triangle'}" class="icon-sm"></i>
-                     ${diff < 0 ? 'เงินสดขาด' : 'เงินสดเกิน'} ${CFApp.baht(Math.abs(diff))}
-                   </div>`;
+                ? '<div class="cf-cl-diff is-ok"><span>ผลต่างเงินสด</span><b>ครบพอดี ฿0.00</b><small>ตรงกับที่ควรมีในลิ้นชัก</small></div>'
+                : `<div class="cf-cl-diff ${diff < 0 ? 'is-short' : 'is-over'}"><span>ผลต่างเงินสด</span>
+                     <b>${diff < 0 ? 'ขาด −' : 'เกิน +'}${CFApp.baht(Math.abs(diff))}</b>
+                     <small>นับซ้ำอีกรอบก่อนปิด</small></div>`;
+        const off = diff != null && diff !== 0;
+        document.getElementById('noteField').classList.toggle('cf-cl-note-ask', off);
+        document.getElementById('noteLabel').textContent = off
+            ? 'เงิน' + (diff < 0 ? 'ขาด' : 'เกิน') + ' — บอกสาเหตุไว้ให้ผู้จัดการ (ถ้ารู้)' : 'หมายเหตุ (ถ้ามี)';
+        document.getElementById('step2').classList.toggle('is-done', actual != null);
+        document.getElementById('step2State').innerHTML = actual != null
+            ? '<span class="sip-chip sip-chip-success">นับแล้ว</span>' : '';
 
-        /* ── สินค้าขายดี ── */
-        const top = CFKpi.topProducts(shift.id, 10);
-        document.getElementById('topRows').innerHTML = top.length ? top.map((t, i) => `<tr>
-                <td>${i + 1}</td>
-                <td class="td-name">${e(t.name)}</td>
-                <td class="cf-right">${t.qty}</td>
-                <td class="cf-right cf-money">${CFApp.money(t.amount)}</td>
-            </tr>`).join('') : '<tr><td colspan="4"><div class="ds-empty-sm">ยังไม่มียอดขาย</div></td></tr>';
+        /* ── ขั้น 3: สิ่งที่ยังขาด ── */
+        const missing = [
+            pending ? 'มีออเดอร์ค้าง ' + pending + ' ใบ (ขั้นที่ 1)' : '',
+            actual == null ? 'กรอกเงินที่นับได้ (ขั้นที่ 2)' : '',
+        ].filter(Boolean);
+        document.getElementById('readyHint').innerHTML = missing.length
+            ? '<i data-lucide="info" class="icon-sm"></i> ยังต้อง: ' + missing.map(e).join(' · ')
+            : '<span class="cf-cl-ready-ok"><i data-lucide="check-circle" class="icon-sm"></i> พร้อมปิดรอบ</span>';
+        // ยังไม่พร้อม = ปุ่มเทา (ยังกดได้ เพื่อให้ระบบบอกว่าขาดอะไรและพาไปขั้นที่ค้าง)
+        const cb = document.getElementById('closeBtn');
+        cb.classList.toggle('is-blocked', missing.length > 0);
+        cb.setAttribute('aria-disabled', missing.length > 0 ? 'true' : 'false');
 
-        /* ── ลิงก์ส่งออกทีละไฟล์ ── */
+        /* ── ด้านขวา: สรุปรอบนี้ ── */
+        const line = (label, value, cls) => `<div class="cf-cl-line ${cls || ''}"><span>${label}</span><b>${value}</b></div>`;
+        document.getElementById('summary').innerHTML =
+            `<div class="cf-cl-total"><span>ยอดขายรวม</span><b>${CFApp.baht(k.sales)}</b></div>` +
+            line('จำนวนบิล', CFApp.int(k.orderCount) + ' บิล · เฉลี่ย ' + CFApp.baht(k.avgOrder)) +
+            line('เงินสด', CFApp.baht(k.cash)) +
+            line('QR / โอน', CFApp.baht(k.qr)) +
+            (k.cancelledCount ? line('ยกเลิก', k.cancelledCount + ' บิล · ' + CFApp.baht(k.cancelledAmount), 'muted') : '') +
+            (k.refundedCount ? line('คืนเงิน', k.refundedCount + ' บิล · ' + CFApp.baht(k.refundedAmount), 'muted') : '');
+
+        const top = CFKpi.topProducts(shift.id, 5);
+        document.getElementById('topList').innerHTML = top.length ? top.map((t, i) => `
+            <div class="cf-top-row"><span class="cf-top-rank">${i + 1}</span>
+                <span class="cf-top-name">${e(t.name)}</span>
+                <span class="cf-top-val"><b>${t.qty}</b> · ${CFApp.baht(t.amount)}</span></div>`).join('')
+            : '<div class="ds-empty-sm">ยังไม่มียอดขาย</div>';
+
         document.getElementById('csvLinks').innerHTML = [
-            ['orders.csv', 'orders'], ['order_items.csv', 'orderItems'],
-            ['payments.csv', 'payments'], ['daily_closing.csv', 'dailyClosing'],
-        ].map(([name, fn]) => `
-            <a class="ds-quick-link" href="#" onclick="ClosingPage.one('${name}','${fn}');return false">
-                <i data-lucide="file-down" class="icon-sm"></i> ${name}
-            </a>`).join('');
+            ['orders.csv', 'orders', 'ออเดอร์'], ['order_items.csv', 'orderItems', 'รายการสินค้า'],
+            ['payments.csv', 'payments', 'การชำระเงิน'], ['daily_closing.csv', 'dailyClosing', 'สรุปปิดรอบ'],
+        ].map(([name, fn, th]) => `
+            <a href="#" onclick="ClosingPage.one('${name}','${fn}');return false">
+                <i data-lucide="file-down" class="icon-sm"></i> ${th} <span class="td-sub">${name}</span></a>`).join('');
 
         CFApp.applyRoleGate();
         refreshIcons();
+    },
+
+    setReopen(on) {
+        this.state.reopen = on;
+        CFApp.markBox('reopenToggle', on);
     },
 
     one(name, fn) {
@@ -117,6 +271,30 @@ const ClosingPage = {
         CFDocs.previewClosing(shift.id);
     },
 
+    /** เปิดรอบ — เช้าก่อนขาย (หลังปิดร้าน) หรือร้านเพิ่งติดตั้ง */
+    async openShift() {
+        const el = document.getElementById('openingCash');
+        const v = el.value.trim();
+        const cash = Number(v);
+        if (v === '' || !isFinite(cash) || cash < 0) {
+            showToast('กรุณากรอกเงินตั้งต้นในลิ้นชัก (ไม่มีให้ใส่ 0)', 'error');
+            el.focus();
+            return;
+        }
+        const btn = document.getElementById('openShiftBtn');
+        btn.disabled = true;
+        try {
+            const res = await CFStore.cmd('post', '/api/shifts/open', { openingCash: cash });
+            el.value = '';
+            showToast('เปิดรอบ ' + res.shiftId + ' แล้ว' +
+                      (res.carriedOver ? ' · ยกบิลค้าง ' + res.carriedOver + ' ใบเข้ารอบนี้' : ''), 'success', 4000);
+        } catch (err) {
+            showToast(err.message || 'เปิดรอบไม่สำเร็จ', 'error', 5000);
+        } finally {
+            btn.disabled = false;
+        }
+    },
+
     async closeShift() {
         const shift = CFStore.openShift();
         if (!shift) { showToast('ไม่มีรอบที่เปิดอยู่', 'error'); return; }
@@ -124,6 +302,26 @@ const ClosingPage = {
         const k = CFKpi.summary(shift.id);
         const cc = CFKpi.cashControl(shift.id);
         const actual = this.state.actual;
+
+        // ยังมีออเดอร์ไม่จบ → ปิดรอบไม่ได้ (เซิร์ฟเวอร์ก็ปฏิเสธ) บอกว่าค้างอะไร แล้วพาไปขั้นที่ 1
+        const stuck = this.pendingOrders();
+        if (stuck.length) {
+            const g = this.groups(stuck);
+            const go = await Drawer.confirm({
+                title: 'ยังปิดรอบไม่ได้',
+                message: 'มีออเดอร์ที่ยังไม่จบ ' + stuck.length + ' ออเดอร์ — จัดการให้เสร็จก่อน',
+                lines: [
+                    g.unpaid.length ? 'ยังไม่ได้ชำระ ' + g.unpaid.length + ' ใบ → รับเงิน หรือกด "ยกเลิกทั้งหมด"' : '',
+                    g.review.length ? 'รอตรวจการชำระ ' + g.review.length + ' ใบ → ยืนยัน/ปฏิเสธที่หน้าแคชเชียร์' : '',
+                    g.tabs.length ? 'โต๊ะที่ยังไม่ปิดบิล ' + g.tabs.length + ' ใบ → เก็บเงินและปิดโต๊ะที่หน้าโต๊ะ' : '',
+                    g.paid.length ? 'ชำระแล้วแต่ยังไม่ส่งมอบ ' + g.paid.length + ' ใบ → ส่งมอบ หรือกด "ปิดรายการทั้งหมด"' : '',
+                ].filter(Boolean),
+                cancelText: 'ปิด', confirmText: 'ไปที่รายการค้าง', danger: false,
+            });
+            const card = document.getElementById('step1');
+            if (go && card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
 
         if (actual == null) {
             showToast('กรุณากรอกยอดเงินสดที่นับได้จริงก่อนปิดรอบ', 'error');
@@ -133,8 +331,8 @@ const ClosingPage = {
         }
 
         const diff = actual - cc.expected;
-        const pending = CFStore.all('orders').filter((o) =>
-            o.shiftId === shift.id && (CF_WAITING_PAY.includes(o.status) || CF_IN_PROGRESS.includes(o.status)));
+        const note = (document.getElementById('closeNote').value || '').trim();
+        const reopen = !!this.state.reopen;
 
         const ok = await Drawer.confirm({
             title: 'ปิดรอบการขาย?',
@@ -144,10 +342,11 @@ const ClosingPage = {
                 'เงินสดที่ควรมี ' + CFApp.baht(cc.expected),
                 'นับได้จริง ' + CFApp.baht(actual),
                 (diff === 0 ? 'เงินสดตรงพอดี' : (diff < 0 ? 'ขาด ' : 'เกิน ') + CFApp.baht(Math.abs(diff))),
-            ],
-            note: pending.length
-                ? 'ยังมี ' + pending.length + ' ออเดอร์ที่ยังไม่จบ — จะถูกยกไปรอบถัดไป'
-                : 'ระบบจะเปิดรอบใหม่ให้อัตโนมัติ',
+                note ? 'หมายเหตุ: ' + note : '',
+            ].filter(Boolean),
+            note: (reopen
+                ? 'ระบบจะเปิดรอบใหม่ให้ทันที เงินตั้งต้น ' + CFApp.baht(actual)
+                : 'ปิดร้าน — จะไม่มีรอบเปิดจนกว่าจะกด "เปิดรอบ" อีกครั้ง'),
             confirmText: 'ปิดรอบ', danger: true,
         });
         if (!ok) return;
@@ -160,11 +359,14 @@ const ClosingPage = {
             // ถ้าปิดสำเร็จแต่เปิดใหม่ล้ม ร้านจะขายต่อไม่ได้จนกว่าจะมีคนเข้าไปแก้ฐาน
             try {
                 const res = await CFStore.cmd('post',
-                    '/api/shifts/' + encodeURIComponent(shift.id) + '/close', { actualCash: actual });
+                    '/api/shifts/' + encodeURIComponent(shift.id) + '/close', { actualCash: actual, reopen, note });
                 this.state.actual = null;
                 const el2 = document.getElementById('actualCash');
                 if (el2) el2.value = '';
-                showToast('ปิดรอบเรียบร้อย — เปิดรอบ ' + res.nextShift + ' ให้แล้ว', 'success');
+                document.getElementById('closeNote').value = '';
+                this.setReopen(true);
+                showToast(res.nextShift ? 'ปิดรอบเรียบร้อย — เปิดรอบ ' + res.nextShift + ' ให้แล้ว'
+                                        : 'ปิดรอบเรียบร้อย — พรุ่งนี้กด "เปิดรอบ" ก่อนขาย', 'success');
             } catch (err) {
                 showToast(err.message || 'ปิดรอบไม่สำเร็จ', 'error', 5000);
             }
@@ -201,6 +403,7 @@ const ClosingPage = {
     boot() {
         CFApp.boot({ page: 'closing' });
         this.render();
+        this.setReopen(true);
         CFStore.subscribe(() => this.render());
     },
 };

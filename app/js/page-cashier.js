@@ -15,19 +15,6 @@ const CashierPage = {
         document.getElementById('cashierSub').textContent =
             (me ? me.full_name + ' · ' : '') + (shift ? 'รอบ ' + shift.id : 'ยังไม่เปิดรอบ');
 
-        const kpi = (icon, value, label, critical) => `
-            <div class="sip-kpi ${critical ? 'critical' : ''}">
-                <i data-lucide="${icon}" class="sip-kpi-icon icon-lg"></i>
-                <div class="sip-kpi-value">${value}</div>
-                <div class="sip-kpi-label">${label}</div>
-            </div>`;
-
-        document.getElementById('kpiStrip').innerHTML =
-            kpi('banknote', CFApp.int(k.waitingCash), 'รอรับเงินสด', k.waitingCash > 3) +
-            kpi('search-check', CFApp.int(k.paymentReview), 'รอตรวจสอบการชำระ', k.paymentReview > 0) +
-            kpi('bell-ring', CFApp.int(k.ready), 'พร้อมรับ') +
-            kpi('wallet', CFApp.baht(k.cash), 'เงินสดรอบนี้');
-
         document.getElementById('cntCash').textContent   = k.waitingCash;
         document.getElementById('cntReview').textContent = k.paymentReview;
         document.getElementById('cntReady').textContent  = k.ready;
@@ -37,6 +24,12 @@ const CashierPage = {
             b.classList.toggle('active', ['cash', 'review', 'ready', 'search'][i] === this.state.tab);
         });
         document.getElementById('searchBar').style.display = this.state.tab === 'search' ? '' : 'none';
+
+        // ยังไม่เปิดรอบ — เหลือแค่การ์ดเปิดรอบ (ตัวเลข/แท็บว่างเปล่าทำให้งงว่าต้องทำอะไรก่อน)
+        // .ds-kpi-grid ตั้ง display:grid ทับ hidden จึงใช้ style
+        const hdr = document.querySelector('#tabs').closest('.section-header');
+        if (hdr) hdr.style.display = shift ? '' : 'none';
+        if (shift) { const card = document.getElementById('csOpenCard'); if (card) card.remove(); }
 
         this.renderList();
         CFApp.applyRoleGate();
@@ -59,46 +52,130 @@ const CashierPage = {
 
     renderList() {
         const e = CFApp.esc;
+        // ยังไม่เปิดรอบ — เปิดรอบก่อนเริ่มงาน แทนรายการออเดอร์
+        if (!CFStore.openShift()) { this.renderOpenShift(); return; }
         const orders = this.currentOrders();
         const area = document.getElementById('orderArea');
 
         if (!orders.length) {
-            area.innerHTML = `<div class="ds-empty">
-                <i data-lucide="inbox" class="icon-lg"></i>
-                <div style="margin-top:8px">${this.state.tab === 'search' ? 'ไม่พบออเดอร์ที่ค้นหา' : 'ไม่มีรายการในแท็บนี้'}</div>
+            area.innerHTML = `<div class="ds-empty-state cf-span-all">
+                <div class="ds-empty-state-icon"><i data-lucide="inbox"></i></div>
+                <div class="ds-empty-state-title">${this.state.tab === 'search' ? 'ไม่พบออเดอร์ที่ค้นหา' : 'ไม่มีรายการในแท็บนี้'}</div>
             </div>`;
             return;
         }
 
-        area.innerHTML = '<div class="cf-order-grid">' + orders.map((o) => {
-            const items = CFOrders.items(o.id);
-            const lines = items.slice(0, 3).map((i) =>
-                `<div class="td-sub">${i.qty} × ${e(i.nameSnapshot)}</div>`).join('');
-            const more = items.length > 3 ? `<div class="td-sub">และอีก ${items.length - 3} รายการ</div>` : '';
+        area.innerHTML = '<div class="cf-row-list">' + orders.map((o) => this.cardHtml(o)).join('') + '</div>';
+    },
 
-            return `<div class="sip-card sip-card-hover" onclick="CashierPage.open('${o.id}')">
-                <div class="flex flex-between gap-md" style="align-items:flex-start">
-                    <div>
-                        <div style="font-size:20px;font-weight:800">${e(o.orderNo)}</div>
-                        <div class="td-sub">${e(o.kioskId)} · ${CFApp.time(o.createdAt)}</div>
-                    </div>
-                    <div class="flex gap-sm" style="align-items:center">
-                        ${CFApp.diningChip(o.diningOption)}
-                        ${CFApp.statusChip(o.status)}
-                    </div>
-                </div>
-                <div style="margin:10px 0">${lines}${more}</div>
-                <div class="flex flex-between" style="align-items:baseline">
-                    <span class="sip-chip ${o.paymentMethod === 'CASH' ? 'sip-chip-amber' : 'sip-chip-progress'}">
-                        ${o.paymentMethod === 'CASH' ? 'เงินสด' : 'QR'}
-                    </span>
-                    <span class="cf-amount-big" style="font-size:22px">${CFApp.baht(o.total)}</span>
-                </div>
-            </div>`;
-        }).join('') + '</div>';
+    /**
+     * การ์ดออเดอร์แบบ cafeflow — เลขคิว + ยอด · จุดสีสถานะ + เวลา · รายละเอียดตัวเล็ก · ปุ่มหลักท้ายการ์ด
+     * ของ ResFlow ที่เพิ่ม: ป้ายบิลเปิดโต๊ะ · วิธีจ่าย · เรียกซ้ำ/ส่งมอบ
+     */
+    cardHtml(o) {
+        const e = CFApp.esc;
+        const items = CFOrders.items(o.id);
+        const lines = items.slice(0, 3).map((i) =>
+            `<div class="td-sub">${i.qty} × ${e(i.nameSnapshot)}</div>`).join('');
+        const more = items.length > 3 ? `<div class="td-sub">และอีก ${items.length - 3} รายการ</div>` : '';
+
+        const st = CF_STATUS[o.status] || { label: o.status, chip: 'sip-chip-muted' };
+        const tone = { 'sip-chip-danger': 'danger', 'sip-chip-active': 'warn', 'sip-chip-success': 'ok',
+                       'sip-chip-progress': 'info' }[st.chip] || 'muted';
+        const ico = o.serviceMode === 'OPEN_TABLE' || o.tableLabel ? 'utensils' : 'smartphone';
+        const sub = [st.label, items.length ? `${items[0].qty} × ${items[0].nameSnapshot}` + (items.length > 1 ? ` +${items.length - 1}` : '') : '',
+                     o.tableLabel ? 'โต๊ะ ' + o.tableLabel : '', CFApp.time(o.createdAt)].filter(Boolean).join(' · ');
+        return `<div class="cf-row-card" onclick="CashierPage.open('${o.id}')">
+            <span class="cf-rc-ico"><i data-lucide="${ico}"></i></span>
+            <span class="cf-rc-no">${e(o.orderNo)}</span>
+            <div class="cf-rc-mid">
+                <b class="cf-rc-amt">${CFApp.baht(o.total)}</b>
+                <div class="cf-rc-sub ${tone}">${e(sub)}</div>
+                ${this._cardSub(o)}
+            </div>
+            ${this._cardAction(o)}
+        </div>`;
+    },
+
+    _cardSub(o) {
+        const bits = [];
+        if (o.serviceMode === 'OPEN_TABLE') bits.push('<span class="sip-chip sip-chip-progress">เปิดโต๊ะ</span>');
+        if (o.diningOption === 'TAKE_AWAY') bits.push('<span class="sip-chip sip-chip-amber">กลับบ้าน</span>');
+        if (['ready', 'review', 'search'].includes(this.state.tab) && o.paymentMethod) {
+            bits.push(o.paymentMethod === 'CASH' ? 'จ่ายเงินสด' : 'จ่าย QR');
+        }
+        return bits.length ? `<div class="cf-oc-sub">${bits.join(' ')}</div>` : '';
+    },
+
+    _cardAction(o) {
+        const btn = (label, icon, onclick) => `<button class="btn btn-primary btn-sm cf-oc-act"
+            onclick="event.stopPropagation();${onclick}"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`;
+        if (o.status === 'WAITING_CASH') return btn('รับเงินสด', 'banknote', `CashierPage.open('${o.id}')`);
+        if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return btn('ตรวจการชำระ', 'scan-text', `CashierPage.open('${o.id}')`);
+        if (o.status === 'READY') {
+            const again = o.recallCount
+                ? `<div class="cf-oc-recall">เรียกซ้ำแล้ว ${o.recallCount} ครั้ง · ล่าสุด ${CFApp.time(o.recallAt)}</div>` : '';
+            const canServe = CFOrders.nextStates(o).includes('SERVED');
+            return again + `<div class="cf-oc-acts">
+                <button class="btn btn-outline btn-sm" title="เรียกคิวนี้ซ้ำที่จอแสดงคิว"
+                        onclick="event.stopPropagation();CashierPage.recall('${o.id}')">
+                    <i data-lucide="megaphone" class="icon-sm"></i> เรียกซ้ำ</button>
+                ${canServe ? btn('ส่งมอบให้ลูกค้า', 'hand-platter', `CashierPage.serve('${o.id}')`) : ''}</div>`;
+        }
+        return '';
     },
 
     setTab(tab) { this.state.tab = tab; this.render(); },
+    /**
+     * การ์ดเปิดรอบ — แสดงแทนรายการออเดอร์จนกว่าจะเปิดรอบ (คีออสก์ไม่รับออเดอร์ตอนไม่มีรอบ)
+     * วาดครั้งเดียว: store เปลี่ยนแล้ว render ซ้ำต้องไม่ล้างตัวเลขที่กำลังพิมพ์
+     * คนที่ไม่มีสิทธิ์เปิด/ปิดรอบ (SHIFT_CLOSE) เห็นแค่ข้อความให้ไปตามคนเปิด
+     */
+    renderOpenShift() {
+        if (document.getElementById('csOpenCard')) return;
+        const can = CFAuth.can('SHIFT_CLOSE');
+        document.getElementById('orderArea').innerHTML = `
+            <div class="cf-open-card" id="csOpenCard">
+                <i data-lucide="unlock" class="icon-lg"></i>
+                <div class="cf-open-title">เปิดรอบการขายก่อนเริ่มงาน</div>
+                <div class="cf-open-note">ตอนนี้คีออสก์ยังไม่รับออเดอร์ · นับเงินทอนในลิ้นชักแล้วกรอกด้านล่าง
+                    ยอด "เงินสดที่ควรมี" ตอนปิดรอบจะได้ถูก</div>
+                ${can ? `
+                <div class="cf-open-field">
+                    <label class="sip-label" for="csOpeningCash">เงินตั้งต้นในลิ้นชัก (บาท)</label>
+                    <input class="sip-input" id="csOpeningCash" type="number" min="0" step="1" inputmode="numeric"
+                           placeholder="0" onkeydown="if(event.key==='Enter')CashierPage.openShift()">
+                </div>
+                <button class="btn btn-primary" id="csOpenBtn" onclick="CashierPage.openShift()">
+                    <i data-lucide="unlock" class="icon-sm"></i> เปิดรอบ</button>`
+                : '<div class="ds-block">บัญชีนี้เปิดรอบไม่ได้ — ให้แคชเชียร์หรือผู้จัดการเปิดรอบ</div>'}
+            </div>`;
+        refreshIcons();
+        setTimeout(() => { const el = document.getElementById('csOpeningCash'); if (el) el.focus(); }, 50);
+    },
+
+    /** เปิดรอบจากหน้าแคชเชียร์ — API เดียวกับหน้าปิดรอบ (ClosingPage.openShift) */
+    async openShift() {
+        const el = document.getElementById('csOpeningCash');
+        const v = el.value.trim();
+        const cash = Number(v);
+        if (v === '' || !isFinite(cash) || cash < 0) {
+            showToast('กรุณากรอกเงินตั้งต้นในลิ้นชัก (ไม่มีให้ใส่ 0)', 'error');
+            el.focus();
+            return;
+        }
+        const btn = document.getElementById('csOpenBtn');
+        btn.disabled = true;
+        try {
+            const res = await CFStore.cmd('post', '/api/shifts/open', { openingCash: cash });
+            showToast('เปิดรอบแล้ว — คีออสก์รับออเดอร์ได้' +
+                      (res.carriedOver ? ' · ยกบิลค้าง ' + res.carriedOver + ' ใบเข้ารอบนี้' : ''), 'success', 4000);
+        } catch (err) {
+            showToast(err.message || 'เปิดรอบไม่สำเร็จ', 'error', 5000);
+            btn.disabled = false;
+        }
+    },
+
     onSearch(v) { this.state.q = v; this.renderList(); refreshIcons(); },
     onStatus(v) { this.state.status = v; this.renderList(); refreshIcons(); },
 
@@ -401,6 +478,14 @@ const CashierPage = {
                 <button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">
                     <i data-lucide="printer" class="icon-sm"></i> ใบเสร็จ
                 </button>
+                ${o.serviceMode !== 'OPEN_TABLE' ? `<button class="btn btn-outline" onclick="CashierPage.printQueueTicket('${o.id}')">
+                    <i data-lucide="ticket" class="icon-sm"></i> บัตรคิว</button>` : ''}
+                ${Object.keys(o.stationStatus || {}).map((st) => `<button class="btn btn-outline"
+                        onclick="CashierPage.printKitchenSlip('${o.id}','${st}')">
+                    <i data-lucide="chef-hat" class="icon-sm"></i> สลิปครัว${Object.keys(o.stationStatus).length > 1
+                        ? ' · ' + e((CF_STATIONS[st] || {}).label || st) : ''}</button>`).join('')}
+                ${o.status === 'READY' ? `<button class="btn btn-outline" onclick="CashierPage.recall('${o.id}')">
+                    <i data-lucide="bell-ring" class="icon-sm"></i> เรียกซ้ำ</button>` : ''}
                 ${next.includes('SERVED') ? `<button class="btn btn-primary" onclick="CashierPage.serve('${o.id}')">
                     <i data-lucide="hand-platter" class="icon-sm"></i> ส่งมอบลูกค้า</button>` : ''}`,
             onOpen: () => refreshIcons(),
@@ -415,6 +500,31 @@ const CashierPage = {
         }
     },
 
+    /* ── เรียกคิวซ้ำ · พิมพ์ซ้ำ (migration 011) ───────────── */
+    async recall(orderId) {
+        const o = CFStore.byId('orders', orderId);
+        try {
+            const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/recall', {});
+            showToast(r.duplicate ? 'เพิ่งเรียกไป รอสักครู่'
+                : 'เรียกคิว ' + (o ? o.orderNo : '') + ' ซ้ำที่จอแล้ว (ครั้งที่ ' + r.recallCount + ')',
+                r.duplicate ? 'info' : 'success');
+        } catch (err) { showToast(err.message || 'เรียกซ้ำไม่สำเร็จ', 'error'); }
+    },
+
+    async printQueueTicket(orderId) {
+        try {
+            const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/queue-ticket', {});
+            showToast('ส่งบัตรคิวไปพิมพ์แล้ว' + (r.printer ? ' · ' + r.printer.name : ''), 'success');
+        } catch (err) { showToast(err.message || 'พิมพ์บัตรคิวไม่สำเร็จ', 'error'); }
+    },
+
+    async printKitchenSlip(orderId, station) {
+        try {
+            const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/kitchen-slip', { station });
+            showToast('ส่งสลิปครัวไปพิมพ์แล้ว' + (r.printer ? ' · ' + r.printer.name : ''), 'success');
+        } catch (err) { showToast(err.message || 'พิมพ์สลิปครัวไม่สำเร็จ', 'error'); }
+    },
+
     boot() {
         CFApp.boot({ page: 'cashier' });
 
@@ -424,6 +534,10 @@ const CashierPage = {
 
         this.render();
         CFStore.subscribe(() => this.render());
+
+        // มาจากแถบ "ลูกค้าเรียกพนักงาน" ของหน้าอื่น — เปิดออเดอร์นั้นเลย
+        const want = new URLSearchParams(location.search).get('order');
+        if (want && CFStore.byId('orders', want)) this.open(want);
     },
 };
 

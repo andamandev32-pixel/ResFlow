@@ -10,6 +10,8 @@ const TablesPage = {
     openId: null,          // โต๊ะที่เปิด drawer อยู่
     view: 'detail',        // detail | order | cash | edit
     panel: null,
+    filter: 'all',         // all | free | busy
+    q: '',
     roundUuid: null,       // ผูกกับ "การกดส่ง" ครั้งนี้ — ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม
 
     tables() { return (CFStore.db && CFStore.db.diningTables) || []; },
@@ -32,8 +34,6 @@ const TablesPage = {
 
         const list = this.tables().filter((t) => t.active !== false);
         const open = list.filter((t) => t.session).length;
-        document.getElementById('tablesSub').textContent =
-            `ทั้งหมด ${list.length} โต๊ะ · เปิดอยู่ ${open} · ว่าง ${list.length - open}`;
 
         if (!list.length) {
             body.innerHTML = `<div class="ds-empty-state">
@@ -44,14 +44,32 @@ const TablesPage = {
             return;
         }
 
+        // แถบกรอง: ตัวเลขนับจากโต๊ะทั้งหมด · ผลลัพธ์กรองตามปุ่ม + คำค้น
+        const cnt = { all: list.length, free: list.length - open, busy: open };
+        document.querySelectorAll('#tFilter button').forEach((b) => {
+            b.classList.toggle('on', b.dataset.f === this.filter);
+            b.querySelector('b').textContent = cnt[b.dataset.f];
+        });
+        const q = this.q.trim().toLowerCase();
+        const shown = list.filter((t) => (this.filter === 'all' || (this.filter === 'free') === !t.session)
+                                      && (!q || String(t.label).toLowerCase().includes(q)));
+        if (!shown.length) {
+            body.innerHTML = '<div class="ds-empty-state"><div class="ds-empty-state-title">ไม่พบโต๊ะที่ตรงเงื่อนไข</div></div>';
+            refreshIcons();
+            return;
+        }
         const zones = {};
-        list.forEach((t) => { (zones[t.zone || 'ทั่วไป'] = zones[t.zone || 'ทั่วไป'] || []).push(t); });
-        body.innerHTML = Object.keys(zones).map((z) => `
-            <div class="ds-section-label">${e(z)}</div>
+        shown.forEach((t) => { (zones[t.zone || 'ทั่วไป'] = zones[t.zone || 'ทั่วไป'] || []).push(t); });
+        const names = Object.keys(zones);
+        body.innerHTML = names.map((z) => `
+            ${names.length > 1 || z !== 'ทั่วไป' ? `<div class="ds-section-label">${e(z)}</div>` : ''}
             <div class="rf-tables">${zones[z].map((t) => this.tileHtml(t)).join('')}</div>`).join('');
         refreshIcons();
         if (this.openId && this.view === 'detail') this.refreshDrawer();
     },
+
+    setFilter(f) { this.filter = f; this.render(); },
+    setQuery(v) { this.q = v; this.render(); },
 
     /** สถานะโต๊ะ → คำ + ไอคอน + สี (ห้ามใช้สีอย่างเดียว) */
     stateOf(t) {
@@ -69,15 +87,23 @@ const TablesPage = {
         const e = CFApp.esc;
         const s = this.stateOf(t);
         const o = t.session ? CFStore.byId('orders', t.session.orderId) : null;
-        const rounds = o ? (o.rounds || []).length : 0;
-        const cooking = o ? (o.rounds || []).some((r) => Object.values(r.stations || {}).some((v) => v !== 'READY')) : false;
+        const waiting = o ? (o.rounds || []).filter((r) => Object.values(r.stations || {}).some((v) => v !== 'READY')).length : 0;
+        const total = o ? o.total : (t.session ? t.session.total : 0);
+        const mins = t.session ? Math.max(0, Math.floor((Date.now() - new Date(t.session.openedAt).getTime()) / 60000)) : 0;
+        const ago = mins >= 60 ? Math.floor(mins / 60) + ' ชม. ' + (mins % 60) + ' นาที' : mins + ' นาที';
+        // โต๊ะว่างโชว์แค่ชื่อ + จำนวนที่นั่ง · โต๊ะเปิดโชว์ยอด + สถานะ + เวลา · "รอครัว" ขึ้นเมื่อมีเท่านั้น
         return `<button type="button" class="rf-table is-${s.key}" onclick="TablesPage.open('${e(t.id)}')">
-            <span class="rf-table-label">${e(t.label)}</span>
-            <span class="rf-table-state"><i data-lucide="${s.icon}" class="icon-sm"></i> ${s.label}</span>
-            ${t.session ? `<span class="rf-table-meta">฿${CFApp.money(o ? o.total : t.session.total)}
-                · ${rounds} รอบ${t.session.guests ? ' · ' + t.session.guests + ' คน' : ''}</span>
-                <span class="rf-table-meta">เปิด ${CFApp.time(t.session.openedAt)}${cooking ? ' · ครัวกำลังทำ' : ''}</span>`
-                : `<span class="rf-table-meta">${t.seats ? t.seats + ' ที่นั่ง' : '&nbsp;'}</span>`}
+            <span class="rf-table-head">
+                <span class="rf-table-label">${e(t.label)}</span>
+                ${t.session ? `<span class="rf-table-amt">฿${CFApp.money(total)}</span>`
+                            : (t.seats ? `<span class="rf-table-seats"><i data-lucide="armchair" class="icon-sm"></i>${t.seats}</span>` : '')}
+            </span>
+            <span class="rf-table-row">
+                <span class="rf-table-state"><i></i>${s.label}</span>
+                ${t.session ? `<span class="rf-table-seats">${ago}</span>`
+                            : '<span class="rf-table-cta" title="เปิดโต๊ะ" aria-label="เปิดโต๊ะ"><i data-lucide="plus"></i></span>'}
+            </span>
+            ${waiting ? `<span class="rf-table-meta is-sub"><b class="rf-table-wait">รอครัว ${waiting} รอบ</b></span>` : ''}
         </button>`;
     },
 
@@ -90,7 +116,7 @@ const TablesPage = {
         const t = this.table(id);
         Drawer.open({
             title: 'โต๊ะ ' + CFApp.esc(t ? t.label : ''),
-            width: '560px',
+            width: '720px',
             contentHtml: this.detailHtml(),
             footerHtml: this.footerHtml(),
             onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); },
@@ -204,8 +230,14 @@ const TablesPage = {
 
     async cancel(status) {
         const t = this.table(this.openId);
-        const reason = window.prompt(status === 'VOIDED' ? 'เหตุผลที่ยกเลิกบิล (ต้องระบุ)' : 'เหตุผลที่ยกเลิกโต๊ะ (ต้องระบุ)');
-        if (!reason || !reason.trim()) return;
+        const voided = status === 'VOIDED';
+        const reason = await RFDialog.reason({
+            title: voided ? 'ยกเลิกบิลนี้?' : 'ยกเลิกโต๊ะนี้?',
+            message: 'โต๊ะ ' + (t.label || '') + (voided ? ' · บิลที่สั่งไปแล้วจะถูกยกเลิก' : ' · โต๊ะจะกลับเป็นว่าง'),
+            chips: ['ลูกค้ายกเลิก', 'เปิดโต๊ะผิด', 'คีย์ผิด', 'ลูกค้าไม่มา'],
+            confirmText: voided ? 'ยกเลิกบิล' : 'ยกเลิกโต๊ะ',
+        });
+        if (!reason) return;
         const ok = await CFOrders.transition(t.session.orderId, status, { reason });
         if (ok !== false) { showToast('ยกเลิกแล้ว — โต๊ะว่าง', 'success'); Drawer.close(); }
     },

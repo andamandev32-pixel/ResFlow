@@ -42,6 +42,8 @@
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
         if (deviceId()) headers['X-CF-Device'] = deviceId();
+        // หน้าของลูกค้าประกาศตัว → เซิร์ฟเวอร์ไม่ใช้ session พนักงานที่อาจค้างในเบราว์เซอร์นี้
+        if (window.CF_CLIENT) headers['X-CF-Client'] = window.CF_CLIENT;
 
         let res;
         try {

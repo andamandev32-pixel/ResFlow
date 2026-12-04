@@ -45,10 +45,11 @@ async function buildSnapshot(c, branchId, opts) {
     const categories = await q('SELECT * FROM category WHERE branch_id = $1 ORDER BY sort', [branchId]);
     // ราคายุบกลับเป็น sparse map ตรงนี้ — สินค้าที่ไม่มีแถวราคาเลยได้ {} ซึ่งถูกต้อง
     const products = await q(
-        `SELECT p.*, COALESCE(pp.prices, '{}'::jsonb) AS prices
+        `SELECT p.*, COALESCE(pp.prices, '{}'::jsonb) AS prices, pp.costs
            FROM product p
            LEFT JOIN LATERAL (
-               SELECT jsonb_object_agg(serve_type, price) AS prices
+               SELECT jsonb_object_agg(serve_type, price) AS prices,
+                      jsonb_object_agg(serve_type, cost) FILTER (WHERE cost IS NOT NULL) AS costs
                  FROM product_price WHERE product_id = p.id
            ) pp ON true
           WHERE p.branch_id = $1 AND p.deleted_at IS NULL
@@ -109,7 +110,7 @@ async function buildSnapshot(c, branchId, opts) {
         users: users.map(S.toUser),
         devices: devices.map((d) => S.toDevice(d, ONLINE_CUTOFF_MS)),
         categories: categories.map(S.toCategory),
-        products: products.map(S.toProduct),
+        products: products.map((r) => S.toProduct(r, !!(opts && opts.withCost))),
         modifierGroups: groups.map(S.toGroup),
         modifierOptions: options.map(S.toOption),
         modifierRules: rules.map(S.toRule),

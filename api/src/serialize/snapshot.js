@@ -43,12 +43,22 @@ function toDevice(r, onlineCutoffMs) {
     // สถานะมาจาก heartbeat จริง ไม่ใช่คอลัมน์ที่ใครไปตั้งค้างไว้
     const seen = r.last_seen_at ? new Date(r.last_seen_at).getTime() : 0;
     const online = seen > 0 && Date.now() - seen < onlineCutoffMs;
-    return {
+    const out = {
         id: r.id, type: r.kind, name: r.name_th, ip: r.ip, boltPaired: !!r.bolt_connection_id,
         assignedStation: r.assigned_station, assignedCashier: r.assigned_cashier,
         lastSeen: iso(r.last_seen_at),
         status: online ? 'ONLINE' : 'OFFLINE',
     };
+    // เครื่องพิมพ์ไม่ส่ง heartbeat (TCP 9100/USB ตอบกลับไม่ได้) — ส่งค่าตั้งไปให้หน้าจัดการเครื่องพิมพ์แทน
+    if (r.kind === 'PRINTER') {
+        Object.assign(out, {
+            conn: r.printer_conn || 'NETWORK',
+            printerHost: r.printer_host, printerPort: r.printer_port, printerUsb: r.printer_usb,
+            paperWidth: r.paper_width, printDots: r.print_dots, fallbackId: r.fallback_printer_id,
+            kioskId: r.serves_kiosk, active: r.active,
+        });
+    }
+    return out;
 }
 
 function toCategory(r) {
@@ -60,15 +70,26 @@ function toCategory(r) {
  * สินค้า + ราคา
  * prices มาจาก jsonb_object_agg ฝั่ง SQL แล้ว — แถวที่ไม่มีก็คือคีย์ที่ไม่มี
  */
-function toProduct(r) {
+function toProduct(r, withCost) {
     const prices = {};
     for (const [k, v] of Object.entries(r.prices || {})) prices[k] = Number(v);
     const p = {
         id: r.id, groupTh: r.group_th, nameTh: r.name_th, nameEn: r.name_en,
         categoryId: r.category_id, prices, station: r.station,
-        active: r.active, soldOut: r.sold_out,
+        active: r.active, soldOut: r.sold_out, sort: r.sort,
+        // null = ไม่นับสต็อก · ตัวเลข = เหลือกี่ชิ้น (0 = หมด)
+        stockQty: r.stock_qty == null ? null : Number(r.stock_qty),
         source: r.source || 'BRANCH',     // HQ = เมนูกลาง สาขาแก้ได้แค่สถานะหมด
     };
+    if (r.description_th) p.descriptionTh = r.description_th;
+    if (r.description_en) p.descriptionEn = r.description_en;
+    // ช่วงเวลาขายจากเมนูกลาง (HH:MM) — แสดงอย่างเดียว ระบบยังไม่บังคับ
+    if (r.avail_from && r.avail_to) { p.availFrom = String(r.avail_from).slice(0, 5); p.availTo = String(r.avail_to).slice(0, 5); }
+    // ต้นทุนต่อแบบเสิร์ฟ — ใส่เฉพาะเมื่อผู้ขอมีสิทธิ์ (withCost) · sparse เหมือน prices
+    if (withCost) {
+        p.costs = {};
+        for (const [k, v] of Object.entries(r.costs || {})) p.costs[k] = Number(v);
+    }
     if (r.recommended) p.recommended = true;      // โค้ดเดิมเช็คด้วย truthiness
     if (r.image_url) p.imageUrl = r.image_url;
     if (r.art_key) p.artKey = r.art_key;
@@ -76,12 +97,15 @@ function toProduct(r) {
 }
 
 function toGroup(r) {
-    return { id: r.id, nameTh: r.name_th, nameEn: r.name_en || '', type: r.type, required: r.required, source: r.source || 'BRANCH' };
+    return { id: r.id, nameTh: r.name_th, nameEn: r.name_en || '', type: r.type, required: r.required,
+             maxSelect: r.max_select == null ? null : Number(r.max_select), sort: r.sort, active: r.active,
+             source: r.source || 'BRANCH' };
 }
 function toOption(r) {
     return {
         id: r.id, groupId: r.group_id, nameTh: r.name_th, nameEn: r.name_en || '', shortLabel: r.short_label,
-        priceDelta: Number(r.price_delta), isDefault: r.is_default, sort: r.sort,
+        priceDelta: Number(r.price_delta), isDefault: r.is_default, sort: r.sort, active: r.active,
+        source: r.source || 'BRANCH',
     };
 }
 function toRule(r) {
@@ -96,7 +120,7 @@ function toShift(r) {
         id: r.id, openedAt: iso(r.opened_at), closedAt: iso(r.closed_at),
         openedBy: r.opened_by, closedBy: r.closed_by,
         openingCash: num(r.opening_cash), actualCash: num(r.actual_cash),
-        status: r.status,
+        status: r.status, closeNote: r.close_note || null,
     };
 }
 
@@ -145,6 +169,9 @@ function toOrder(r) {
         tableLabel: r.table_label || null,
         tableSessionId: r.table_session_id || null,
         reprintCount: r.reprint_count,
+        helpAt: iso(r.help_at), helpReason: r.help_reason || null,
+        helpAckAt: iso(r.help_ack_at), helpAckBy: r.help_ack_by || null,
+        recallAt: iso(r.recall_at), recallCount: r.recall_count || 0,
         ts: compact({
             createdAt: iso(r.created_at), paidAt: iso(r.paid_at), sentAt: iso(r.sent_at),
             preparingAt: iso(r.preparing_at), readyAt: iso(r.ready_at),

@@ -225,3 +225,622 @@
 .cf-slip-checks .is-warn b { color: var(--status-warning-strong); }
 .cf-slip-checks .is-fail { color: var(--status-danger-strong); }
 @media (max-width: 520px) { .cf-slip { grid-template-columns: 1fr; } }
+
+/* ── หน้าร้าน (migration 011) — เรียกคิวซ้ำ + ลูกค้าเรียกพนักงาน ── */
+.cf-oc-recall { font-size: 12.5px; color: var(--status-warning-strong); font-weight: 600; }
+/* การ์ดมุมขวาบน ไม่บังกลางจอ (แคชเชียร์อาจกำลังทอนเงิน) · ลอยเหนือ drawer แต่ใต้กล่องยืนยัน */
+.cf-help-cards {
+    position: fixed; top: 68px; right: 16px; z-index: 1450;
+    width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
+    max-height: calc(100vh - 90px); overflow-y: auto;
+}
+.cf-help-card {
+    background: #fff; border: 2px solid var(--status-danger); border-radius: 12px; padding: 12px 14px;
+    display: grid; gap: 4px; animation: cf-help-pulse 1.6s ease-in-out infinite;
+}
+.cf-help-head { display: flex; align-items: center; gap: 6px; color: var(--status-danger-strong); }
+.cf-help-head strong { font-size: 15px; flex: 1; }
+.cf-help-head span { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.cf-help-order { font-size: 15px; font-weight: 700; }
+.cf-help-why { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cf-help-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+@keyframes cf-help-pulse {
+    0%, 100% { border-color: var(--status-danger); }
+    50% { border-color: var(--status-danger-soft); }
+}
+@media (prefers-reduced-motion: reduce) { .cf-help-card { animation: none; } }
+
+
+/* ── ชิ้นส่วนฟอร์มมาตรฐาน (.cf-set-* · .cf-boxsel · .cf-perm · ลากเรียง) ยกจาก cafeflow ── */
+.cf-mrow.is-dragging, tr.is-dragging td {
+    background: var(--primary-bg) !important;
+}
+.cf-mrow.is-dragging {
+    border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary);
+    position: relative; z-index: 1;
+}
+tr.is-dragging { outline: 3px solid var(--primary); outline-offset: -3px; }
+.is-dragging .cf-grip { opacity: 1; color: var(--primary-dark); }
+body.cf-dragging, body.cf-dragging * { cursor: grabbing !important; }
+.cf-set-card { border: var(--hairline) solid var(--brand-border); border-radius: 12px; background: #fff; margin-bottom: 14px; overflow: hidden; }
+.cf-set-head {
+    padding: 10px 14px; background: var(--brand-bg); border-bottom: var(--hairline) solid var(--brand-border);
+    font-size: 13.5px; font-weight: 700; color: var(--text-primary);
+}
+.cf-set-head small { display: block; font-weight: 500; font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+.cf-set-row { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-top: var(--hairline) solid var(--brand-border); }
+.cf-set-head + .cf-set-row { border-top: 0; }
+.cf-set-row.is-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.cf-set-text { flex: 1; min-width: 0; }
+.cf-set-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.cf-set-desc { font-size: 12.5px; color: var(--text-secondary); margin-top: 1px; line-height: 1.5; }
+.cf-set-ctl { flex-shrink: 0; }
+.cf-set-ctl .cf-boxsel { margin: 0; }
+.cf-set-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.cf-set-grid .cf-set-num:nth-child(-n+2) { border-top: 0; }
+.cf-set-grid .cf-set-num:nth-child(odd) { border-right: var(--hairline) solid var(--brand-border); }
+.cf-set-num { justify-content: space-between; padding: 8px 14px; cursor: text; }
+.cf-set-num .cf-set-title { font-weight: 500; font-size: 13.5px; }
+@media (max-width: 560px) {
+    .cf-set-row:has(.ds-segbar), .cf-set-row:has(.cf-boxsel .ds-seg:nth-child(3)) { flex-direction: column; align-items: stretch; gap: 8px; }
+    .cf-set-grid { grid-template-columns: 1fr; }
+    .cf-set-grid .cf-set-num:nth-child(2) { border-top: var(--hairline) solid var(--brand-border); }
+    .cf-set-grid .cf-set-num:nth-child(odd) { border-right: 0; }
+}
+.cf-boxsel { display: inline-flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 6px 6px 0 0; }
+.cf-boxsel .ds-seg {
+    position: relative; min-width: 64px; min-height: 40px; padding: 8px 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #fff; box-shadow: none; border: 2px solid var(--brand-border); border-radius: 10px;
+    font-size: 14px; font-weight: 600; color: var(--text-primary); cursor: pointer;
+    transition: border-color .12s, background .12s;
+}
+.cf-boxsel .ds-seg:hover { border-color: var(--primary); }
+.cf-boxsel .ds-seg.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary-dark); font-weight: 700; }
+.cf-boxsel .ds-seg.active::after {
+    content: '✓'; position: absolute; top: -8px; right: -8px;
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--primary); color: #fff; font-size: 11px; font-weight: 800; box-shadow: 0 0 0 2px #fff;
+}
+.cf-set-body { padding: 14px 14px 2px; }
+.cf-set-body > .sip-field:last-child, .cf-set-body > .form-row:last-child .sip-field { margin-bottom: 14px; }
+.cf-set-body > .ds-note:last-child { margin-bottom: 12px; }
+.cf-set-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cf-set-head small { flex-basis: 100%; order: 2; }
+.cf-set-card .table-responsive { margin: 0; }
+.cf-boxsel .ds-seg[disabled] { opacity: .5; cursor: not-allowed; }
+.cf-perm { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cf-perm th, .cf-perm td { padding: 9px 8px; text-align: center; border-top: var(--hairline) solid var(--brand-border); }
+.cf-perm thead th { border-top: 0; background: var(--surface-1); font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.cf-perm th:first-child, .cf-perm td:first-child { text-align: left; padding-left: 14px; font-weight: 600; white-space: nowrap; }
+.cf-perm-yes { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+               background: var(--primary-bg); color: var(--primary-dark); font-weight: 800; font-size: 12px; }
+.cf-perm-no { color: var(--text-light); }
+.cf-boxsel.is-multi + .ds-note { margin-top: 10px; }
+.cf-set-card > div > .cf-set-row:first-child { border-top: 0; }
+.cf-set-head small { font-weight: 500; }
+.cf-set-row.cf-set-sub { border-top: 0; padding-top: 0; }
+.ds-segbar {
+    display: inline-flex; flex-wrap: wrap; gap: 8px;
+    background: none; border: 0; border-radius: 0; padding: 0;
+}
+.ds-segbar > .ds-seg {
+    padding: 7px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    background: #fff; color: var(--text-secondary); border: var(--hairline) solid var(--brand-border); box-shadow: none;
+    transition: background .12s, border-color .12s, color .12s;
+}
+.ds-segbar > .ds-seg:hover { border-color: var(--primary); color: var(--primary-dark); }
+.ds-segbar > .ds-seg.active,
+.ds-segbar > .ds-seg.active:hover {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; box-shadow: none;
+}
+.cf-perm { table-layout: fixed; }
+.cf-perm th:first-child, .cf-perm td:first-child { width: 120px; }
+.cf-perm th:not(:first-child), .cf-perm td:not(:first-child) { text-align: center; padding-left: 4px; padding-right: 4px; }
+.cf-perm thead th:not(:first-child) { white-space: normal; line-height: 1.3; }
+.cf-set-ctl .cf-boxsel { justify-content: flex-end; }
+.cf-eqw { display: inline-flex; justify-content: center; box-sizing: border-box; }
+.cf-eqw { gap: 4px; }
+.drawer-body .cf-set-card, .drawer-body .table-responsive { max-width: 100%; }
+
+/* ══════════════════════════════════════════════════════════
+   แถบเมนู — ชื่อผู้ใช้อยู่ในเมนู "บัญชี" ของ CF_MENU แล้ว (เปลี่ยนรหัส/ออกจากระบบ)
+   ซ่อนชิปชื่อ + ปุ่มออกจากระบบของ DS ไม่ให้ซ้ำ (ยกจาก cafeflow)
+   ══════════════════════════════════════════════════════════ */
+.mc-navbar .mc-nav-user-chip, .mc-navbar .mc-btn-logout { display: none; }
+
+/* ══════════════════════════════════════════════════════════
+   หน้าภาพรวม (dashboard) — ตามโครง cafeflow: ยอดขาย → ต้องจัดการ → กราฟ | ขายดี / ในร้าน | บิลล่าสุด
+   ไม่มีเงา (กติกา ResFlow) — การ์ดยอดขายใบแรกเป็นพื้นเขียวแทน
+   ══════════════════════════════════════════════════════════ */
+.cf-up   { color: var(--primary-dark); font-weight: 700; }
+.cf-down { color: var(--status-danger); font-weight: 700; }
+body[data-page="dashboard"] .ds-kpi-grid { margin-bottom: 16px; }
+body[data-page="dashboard"] .page-header { margin-bottom: 18px; }
+body[data-page="dashboard"] .page-title { gap: 12px; }
+body[data-page="dashboard"] .page-title span { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+body[data-page="dashboard"] .page-title > i, body[data-page="dashboard"] .page-title > svg {
+    background: var(--primary-bg); color: var(--primary-dark); border-radius: 12px; padding: 9px;
+    box-sizing: content-box; width: 22px !important; height: 22px !important; flex-shrink: 0;
+}
+body[data-page="dashboard"] .section-card, body[data-page="dashboard"] .clinical-card,
+body[data-page="dashboard"] .sip-kpi { border-radius: 14px; box-shadow: none; }
+body[data-page="dashboard"] .sip-kpi { padding: 18px 20px; }
+body[data-page="dashboard"] .sip-kpi .sip-kpi-icon { border-radius: 12px; }
+body[data-page="dashboard"] .ds-empty-sm { font-style: normal; text-align: center; color: #8A938E; padding: 22px 12px;
+                                           background: #F8FAF9; border: 1px dashed var(--border-light); border-radius: 10px; }
+
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); border-color: transparent;
+}
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .sip-kpi-value,
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .sip-kpi-label,
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .td-sub { color: #fff; }
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .sip-kpi-icon { background: rgba(255,255,255,.18); color: #fff; }
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .cf-up,
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .cf-down { color: #fff; }
+body[data-page="dashboard"] #kpis > .sip-kpi:first-child .cf-kpi-go { color: #fff; }
+
+/* การ์ดที่กดไปดูรายงานได้ มีลูกศรเล็กมุมขวา */
+.cf-kpi-link { cursor: pointer; position: relative; }
+.cf-kpi-go { position: absolute; top: 14px; right: 14px; width: 16px; height: 16px; color: var(--text-muted); opacity: .6; }
+.cf-kpi-link:hover .cf-kpi-go { opacity: 1; color: var(--primary-dark); }
+
+/* ต้องจัดการ — รายการเรื่องที่รอคนทำ แต่ละแถวมีปุ่มพาไป */
+.cf-attn { margin-bottom: 16px; padding: 4px 0; }
+.cf-attn[hidden] { display: none; }
+.cf-attn-head { display: flex; align-items: center; gap: 8px; padding: 12px 18px 8px; font-weight: 700; font-size: 15px; color: var(--brand-navy); }
+.cf-attn-row  { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--border-light); }
+.cf-attn-ico  { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0;
+                background: var(--blue-bg); color: var(--blue); }
+.cf-attn-row.warn   .cf-attn-ico { background: var(--status-warning-soft); color: var(--status-warning-strong); }
+.cf-attn-row.danger .cf-attn-ico { background: var(--status-danger-soft); color: var(--status-danger); }
+.cf-attn-body { flex: 1; min-width: 0; }
+.cf-attn-text { font-weight: 700; font-size: 14px; }
+.cf-attn-sub  { font-size: 12.5px; color: var(--text-muted); }
+.cf-attn-row .btn { flex-shrink: 0; }
+
+/* กริดล่าง: กราฟรายชั่วโมง | ขายดี  /  ตอนนี้ในร้าน | บิลล่าสุด */
+.cf-dash-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 16px; align-items: start;
+                grid-template-areas: "hours top" "live recent"; }
+.cf-dash-grid > .clinical-card { margin: 0; }
+.cf-dash-hours  { grid-area: hours; }
+.cf-dash-top    { grid-area: top; }
+.cf-dash-live   { grid-area: live; }
+.cf-dash-recent { grid-area: recent; }
+.cf-card-title-row { display: flex; align-items: center; justify-content: space-between; }
+.cf-dash-sub { margin: 18px 0 10px; font-size: 13px; font-weight: 700; color: var(--brand-navy); }
+
+.cf-top-row  { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-light); font-size: 14px; }
+.cf-top-row:last-child { border-bottom: 0; }
+.cf-top-rank { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+               background: var(--primary-bg); color: var(--primary-dark); font-size: 12px; font-weight: 700; }
+.cf-top-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-top-val  { color: var(--text-muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cf-top-val b { color: var(--text); }
+
+.cf-live-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.cf-live { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 10px; text-decoration: none;
+           border: var(--hairline) solid var(--brand-border); color: var(--text-muted); font-size: 13px; }
+.cf-live:hover { border-color: var(--brand-border-strong); background: var(--brand-bg); }
+.cf-live b { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
+.cf-live.warn { border-color: var(--status-warning); background: var(--status-warning-soft); }
+.cf-live.info { border-color: var(--blue); background: var(--blue-bg); }
+.cf-live.ok   { border-color: var(--primary); background: var(--primary-bg); }
+
+.cf-bill { display: grid; grid-template-columns: 64px 1fr auto 52px; gap: 10px; align-items: center; padding: 8px 0;
+           border-bottom: 1px solid var(--border-light); color: var(--text); text-decoration: none; font-size: 14px; }
+.cf-bill:last-child { border-bottom: 0; }
+.cf-bill:hover { background: var(--brand-bg); }
+.cf-bill-meta { color: var(--text-muted); font-size: 13px; }
+.cf-bill-amt  { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cf-bill-time { color: var(--text-muted); font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.cf-bill.off .cf-bill-amt { text-decoration: line-through; color: var(--text-muted); }
+
+.cf-vbars { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 18px; }
+.cf-vbar  { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+            align-items: center; position: relative; padding-bottom: 20px; }
+.cf-vbar-fill { width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: var(--primary); opacity: .75;
+                transition: height .3s; }
+.cf-vbar:hover .cf-vbar-fill { opacity: 1; }
+.cf-vbar-val { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cf-vbar-lbl { position: absolute; bottom: 0; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+    .cf-dash-grid { grid-template-columns: 1fr; grid-template-areas: "hours" "live" "top" "recent"; }
+}
+@media (max-width: 700px) {
+    .cf-attn-row { flex-wrap: wrap; }
+    .cf-attn-row .btn { margin-left: 44px; }
+}
+
+/* การ์ด KPI ภาพรวม: ไอคอนซ้าย · ตัวเลขและป้ายขวา (เหมือน cafeflow) */
+body[data-page="dashboard"] .sip-kpi { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; }
+body[data-page="dashboard"] .sip-kpi .sip-kpi-icon { grid-row: 1 / span 2; margin: 0; }
+body[data-page="dashboard"] .sip-kpi .sip-kpi-value { grid-column: 2; }
+body[data-page="dashboard"] .sip-kpi .sip-kpi-label { grid-column: 2; }
+
+@media (max-width: 700px) {
+    body[data-page="dashboard"] .sip-kpi { grid-template-columns: 1fr; padding: 14px; min-width: 0; }
+    body[data-page="dashboard"] .sip-kpi .sip-kpi-icon { grid-row: auto; margin-bottom: 8px; }
+    body[data-page="dashboard"] .sip-kpi .sip-kpi-value, body[data-page="dashboard"] .sip-kpi .sip-kpi-label { grid-column: 1; }
+    body[data-page="dashboard"] .sip-kpi .sip-kpi-value { font-size: 22px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   หน้าเมนูและสินค้า — ตาราง DataTables · แถวรายการ (.cf-mrow) · ฟอร์มสินค้า
+   ยกจาก cafeflow cf-app.css เฉพาะส่วนที่หน้าเมนูใช้ (เมนูผู้ใช้ขอให้เหมือนกัน)
+   ══════════════════════════════════════════════════════════════════ */
+.cf-menu-tools { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.cf-menu-tools .sip-input { width: 220px; padding: 7px 12px; font-size: 14px; }
+.cf-menu-tools .ds-chip-toggle { white-space: nowrap; }
+.cf-mlist { display: flex; flex-direction: column; gap: 6px; }
+.cf-mrow {
+    display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 52px;
+    border: var(--hairline) solid var(--brand-border); border-radius: 10px; background: #fff;
+}
+.cf-mrow.is-click { cursor: pointer; }
+.cf-mrow.is-click:hover { border-color: var(--primary); background: var(--brand-bg); }
+.cf-mrow.is-off { background: var(--surface-1); }
+.cf-mrow.is-off .cf-mrow-main { opacity: .55; }
+.cf-mrow-main { flex: 1; min-width: 0; }
+.cf-mrow-title { font-weight: 700; font-size: 15px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cf-mrow-title small { font-weight: 500; font-size: 12.5px; color: var(--text-secondary); }
+.cf-mrow-sub {
+    font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cf-mrow-meta { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.cf-mrow-num { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.cf-mrow-num b { color: var(--text-primary); font-size: 14px; }
+.cf-mrow-price { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; white-space: nowrap; }
+.cf-mrow-acts { display: flex; gap: 4px; flex-shrink: 0; }
+.cf-pill {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    font-size: 12px; font-weight: 600; background: var(--surface-1); color: var(--text-secondary);
+    border: var(--hairline) solid var(--brand-border);
+}
+.cf-pill.is-warn { background: #fef2f2; color: var(--status-danger); border-color: #fecaca; }
+.cf-pill.is-ok { background: var(--primary-bg); color: var(--primary-dark); border-color: transparent; }
+.cf-grip { display: inline-flex; color: var(--text-secondary); opacity: .55; cursor: grab; flex-shrink: 0; }
+.cf-grip svg { width: 16px; height: 16px; }
+.cf-prod-cell { display: flex; align-items: center; gap: 8px; }
+.cf-when { display: inline-flex; align-items: center; gap: 3px; color: var(--blue); font-weight: 600; }
+.cf-when svg { width: 12px; height: 12px; }
+.cf-margin { font-size: 12.5px; color: var(--primary-dark); font-weight: 600; white-space: nowrap; }
+.cf-art-thumb { width: 44px; height: 44px; border-radius: 8px; display: inline-block; }
+.cf-prod-cell { gap: 12px; }
+.cf-sec { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.cf-sec .sip-input { width: 76px; height: 34px; padding: 4px 8px; text-align: right; }
+.dt-container { font-size: 14px; color: var(--text-primary); }
+.dt-container .dt-layout-row { margin: 0; padding: 10px 0; gap: 10px; }
+.dt-container .dt-layout-row.dt-layout-table { padding: 0; }
+.section-card .dt-container .dt-layout-row:not(.dt-layout-table) { padding-left: 16px; padding-right: 16px; }
+.dt-container .dt-search label, .dt-container .dt-length label { font-size: 13px; color: var(--text-secondary); }
+div.dt-container .dt-search input, div.dt-container .dt-length select {
+    border: var(--hairline) solid var(--brand-border); border-radius: 8px; background: #fff;
+    padding: 7px 12px; font-size: 14px; font-family: inherit; color: var(--text-primary); margin: 0 6px;
+}
+div.dt-container .dt-search input { width: 220px; margin-left: 0; }
+div.dt-container .dt-search input:focus, div.dt-container .dt-length select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-bg);
+}
+.dt-container .dt-info { font-size: 13px; color: var(--text-secondary); padding: 0 !important; }
+.dt-container .dt-paging .dt-paging-button {
+    min-width: 34px; height: 34px; padding: 0 10px !important; margin: 0 2px !important;
+    border: var(--hairline) solid transparent !important; border-radius: 8px !important;
+    background: none !important; color: var(--text-secondary) !important; font-size: 13.5px; font-weight: 600;
+}
+.dt-container .dt-paging .dt-paging-button:hover:not(.disabled) { border-color: var(--brand-border) !important; color: var(--text-primary) !important; }
+.dt-container .dt-paging .dt-paging-button.current,
+.dt-container .dt-paging .dt-paging-button.current:hover {
+    background: var(--primary-bg) !important; border-color: var(--primary) !important; color: var(--primary-dark) !important;
+}
+.dt-container .dt-paging .dt-paging-button.disabled { opacity: .35; }
+table.dataTable.data-table { border-collapse: collapse; margin: 0 !important; width: 100% !important; }
+table.dataTable.data-table > thead > tr > th { border-bottom: var(--hairline) solid var(--brand-border); }
+table.dataTable.data-table > tbody > tr > td { border-top: 0; }
+table.dataTable.data-table > tfoot > tr > th, table.dataTable.data-table > tfoot > tr > td {
+    border-top: var(--hairline) solid var(--brand-border); padding: 9px 12px; font-weight: 700;
+}
+table.dataTable thead > tr > th.dt-orderable-asc, table.dataTable thead > tr > th.dt-orderable-desc { cursor: pointer; }
+table.dataTable thead > tr > th.dt-orderable-asc:hover, table.dataTable thead > tr > th.dt-orderable-desc:hover { color: var(--text-primary); outline: 0 !important; }
+table.dataTable thead > tr > th span.dt-column-order { opacity: .7; }
+table.dataTable thead > tr > th.dt-ordering-asc, table.dataTable thead > tr > th.dt-ordering-desc { color: var(--primary-dark); }
+table.dataTable > thead > tr > th, table.dataTable > tbody > tr > td, table.dataTable > tfoot > tr > td { text-align: center; }
+table.dataTable > thead > tr > th:first-child, table.dataTable > tbody > tr > td:first-child, table.dataTable > tfoot > tr > td:first-child { text-align: left; }
+table.dataTable th.dt-type-numeric, table.dataTable td.dt-type-numeric, table.dataTable .cf-right, table.dataTable .r { text-align: right; }
+table.dataTable td.dt-empty { text-align: center !important; }
+table.dataTable th.r, table.dataTable td.r { text-align: right; }
+table.dataTable td.dt-empty { padding: 28px 12px !important; color: var(--text-light); font-size: 13.5px; }
+.cf-set-card .dt-container .dt-layout-row:not(.dt-layout-table) { padding-left: 12px; padding-right: 12px; }
+.cf-field-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+table.dataTable.data-table > thead > tr > th, table.dataTable.data-table > tbody > tr > td { padding: 9px 12px; }
+table.dataTable.data-table > thead > tr > th:first-child, table.dataTable.data-table > tbody > tr > td:first-child { padding-left: 14px; }
+.cf-dt-sorted .cf-grip { display: none; }
+.cf-dt-sorted [data-sort-id] { -webkit-user-select: auto; user-select: auto; }
+.cf-chips-tight { margin: 0; }
+.cf-w-120 { max-width: 120px; }
+.cf-bp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
+.cf-bp-row .ds-note { margin: 0; }
+.cf-bp-new { font-weight: 700; }
+.cf-bp-new.is-bad { color: var(--status-danger); }
+.cf-w-260 { max-width: 260px; }
+.cf-price-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 4px 0 12px; }
+.cf-price-row + .cf-price-row { border-top: var(--hairline) solid var(--brand-border); padding-top: 12px; }
+.cf-price-name { width: 48px; font-weight: 700; font-size: 14px; }
+.cf-price-in { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.cf-price-in .sip-input { width: 110px; }
+.cf-price-in input[type="time"] { width: 130px; }
+.cf-img-row { display: flex; align-items: flex-start; gap: 16px; }
+.cf-grow { flex: 1; min-width: 0; }
+.cf-mg-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cf-mg-picker .ds-note { margin: 0; }
+#mgHost .cf-mlist { margin-bottom: 8px; }
+.cf-mt-10 { margin-top: 10px; }
+.cf-mt-14 { margin-top: 14px; }
+.cf-muted { color: var(--text-secondary); font-weight: 500; font-size: 12.5px; }
+div.dt-container .dt-layout-table > .dt-layout-cell { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.dataTable th.cf-center, table.dataTable td.cf-center, .data-table th.cf-center, .data-table td.cf-center { text-align: center; }
+table.dataTable td .ds-chips { justify-content: center; }
+table.dataTable > thead > tr > th.r, table.dataTable > thead > tr > th.cf-right { padding-right: 30px !important; }
+table.dataTable td > .sip-chip:only-child, table.dataTable td > .status-badge:only-child { display: flex; justify-content: center; width: 100%; box-sizing: border-box; }
+table.dataTable td:has(> .sip-chip:only-child), table.dataTable td:has(> .status-badge:only-child) { width: 1%; white-space: nowrap; }
+.cf-menu-hidden { display: none !important; }
+
+@media (max-width: 560px) { .cf-mrow { flex-wrap: wrap; } .cf-mrow-main { flex-basis: calc(100% - 50px); } }
+
+@media (max-width: 640px) { div.dt-container .dt-search input { width: 100%; } }
+
+@media (max-width: 560px) { .cf-img-row { flex-direction: column; } }
+
+@media (max-width: 800px) {
+    .drawer-body table.dataTable.data-table > thead { display: none; }
+    .drawer-body table.dataTable.data-table,
+    .drawer-body table.dataTable.data-table > tbody,
+    .drawer-body table.dataTable.data-table > tfoot,
+    .drawer-body table.dataTable.data-table tr { display: block; width: 100% !important; }
+    .drawer-body table.dataTable.data-table tr { padding: 10px 14px; border-top: var(--hairline) solid var(--brand-border); }
+    .drawer-body table.dataTable.data-table > tbody > tr:first-child { border-top: 0; }
+    .drawer-body table.dataTable.data-table > tbody > tr > td,
+    .drawer-body table.dataTable.data-table > tfoot > tr > td {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        width: 100% !important; padding: 4px 0 !important; border: 0; text-align: right !important; white-space: normal;
+    }
+    .drawer-body table.dataTable.data-table td::before {
+        content: attr(data-label); flex-shrink: 0; text-align: left;
+        font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    }
+    .drawer-body table.dataTable.data-table td:first-child { justify-content: flex-start; text-align: left !important; padding-bottom: 6px !important; }
+    .drawer-body table.dataTable.data-table td:first-child::before,
+    .drawer-body table.dataTable.data-table td[data-label=""]::before { display: none; }
+    .drawer-body table.dataTable.data-table td[data-label=""] { justify-content: flex-end; }
+    .drawer-body table.dataTable.data-table td > .sip-chip:only-child,
+    .drawer-body table.dataTable.data-table td > .status-badge:only-child { display: inline-flex; width: auto; }
+    .drawer-body table.dataTable.data-table td.dt-empty { justify-content: center; }
+    .drawer-body table.dataTable.data-table td.dt-empty::before { display: none; }
+}
+
+@media (max-width: 640px) {
+    table.dataTable.data-table > thead { display: none; }
+    table.dataTable.data-table, table.dataTable.data-table > tbody, table.dataTable.data-table > tfoot,
+    table.dataTable.data-table tr { display: block; width: 100% !important; }
+    table.dataTable.data-table tr { padding: 10px 14px; border-top: var(--hairline) solid var(--brand-border); }
+    table.dataTable.data-table > tbody > tr > td, table.dataTable.data-table > tfoot > tr > td {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        width: 100% !important; padding: 4px 0 !important; border: 0; text-align: right !important; white-space: normal;
+    }
+    table.dataTable.data-table td::before {
+        content: attr(data-label); flex-shrink: 0; text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    }
+    table.dataTable.data-table td:first-child { justify-content: flex-start; text-align: left !important; }
+    table.dataTable.data-table td:first-child::before, table.dataTable.data-table td[data-label=""]::before { display: none; }
+    table.dataTable.data-table td[data-label=""] { justify-content: flex-end; }
+    table.dataTable.data-table td > .sip-chip:only-child, table.dataTable.data-table td > .status-badge:only-child { display: inline-flex; width: auto; }
+}
+
+@media (max-width: 640px) {
+    table.dataTable.data-table td .td-sub, table.dataTable.data-table td .td-name { white-space: normal; }
+    table.dataTable.data-table .cf-prod-cell { min-width: 0; }
+    .cf-menu-tools { flex-wrap: wrap; }
+}
+
+@media (max-width: 640px) {
+    div.dt-container .dt-search input { width: 100%; margin: 0; box-sizing: border-box; }
+    div.dt-container .dt-layout-cell { min-width: 0; }
+}
+
+body[data-page="menu"] .section-card { border-radius: 14px; box-shadow: none; }
+
+/* ป้าย "ส่วนกลาง" ของที่ HQ เป็นเจ้าของ (สาขาแก้ไม่ได้) · แถบแจ้งบนฟอร์มที่ดูอย่างเดียว */
+.cf-hq-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; padding: 1px 8px; vertical-align: middle; margin-left: 4px; }
+.cf-hq-chip svg { width: 11px; height: 11px; }
+.cf-lock-note {
+    display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; padding: 10px 12px;
+    background: var(--brand-bg); border: var(--hairline) solid var(--brand-border); border-radius: 10px;
+    font-size: 13px; color: var(--text-secondary);
+}
+.cf-lock-note svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ── เก็บรายละเอียดให้เหมือนหน้าเมนูของ cafeflow (จำกัดเฉพาะหน้าเมนู — หน้าอื่นยังเป็นแบบเดิม) ── */
+body[data-page="menu"] .ds-note,
+body[data-page="menu"] .ds-warn,
+body[data-page="menu"] .ds-block { display: block; line-height: 1.6; }
+body[data-page="menu"] .ds-note > svg,
+body[data-page="menu"] .ds-warn > svg,
+body[data-page="menu"] .ds-block > svg,
+body[data-page="menu"] .ds-note > i,
+body[data-page="menu"] .ds-warn > i,
+body[data-page="menu"] .ds-block > i { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+body[data-page="menu"] .ds-note code { font-size: .92em; background: var(--brand-border); padding: 1px 5px; border-radius: 4px; }
+body[data-page="menu"] .sip-chip,
+body[data-page="menu"] .status-badge { white-space: nowrap; }
+body[data-page="menu"] .drawer-body .td-sub { white-space: nowrap; }
+body[data-page="menu"] .drawer-body { line-height: 1.55; }
+body[data-page="menu"] .drawer-body .sip-field { margin-bottom: 16px; }
+body[data-page="menu"] .drawer-body .sip-field > .ds-note { margin-bottom: 0; }
+body[data-page="menu"] .drawer-body .ds-note {
+    background: none; border: 0; padding: 0 2px; margin: 4px 0 10px;
+    font-size: 12.5px; color: var(--text-secondary);
+}
+body[data-page="menu"] .drawer-body .ds-section-label {
+    margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid var(--brand-border);
+    font-size: 14px; font-weight: 700; color: var(--text-primary); letter-spacing: 0;
+}
+body[data-page="menu"] .drawer-body .ds-section-label:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+body[data-page="menu"] .data-table thead th.cf-right { text-align: right; }
+body[data-page="menu"] .ds-icon-btn[disabled] { opacity: .3; pointer-events: none; }
+body[data-page="menu"] .data-table thead th { background: #F7F9F8; color: #6B7570; font-weight: 700; border-bottom-color: var(--brand-border); }
+body[data-page="menu"] .btn { border-radius: 10px; }
+body[data-page="menu"] .btn-outline { background: #fff; }
+body[data-page="menu"] .data-table .ds-icon-btn svg { width: 16px; height: 16px; }
+body[data-page="menu"] .drawer-body [hidden] { display: none !important; }
+body[data-page="menu"] .drawer-body .ds-table-grid,
+body[data-page="menu"] #tabPayment .ds-table-grid {
+    width: 100%; border-collapse: collapse; border: var(--hairline) solid var(--brand-border); border-radius: 10px;
+    overflow: hidden; background: #fff;
+}
+body[data-page="menu"] .drawer-body .ds-table-grid th,
+body[data-page="menu"] .drawer-body .ds-table-grid td,
+body[data-page="menu"] #tabPayment .ds-table-grid th,
+body[data-page="menu"] #tabPayment .ds-table-grid td {
+    border: 0; border-top: var(--hairline) solid var(--brand-border); padding: 9px 14px; font-size: 13.5px; background: none;
+}
+body[data-page="menu"] .drawer-body .ds-table-grid tr:first-child th,
+body[data-page="menu"] .drawer-body .ds-table-grid tr:first-child td,
+body[data-page="menu"] #tabPayment .ds-table-grid tr:first-child th,
+body[data-page="menu"] #tabPayment .ds-table-grid tr:first-child td { border-top: 0; }
+body[data-page="menu"] .drawer-body .ds-table-grid th,
+body[data-page="menu"] #tabPayment .ds-table-grid th { font-weight: 600; color: var(--text-primary); text-align: left; }
+body[data-page="menu"] .ds-segbar > .ds-seg.active,
+body[data-page="menu"] .ds-segbar > .ds-seg.active:hover {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700;
+}
+body[data-page="menu"] .drawer-body { overflow-x: hidden; }
+body[data-page="menu"] .drawer-body .table-responsive { overflow-x: auto; }
+
+
+/* ── หัวเรื่องหน้า: ไอคอนในกล่อง ตัวหนา 800 เหมือน cafeflow (ทุกหน้า) ── */
+.page-title span { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.page-title > i, .page-title > svg {
+    background: var(--primary-bg); color: var(--primary-dark); border-radius: 12px; padding: 9px;
+    box-sizing: content-box; width: 22px !important; height: 22px !important; flex-shrink: 0;
+}
+.page-title { gap: 12px; }
+
+
+/* ── ผิวทั่วระบบ (polish layer ของ cafeflow · ตัดเงาออกตามกติกา ResFlow): สีพื้น เส้นขอบ หัวตาราง ช่องกรอก เมนู dropdown ── */
+.clinical-card[hidden] { display: none; }
+.ds-note, .ds-warn, .ds-block { display: block; line-height: 1.6; }
+.ds-note > svg, .ds-warn > svg, .ds-block > svg,
+.ds-note > i, .ds-warn > i, .ds-block > i { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.sip-chip, .status-badge { white-space: nowrap; }
+.btn .cf-stepno { background: #fff; color: var(--primary-dark); width: 22px; height: 22px; }
+:root {
+    --cf-bg: #F3F6F4;
+    --cf-line: #E6EAE7;
+    --cf-radius: 14px;
+}
+.sip-card-hover:hover, .sip-kpi[role="button"]:hover, .cf-order-card:hover {
+    border-color: #D5DBD7 !important;
+}
+.clinical-card .card-title, .section-title { letter-spacing: -.005em; }
+.ds-empty-sm { font-style: normal; text-align: center; color: #8A938E; padding: 22px 12px;
+               background: #F8FAF9; border: 1px dashed var(--cf-line); border-radius: 10px; }
+.sip-kpi .sip-kpi-value { letter-spacing: -.01em; }
+.data-table thead th { background: #F7F9F8; color: #6B7570; font-weight: 700; border-bottom-color: var(--cf-line); }
+.sip-input, .sip-select, .ds-pane-search { border-radius: 10px; }
+.mc-dd-menu { border-radius: 12px; }
+.toast { border-radius: 12px; }
+.ds-pane-left, .ds-pane-right { background: #fff; }
+.mc-dd-menu { min-width: 264px; padding: 6px; }
+.mc-dd-section {
+    padding: 10px 10px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .2px;
+    color: var(--text-light); text-transform: none;
+}
+.mc-dd-menu > .mc-dd-section:first-child { padding-top: 6px; }
+.mc-dd-item {
+    gap: 12px; padding: 6px 10px 6px 6px; min-height: 40px;
+    font-size: 14px; font-weight: 500; color: var(--text-primary);
+}
+.mc-dd-item .mc-di-icon {
+    width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px;
+    background: var(--surface-1); color: var(--text-secondary); transition: background .12s, color .12s;
+}
+.mc-dd-item .mc-di-icon svg { width: 15px; height: 15px; }
+.mc-dd-item:hover { background: var(--brand-bg); color: var(--text-primary); }
+.mc-dd-item:hover .mc-di-icon { background: var(--primary-bg); color: var(--primary-dark); }
+.mc-dd-item.active { background: var(--primary-bg); color: var(--primary-dark); font-weight: 600; }
+.mc-dd-item.active .mc-di-icon { background: #fff; color: var(--primary-dark); }
+.mc-dd-sep { margin: 6px 4px; }
+.mc-dd-item[href*="logout"]:hover { background: #fef2f2; color: var(--status-danger); }
+.mc-dd-item[href*="logout"]:hover .mc-di-icon { background: #fee2e2; color: var(--status-danger); }
+.drawer-body .ds-table-grid, #tabPayment .ds-table-grid {
+    width: 100%; border-collapse: collapse; border: var(--hairline) solid var(--brand-border); border-radius: 10px;
+    overflow: hidden; background: #fff;
+}
+.drawer-body .ds-table-grid th, .drawer-body .ds-table-grid td,
+#tabPayment .ds-table-grid th, #tabPayment .ds-table-grid td {
+    border: 0; border-top: var(--hairline) solid var(--brand-border); padding: 9px 14px; font-size: 13.5px; background: none;
+}
+.drawer-body .ds-table-grid tr:first-child th, .drawer-body .ds-table-grid tr:first-child td,
+#tabPayment .ds-table-grid tr:first-child th, #tabPayment .ds-table-grid tr:first-child td { border-top: 0; }
+.drawer-body .ds-table-grid th, #tabPayment .ds-table-grid th { font-weight: 600; color: var(--text-primary); text-align: left; }
+.ds-segbar > .ds-seg.active,
+.ds-segbar > .ds-seg.active:hover {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700;
+}
+body { background: var(--cf-bg); }
+.section-card, .clinical-card, .sip-kpi, .sip-card, .cf-kds-card { border-color: var(--cf-line) !important; border-radius: var(--cf-radius); }
+.data-table tbody td { border-bottom-color: #EEF1EF; }
+.data-table tbody tr:hover { background: #F7FAF8; }
+.btn { border-radius: 10px; }
+.btn-outline { background: #fff; }
+.mc-navbar { border-bottom: 1px solid var(--cf-line); }
+
+/* KPI: ระยะขอบเท่า cafeflow ทุกหน้า (เดิมตั้งเฉพาะบางหน้า) */
+.sip-kpi { padding: 18px 20px; }
+
+/* ── ปุ่มกระดิ่งเสียงเตือน (rf-alerts.js) — อยู่บนแถบเมนู ก่อนนาฬิกา ── */
+.cf-sound-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; margin-right: 6px; flex: none;
+    border: 1px solid var(--border-default, #e5e7eb); border-radius: 8px;
+    background: var(--bg-surface, #fff); color: var(--text-secondary, #4b5563); cursor: pointer;
+}
+.cf-sound-toggle:hover { background: var(--bg-muted, #f3f4f6); }
+.cf-sound-toggle.is-off { color: var(--text-muted, #9ca3af); }
+.cf-sound-toggle.is-locked { color: var(--status-warning-strong, #b45309); }
+.cf-sound-toggle:not(.in-nav) { position: fixed; left: 12px; bottom: 12px; z-index: 1400; }
+
+/* ── ยังไม่เปิดรอบ: การ์ดบนหน้าแคชเชียร์ + แถบเตือนบนหน้าอื่น ── */
+.cf-open-card { max-width: 440px; margin: 24px auto; padding: 24px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.cf-open-card > i { color: var(--status-success-strong, #15803d); }
+.cf-open-title { font-size: 20px; font-weight: 700; }
+.cf-open-note { font-size: 14px; color: var(--text-secondary); }
+.cf-open-field { width: 100%; text-align: left; margin-top: 8px; }
+.cf-open-card .btn-primary { width: 100%; }
+.cf-noshift-bar {
+    display: flex; align-items: center; gap: 10px; padding: 8px 24px; font-size: 14px;
+    background: var(--status-danger-soft, #fef2f2); color: var(--status-danger-strong, #b91c1c);
+    border-bottom: 1px solid var(--status-danger-border, #fecaca);
+}
+.cf-noshift-bar span { flex: 1; }
+
+/* ตั้งค่าเมนู — รายการที่แอดมินซ่อน */
+.cf-menu-hidden { display: none !important; }
+
+/* ซ่อนแถบเลื่อนทุกที่ (ล่องหน) — ยังเลื่อนด้วยล้อเมาส์ / นิ้ว / คีย์บอร์ดได้ปกติ */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ตาราง DataTables: ลูกศรเรียงลำดับซ่อนไว้ จนกว่าจะชี้หัวคอลัมน์หรือคอลัมน์นั้นถูกใช้เรียง */
+table.dataTable thead > tr > th span.dt-column-order { opacity: 0; transition: opacity .12s; }
+table.dataTable thead > tr > th:hover span.dt-column-order,
+table.dataTable thead > tr > th.dt-ordering-asc span.dt-column-order,
+table.dataTable thead > tr > th.dt-ordering-desc span.dt-column-order { opacity: .8; }
+/* drawer: หัวข้อกล่องเป็นพื้นขาว เส้นบาง ไม่ซ้อนแถบเทา */
+.drawer-panel .cf-set-head { background: transparent; border-bottom: 1px solid var(--border-light, #eceff1); }
+.cf-dev-act { text-align: right; }
+.cf-dev-act .btn { margin-left: 6px; }
+.cf-dev-act .btn { white-space: nowrap; }

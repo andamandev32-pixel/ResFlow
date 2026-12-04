@@ -1,0 +1,20 @@
+/* ResFlow — กล่องถามเหตุผล (RFDialog) · ไม่มีเงา · แดงขาวตามแบรนด์ */
+.rf-dlg-root { position: fixed; inset: 0; z-index: var(--z-confirm, 1200); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.rf-dlg-overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); }
+.rf-dlg { position: relative; width: min(460px, 100%); background: #fff; border-radius: 16px; overflow: hidden;
+          animation: rfDlgIn .16s ease-out; }
+@keyframes rfDlgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.rf-dlg-head { padding: 20px 22px 6px; }
+.rf-dlg-title { font-size: 18px; font-weight: 800; color: #111; }
+.rf-dlg-msg { margin-top: 4px; font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+.rf-dlg-body { padding: 12px 22px 8px; }
+.rf-dlg-body .sip-label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 700; }
+.rf-dlg-text { width: 100%; min-height: 84px; resize: none; padding: 10px 12px; border-radius: 10px; font-size: 15px; line-height: 1.5; }
+.rf-dlg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rf-dlg-chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cf-line, #E6EAE7); background: #fff;
+               font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer;
+               transition: border-color .15s, background .15s, color .15s; }
+.rf-dlg-chip:hover { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-dark); }
+.rf-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
+.rf-dlg-foot .btn[disabled] { opacity: .45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .rf-dlg { animation: none; } }

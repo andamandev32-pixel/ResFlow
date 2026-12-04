@@ -1055,6 +1055,7 @@ const CFKiosk = {
                     <span>${this.t('เหลือเวลา {sec} วินาที · จ่ายแล้วหน้าจอจะเปลี่ยนเอง', { sec: `<b class="cfk-countdown" id="cfkLeft">${left}</b>` })}</span></div>
             </div>
             <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.askEditOrder()">${this.t('แก้รายการ')}</button>
                 <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.beamGiveUp()">${this.t('แจ้งพนักงาน')}</button>
             </div>
         </div>`;
@@ -1076,6 +1077,7 @@ const CFKiosk = {
                     <span>${this.t('เหลือเวลา {sec} วินาที · ชำระแล้วหน้าจอจะเปลี่ยนเอง', { sec: `<b class="cfk-countdown" id="cfkLeft">${left}</b>` })}</span></div>
             </div>
             <div class="cfk-actionbar">
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.askEditOrder()">${this.t('แก้รายการ')}</button>
                 <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.beamGiveUp()">${this.t('แจ้งพนักงาน')}</button>
                 ${m.beamQr ? `<button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.startCharge('QR')">
                     ${CFKioskArt.icon('qr')} ${this.t('เปลี่ยนเป็น QR')}</button>` : ''}
@@ -1137,6 +1139,8 @@ const CFKiosk = {
 
     /** ได้บิลแล้ว — ไปต่อตามวิธีจ่ายที่ลูกค้าเลือกไว้ */
     async afterOrder(kind, orderId) {
+        // เก็บตะกร้าไว้ — ลูกค้ากด "แก้รายการ" ที่หน้าชำระ แล้วบิลถูกยกเลิก ต้องคืนของกลับเข้าตะกร้า
+        this._orderCart = { orderId, cart: ((this.state.pending && this.state.pending.cart) || this.state.cart).slice() };
         this.state.cart = [];
         this.state.pending = null;
         this.state.orderId = orderId;
@@ -1361,6 +1365,8 @@ const CFKiosk = {
             </div>
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost ${cam ? 'cfk-btn-grow' : ''}"
+                        onclick="CFKiosk.askEditOrder()">${this.t('แก้รายการ')}</button>
+                <button class="cfk-btn cfk-btn-ghost ${cam ? 'cfk-btn-grow' : ''}"
                         onclick="CFKiosk.qrTimeout()">${this.t('แจ้งพนักงาน')}</button>
                 ${cam ? '' : `<button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.qrPaid()">
                     ${CFKioskArt.icon('check')} ${this.canQr() ? this.t('โอนแล้ว') : this.t('จำลองว่าชำระแล้ว')}
@@ -1411,7 +1417,7 @@ const CFKiosk = {
             this._qrLeft--;
             const el = document.getElementById('cfkLeft');
             if (el) el.textContent = Math.max(0, this._qrLeft);
-            if (this._qrLeft <= 0) { clearInterval(this._qr); this.qrTimeout(); }
+            if (this._qrLeft <= 0) { clearInterval(this._qr); this.qrTimeout(null); }
         }, 1000);
     },
 
@@ -1619,7 +1625,65 @@ const CFKiosk = {
         }
     },
 
-    async qrTimeout() {
+    /**
+     * กลับไปแก้รายการ — ยกเลิกบิลที่ยังไม่ได้จ่าย แล้วคืนของเข้าตะกร้า
+     * ถามก่อนเสมอ: ถ้าโอนไปแล้วแต่ยกเลิก เงินจะเข้าบิลที่ไม่มีอยู่
+     * (เซิร์ฟเวอร์ปฏิเสธเองถ้ามีสลิป หรือ Beam ยืนยันว่าจ่ายแล้ว — /api/orders/:id/kiosk-cancel)
+     */
+    askEditOrder() {
+        this.stage.insertAdjacentHTML('beforeend', `
+        <div class="cfk-sheet" id="cfkSheet">
+            <div class="cfk-sheet-box">
+                <div class="cfk-sheet-body">
+                    <b>${this.t('ยังไม่ได้ชำระเงินใช่ไหม?')}</b>
+                    <p>${this.t('ออเดอร์นี้และ QR จะถูกยกเลิก แล้วกลับไปแก้รายการในตะกร้า')}</p>
+                    <p>${this.t('ถ้าชำระไปแล้ว อย่ากดยกเลิก กรุณาแจ้งพนักงาน')}</p>
+                </div>
+                <div class="cfk-actionbar">
+                    <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.closeSheet()">${this.t('ไม่ยกเลิก')}</button>
+                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.editOrder()">${this.t('ยังไม่ชำระ · แก้รายการ')}</button>
+                </div>
+            </div>
+        </div>`);
+    },
+
+    async editOrder() {
+        if (this._submitting) return;
+        this._submitting = true;
+        this.closeSheet();
+        this.setBusy(true, this.t('กำลังยกเลิกออเดอร์…'));
+        try {
+            const id = this.state.orderId;
+            try {
+                if (typeof CFApi !== 'undefined' && window.CF_BACKEND === 'api') {
+                    await CFApi.post('/api/orders/' + encodeURIComponent(id) + '/kiosk-cancel', {});
+                }
+            } catch (err) {
+                this.toast(err.message || this.t('แก้รายการไม่ได้ กรุณาแจ้งพนักงาน'));
+                return;
+            }
+            clearInterval(this._qr);
+            clearInterval(this._chargeT);
+            this.camStop();
+            const saved = this._orderCart && this._orderCart.orderId === id ? this._orderCart.cart : [];
+            this._orderCart = null;
+            this.state.orderId = null;
+            this.state.charge = null;
+            this.state.cart = saved;
+            this.state.stack = [];
+            this.go(saved.length ? 'cart' : 'menu');
+        } finally {
+            this._submitting = false;
+            this.setBusy(false);
+        }
+    },
+
+    /**
+     * ส่งออเดอร์ให้พนักงานตรวจ
+     *   reason  ลูกค้าเรียกพนักงาน → แคชเชียร์ขึ้นแถบเตือนค้าง + เหตุผล (/call-staff)
+     *           null = QR หมดเวลาแล้วไม่มีใครแตะ — เข้าคิวตรวจเฉย ๆ ไม่ปลุกแคชเชียร์
+     */
+    async qrTimeout(reason = 'ลูกค้ากดแจ้งพนักงาน') {
         if (this._submitting || this._camBusy) return;
         this._submitting = true;
         clearInterval(this._qr);
@@ -1636,7 +1700,11 @@ const CFKiosk = {
             // ต้องรอตัวแรกให้เสร็จก่อน — สองคำสั่งนี้เป็นลำดับ ไม่ใช่ขนาน
             await CFOrders.transition(id, 'PAYMENT_REVIEW',
                 { byId: 'SYSTEM', device: this.state.deviceId,
-                  reason: 'ลูกค้ากดแจ้งพนักงานจากคีออสก์' });
+                  reason: reason || 'QR หมดเวลา ไม่มีคนตอบที่หน้าคีออสก์' });
+            if (reason) {
+                // เตือนไม่ติดก็ยังไปต่อ — ออเดอร์อยู่ในคิวรอตรวจของแคชเชียร์แล้ว
+                await CFApi.post('/api/orders/' + encodeURIComponent(id) + '/call-staff', { reason }).catch(() => {});
+            }
             this.go('done', { kind: 'TIMEOUT' });
         } finally {
             this._submitting = false;

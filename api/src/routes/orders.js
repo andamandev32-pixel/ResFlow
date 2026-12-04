@@ -83,10 +83,13 @@ async function ruleData(c, branchId) {
           WHERE g.branch_id = $1`, [branchId])).rows;
     const r = (await c.query('SELECT * FROM modifier_rule WHERE branch_id = $1', [branchId])).rows;
     return {
-        modifierGroups: g.map((x) => ({ id: x.id, nameTh: x.name_th, nameEn: x.name_en || '', type: x.type, required: x.required })),
+        // maxSelect ต้องมาด้วย — ไม่งั้นตัวตรวจไม่เห็นเพดาน ยิง API ตรงก็เลือกท็อปปิ้งได้ไม่จำกัด
+        // active ต้องมาด้วย — ตัวตรวจกฎตัดกลุ่ม/ตัวเลือกที่ปิดใช้งาน ยิง API ตรงก็สั่งของที่ปิดไม่ได้
+        modifierGroups: g.map((x) => ({ id: x.id, nameTh: x.name_th, nameEn: x.name_en || '', type: x.type, required: x.required,
+            maxSelect: x.max_select == null ? null : Number(x.max_select), sort: x.sort, active: x.active })),
         modifierOptions: o.map((x) => ({
             id: x.id, groupId: x.group_id, nameTh: x.name_th, nameEn: x.name_en || '', shortLabel: x.short_label,
-            priceDelta: Number(x.price_delta), isDefault: x.is_default, sort: x.sort })),
+            priceDelta: Number(x.price_delta), isDefault: x.is_default, sort: x.sort, active: x.active })),
         modifierRules: r.map((x) => ({
             id: x.id, serveType: x.serve_type, categoryId: x.category_id,
             groupId: x.group_id, sort: x.sort })),
@@ -120,9 +123,10 @@ async function priceCart(c, branchId, cart) {
     let subtotal = 0;
     for (const [i, l] of cart.entries()) {
         const pr = await c.query(
-            `SELECT p.*, COALESCE(pp.prices, '{}'::jsonb) AS prices
+            `SELECT p.*, COALESCE(pp.prices, '{}'::jsonb) AS prices, pp.costs
                FROM product p
-               LEFT JOIN LATERAL (SELECT jsonb_object_agg(serve_type, price) AS prices
+               LEFT JOIN LATERAL (SELECT jsonb_object_agg(serve_type, price) AS prices,
+                                         jsonb_object_agg(serve_type, cost) FILTER (WHERE cost IS NOT NULL) AS costs
                                     FROM product_price WHERE product_id = p.id) pp ON true
               WHERE p.id = $1 AND p.branch_id = $2 AND p.deleted_at IS NULL`,
             [l.productId, branchId]);
@@ -170,12 +174,58 @@ async function priceCart(c, branchId, cart) {
         const unitPrice = unitBase + modRows.reduce((s, m) => s + m.priceDelta, 0);
         subtotal += unitPrice * qty;
 
+        // ต้นทุน ณ วันที่ขาย (ไม่รวมท็อปปิ้ง) — แก้ต้นทุนทีหลัง กำไรย้อนหลังไม่เปลี่ยน · ไม่มี = null (ไม่เดากำไร)
+        const unitCost = row.costs && row.costs[l.serveType] != null ? Number(row.costs[l.serveType]) : null;
         lines.push({
             lineNo: i + 1, productId: row.id, nameSnapshot: row.name_th,
-            serveType: l.serveType, qty, unitPrice, station: row.station, mods: modRows,
+            serveType: l.serveType, qty, unitPrice, station: row.station, mods: modRows, unitCost,
         });
     }
     return { lines, subtotal };
+}
+
+/**
+ * ตัดสต็อกของสินค้าที่ "นับจำนวน" (stock_qty ไม่ใช่ NULL) — เรียกหลัง priceCart ในทรานแซกชันเดียวกับที่สร้างบิล/รอบ
+ * ล็อกเฉพาะแถวที่นับสต็อก เรียงตาม id (สองบิลล็อกลำดับเดียวกัน ไม่ deadlock) · ไม่พอ = 409 ทั้งใบ
+ * เหลือ 0 ตั้ง "หมดวันนี้" ให้เอง (คีออสก์เห็นหลัง refresh) · NULL = ไม่นับ ไม่ทำอะไร
+ */
+async function reserveStock(c, branchId, lines) {
+    const need = {};
+    lines.forEach((l) => { need[l.productId] = (need[l.productId] || 0) + l.qty; });
+    const stocked = (await c.query(
+        `SELECT id, name_th, stock_qty FROM product
+          WHERE id = ANY($1) AND branch_id = $2 AND stock_qty IS NOT NULL ORDER BY id FOR UPDATE`,
+        [Object.keys(need), branchId])).rows;
+    for (const s of stocked) {
+        if (s.stock_qty < need[s.id]) {
+            throw new ApiError(409, s.stock_qty > 0
+                ? `"${s.name_th}" เหลือ ${s.stock_qty} ที่` : `"${s.name_th}" หมดแล้ว`);
+        }
+    }
+    for (const s of stocked) {
+        await c.query(
+            `UPDATE product SET stock_qty = stock_qty - $2, sold_out = sold_out OR stock_qty - $2 = 0,
+                    updated_at = now() WHERE id = $1`, [s.id, need[s.id]]);
+        await touch(c, branchId, 'products', s.id, 'update');
+    }
+}
+
+/** คืนสต็อกของบิลที่ยกเลิกก่อนเข้าครัว — "หมด" ที่ระบบตั้งเอง (สต็อกเป็น 0) ปลดให้ด้วย ที่ผู้จัดการกดเองไม่แตะ */
+async function restockOrder(c, branchId, orderId) {
+    const back = (await c.query(
+        `SELECT i.product_id, sum(i.qty)::int AS n FROM order_item i
+           JOIN product p ON p.id = i.product_id AND p.stock_qty IS NOT NULL
+          WHERE i.order_id = $1 AND i.item_status <> 'VOID'
+          GROUP BY i.product_id ORDER BY i.product_id`, [orderId])).rows;
+    if (!back.length) return;
+    await c.query('SELECT 1 FROM product WHERE id = ANY($1) ORDER BY id FOR UPDATE',
+        [back.map((b) => b.product_id)]);
+    for (const b of back) {
+        await c.query(
+            `UPDATE product SET sold_out = CASE WHEN stock_qty = 0 THEN false ELSE sold_out END,
+                    stock_qty = stock_qty + $2, updated_at = now() WHERE id = $1`, [b.product_id, b.n]);
+        await touch(c, branchId, 'products', b.product_id, 'update');
+    }
 }
 
 /** ออกเลขออเดอร์แบบ atomic — บิลจ่ายก่อนกับบิลเปิดโต๊ะใช้ลำดับเดียวกัน */
@@ -240,6 +290,7 @@ async function createOrder(c, branchId, input, ctx) {
         throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบตะกร้าอีกครั้ง',
             { serverTotal: subtotal });
     }
+    await reserveStock(c, branchId, lines);
 
     const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
 
@@ -261,10 +312,10 @@ async function createOrder(c, branchId, input, ctx) {
         const itemId = `${orderId}-I${l.lineNo}`;
         await c.query(
             `INSERT INTO order_item (id, order_id, line_no, product_id, name_snapshot,
-                                     serve_type, qty, unit_price, station, item_status)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT')`,
+                                     serve_type, qty, unit_price, station, item_status, unit_cost)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'DRAFT',$10)`,
             [itemId, orderId, l.lineNo, l.productId, l.nameSnapshot, l.serveType,
-             l.qty, l.unitPrice, l.station]);
+             l.qty, l.unitPrice, l.station, l.unitCost]);
         for (const [j, m] of l.mods.entries()) {
             await c.query(
                 `INSERT INTO order_item_modifier (order_item_id, sort, group_id, option_id,
@@ -347,6 +398,15 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
 
     /* ── ผลพลอยได้ที่ต้องอยู่ในทรานแซกชันเดียวกัน ── */
 
+    // ออกจากขั้นรอตรวจ = คนตัดสินแล้ว — บันทึกคู่กับผลที่ระบบอ่านจากสลิป ใช้วัดความแม่น (slip-accuracy)
+    // เฉพาะสลิปใบล่าสุด · ระบบปิดบิลเอง (SYSTEM — เช่น Beam ยืนยัน) ไม่ใช่คนตัดสิน จึงไม่บันทึก
+    if (o.status === 'PAYMENT_REVIEW' && ['PAID', 'PAYMENT_FAILED', 'CANCELLED'].includes(newStatus) &&
+        ctx.actorKind !== 'SYSTEM') {
+        await c.query(
+            `UPDATE payment_slip SET review_outcome = $2, reviewed_by = $3, reviewed_at = now()
+              WHERE id = (SELECT max(id) FROM payment_slip WHERE order_id = $1)`,
+            [orderId, newStatus === 'PAID' ? 'CONFIRMED' : 'REJECTED', ctx.actorUserId || null]);
+    }
     if (newStatus === 'WAITING_CASH' || newStatus === 'WAITING_PAYMENT') {
         await c.query('UPDATE cf_order SET payment_method = $2 WHERE id = $1',
             [orderId, newStatus === 'WAITING_CASH' ? 'CASH' : 'QR']);
@@ -376,6 +436,12 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
     // บิลเปิดโต๊ะจบแล้ว (จ่ายครบ / ยกเลิก) → ปิดโต๊ะ และเปลี่ยน QR ของโต๊ะ
     if (openTable && ['COMPLETED', 'CANCELLED', 'VOIDED'].includes(newStatus)) {
         await closeSession(c, orderId);
+    }
+
+    // คืนสต็อก — เฉพาะบิลจ่ายก่อนที่ยกเลิกก่อนเข้าครัว (ของยังไม่ถูกทำ) · บิลเปิดโต๊ะส่งเข้าครัวทุกรอบทันที ไม่คืน
+    // ต้องอ่านรายการก่อนบรรทัดข้างล่างตั้ง VOID
+    if (['CANCELLED', 'VOIDED'].includes(newStatus) && !openTable && !o.sent_at) {
+        await restockOrder(c, branchId, orderId);
     }
 
     // ยกเลิก / คืนเงิน → เอารายการออกจากบอร์ดครัว
@@ -582,7 +648,8 @@ async function queueKitchenSlip(c, branchId, order, station, roundNo) {
         if (!items.length) return null;
 
         const label = (CF_STATIONS[station] && CF_STATIONS[station].label) || station;
-        const doc = kitchenSlip({ order, items, station, stationLabel: label, width, roundNo });
+        const doc = kitchenSlip({ order, items, station, stationLabel: label, width, roundNo,
+                                  dots: printer && printer.print_dots });
         const payload = escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height });
 
         return await enqueue(c, branchId, {
@@ -828,7 +895,8 @@ function registerOrders(app, { pool, tx, query, branchId }) {
 
             const doc = receipt({
                 order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
-                cashier: cashier ? cashier.name_th : null,
+                cashier: cashier ? cashier.name_th : null, dots: printer && printer.print_dots,
+                settings: await settingsOf(c, branchId()),
             });
             const payload = escpos.document({
                 bitmap: doc.bitmap, width: doc.width, height: doc.height,
@@ -892,4 +960,5 @@ function registerOrders(app, { pool, tx, query, branchId }) {
 module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
                    audit, touch, ApiError, businessDate, settingsOf, branchCode,
-                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid };
+                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid,
+                   reserveStock, restockOrder };

@@ -28,7 +28,7 @@
             '<div style="font-size:22px;font-weight:700;color:#23282D;margin-bottom:10px">' + msg + '</div>' +
             '<div style="font-size:15px;color:#6B7280;line-height:1.7">' + (detail || '') + '</div>' +
             '<button style="margin-top:20px;min-height:48px;padding:0 28px;border-radius:10px;border:0;' +
-            'background:#06C755;color:#fff;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer" ' +
+            'background:#D7210B;color:#fff;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer" ' +
             'onclick="location.reload()">ลองใหม่</button></div>';
         document.body.appendChild(el);
     }
@@ -60,6 +60,13 @@
 
             readyPromise.catch((err) => {
                 if (err && err.message === 'redirecting') return;   // กำลังเด้งไปหน้าอื่น
+                // session ในเบราว์เซอร์ค้างอยู่แต่เซิร์ฟเวอร์ไม่รู้จักแล้ว (หมดอายุ/รีเซ็ตฐาน)
+                // → ล้างของเก่าแล้วกลับไปล็อกอิน ไม่งั้นหน้าล็อกอินเด้งเข้า dashboard วนกับหน้า error
+                if (err && err.status === 401 && window.CFAuth && CFAuth.isLoggedIn()) {
+                    try { localStorage.removeItem('resflow.session.v1'); } catch (e) { /* ไม่เป็นไร */ }
+                    location.replace('login.html');
+                    return;
+                }
                 failed = err;
                 const offline = err && err.offline;
                 const show = () => showFatal(

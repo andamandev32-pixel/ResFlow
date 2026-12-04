@@ -175,6 +175,16 @@
         'ยืนยันการชำระไม่สำเร็จ': 'Could not confirm payment',
         'กำลังแจ้งพนักงาน…': 'Calling staff…',
 
+        /* ── กลับไปแก้รายการที่หน้าชำระ (migration 011) ── */
+        'แก้รายการ': 'Edit order',
+        'ยังไม่ได้ชำระเงินใช่ไหม?': 'Have you not paid yet?',
+        'ออเดอร์นี้และ QR จะถูกยกเลิก แล้วกลับไปแก้รายการในตะกร้า': 'This order and QR will be cancelled and you will return to your cart',
+        'ถ้าชำระไปแล้ว อย่ากดยกเลิก กรุณาแจ้งพนักงาน': 'If you have already paid, do not cancel — please call our staff',
+        'ไม่ยกเลิก': 'Keep order',
+        'ยังไม่ชำระ · แก้รายการ': 'Not paid · edit order',
+        'กำลังยกเลิกออเดอร์…': 'Cancelling the order…',
+        'แก้รายการไม่ได้ กรุณาแจ้งพนักงาน': 'Cannot edit — please call our staff',
+
         /* ── จบ ── */
         'กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์': 'Please pay ฿{amt} at the counter',
         'ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข': 'Sent to the kitchen — please wait for your number',

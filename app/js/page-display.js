@@ -11,7 +11,11 @@
  */
 const DisplayPage = {
 
-    state: { preparing: [], ready: [], highlights: [], shopName: '', hi: 0, lastReady: null },
+    state: { preparing: [], ready: [], highlights: [], shopName: '', hi: 0, lastReady: null,
+             display: { theme: 'light', highlights: true, highlightSec: 7, sound: true, ticker: '' } },
+
+    // ค่าเริ่มต้นเท่าค่าตั้งใน shared/rf-settings.js — ใช้จนกว่าเซิร์ฟเวอร์จะตอบ
+    DEFAULT_DISPLAY: { theme: 'light', highlights: true, highlightSec: 7, sound: true, ticker: '' },
 
     POLL_MS: 4000,          // สำรองเมื่อ SSE หลุด
     HILIGHT_MS: 7000,       // เปลี่ยนเมนูแนะนำ
@@ -47,13 +51,7 @@ const DisplayPage = {
         clearInterval(this._poll);
         this._poll = setInterval(() => this.refresh().catch(() => {}), this.POLL_MS);
 
-        clearInterval(this._rotate);
-        this._rotate = setInterval(() => {
-            if (this.state.highlights.length > 1) {
-                this.state.hi = (this.state.hi + 1) % this.state.highlights.length;
-                this.renderHighlight();
-            }
-        }, this.HILIGHT_MS);
+        this.restartRotate();
 
         // เมนูแนะนำเปลี่ยนไม่บ่อย ดึงชั่วโมงละครั้งพอ
         clearInterval(this._hiTimer);
@@ -68,9 +66,54 @@ const DisplayPage = {
         this._beat = setInterval(() => CFApi.heartbeat().catch(() => {}), 20000);
     },
 
+    /** สลับเมนูแนะนำทุก N วินาทีตามค่าตั้ง — เรียกใหม่เมื่อค่าเปลี่ยน */
+    restartRotate() {
+        clearInterval(this._rotate);
+        const ms = (this.state.display.highlightSec || 7) * 1000;
+        this._rotateMs = ms;
+        this._rotate = setInterval(() => {
+            if (this.state.display.highlights && this.state.highlights.length > 1) {
+                this.state.hi = (this.state.hi + 1) % this.state.highlights.length;
+                this.renderHighlight();
+            }
+        }, ms);
+    },
+
+    /** ใช้ค่าตั้งของจอ: โทนสี · ข้อความวิ่ง · ช่วงสลับเมนู — คืน true ถ้าต้องวาดโครงใหม่ */
+    applyDisplay(cfg) {
+        const prev = this.state.display || this.DEFAULT_DISPLAY;
+        const next = Object.assign({}, this.DEFAULT_DISPLAY, cfg || {});
+        this.state.display = next;
+        document.body.classList.toggle('cfd-dark', next.theme === 'dark');
+        this.renderTicker();
+        if (next.highlightSec * 1000 !== this._rotateMs && this._rotate) this.restartRotate();
+        return prev.highlights !== next.highlights || prev.sound !== next.sound;
+    },
+
+    /** ข้อความวิ่ง — อยู่นอก #cfdStage เพื่อไม่ให้ถูกวาดใหม่ทุกครั้งที่คิวเปลี่ยน (ไม่งั้นแอนิเมชันเริ่มใหม่) */
+    renderTicker() {
+        const text = (this.state.display.ticker || '').trim();
+        if (text === this._tickerText) return;
+        this._tickerText = text;
+        let el = document.getElementById('cfdTicker');
+        document.body.classList.toggle('cfd-has-ticker', !!text);
+        if (!text) { if (el) el.remove(); return; }
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'cfdTicker';
+            el.className = 'cfd-ticker';
+            document.body.appendChild(el);
+        }
+        // ความเร็วคงที่ตามความยาวข้อความ ไม่ว่าจะสั้นหรือยาว
+        const sec = Math.max(12, Math.round(text.length * 0.35) + 10);
+        el.innerHTML = '<span class="cfd-ticker-text" style="animation-duration:' + sec + 's">' +
+            this.esc(text) + '</span>';
+    },
+
     async refresh() {
         const d = await CFApi.get('/api/display');
         const prevReady = new Set(this.state.ready.map((x) => x.orderNo));
+        this.applyDisplay(d.display);
 
         this.state.shopName = d.shopName;
         this.state.voice = d.voice || null;
@@ -79,11 +122,23 @@ const DisplayPage = {
 
         // คิวที่เพิ่งย้ายมาอยู่ "พร้อมรับ" — ต้องสะดุดตาและมีเสียงเรียก (§22, §31)
         const fresh = d.ready.filter((x) => !prevReady.has(x.orderNo));
+        // เรียกซ้ำ (แคชเชียร์กด "เรียกซ้ำ") — recallAt ใหม่กว่าที่จอเคยเห็น = เรียกอีกรอบ · เปิดจอครั้งแรกจำค่าไว้เฉย ๆ
+        this._recalls = this._recalls || {};
+        const recalled = d.ready.filter((x) => x.recallAt && this._recalls[x.orderNo] !== x.recallAt &&
+                                               prevReady.has(x.orderNo));
+        d.ready.forEach((x) => { this._recalls[x.orderNo] = x.recallAt || null; });
         this.render();
         if (fresh.length && this._booted) {
             fresh.forEach((x) => this.flash(x.orderNo));
             this.ding();
             this.callOut(fresh.map((x) => x.orderNo));
+        }
+        if (recalled.length && this._booted) {
+            recalled.forEach((x) => this.flash(x.orderNo));
+            // กริ่งสองรอบ — ต่างจากเรียกครั้งแรก คนที่ยังไม่มาจะรู้ว่าเรียกซ้ำ แล้วเรียกเสียงพูดอีกรอบ
+            this.ding();
+            setTimeout(() => this.ding(), 1100);
+            this.callOut(recalled.map((x) => x.orderNo));
         }
         this._booted = true;
     },
@@ -110,6 +165,7 @@ const DisplayPage = {
      */
     ding() {
         const ctx = this._audio;
+        if (!this.state.display.sound) return;       // ปิดเสียงเรียกคิวจากหน้าตั้งค่า
         if (!ctx || ctx.state !== 'running') return;
         const now = ctx.currentTime;
         [880, 660].forEach((freq, i) => {
@@ -133,7 +189,7 @@ const DisplayPage = {
      */
     callOut(nos) {
         const v = this.state.voice;
-        if (!window.RFVoice || !v || !v.enabled) return;
+        if (!window.RFVoice || !v || !v.enabled || !this.state.display.sound) return;
         // ไม่ต้องรอปุ่ม "เปิดเสียง" — Chrome ที่เปิดด้วย --autoplay-policy=no-user-gesture-required เล่นได้เลย
         // ไม่มีแฟล็กและยังไม่มีคนกด เบราว์เซอร์จะปฏิเสธเงียบ ๆ (ไม่พัง)
         const langs = v.callLangs === 'EN' ? ['en'] : v.callLangs === 'TH' ? ['th'] : ['th', 'en'];
@@ -170,7 +226,8 @@ const DisplayPage = {
 
     render() {
         const s = this.state;
-        const soundOn = this._audio && this._audio.state === 'running';
+        const soundOn = (this._audio && this._audio.state === 'running') || !s.display.sound;
+        const showAd = s.display.highlights;
 
         const col = (title, list, cls) => `
             <section class="cfd-col ${cls}">
@@ -191,17 +248,18 @@ const DisplayPage = {
                 <div class="cfd-brand">${this.esc(s.shopName)}</div>
                 <div class="cfd-right">
                     ${soundOn ? '' : `<button class="cfd-sound" onclick="DisplayPage.enableSound()">
-                        🔔 เปิดเสียงเรียกคิว</button>`}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                        เปิดเสียงเรียกคิว</button>`}
                     <div class="cfd-clock" id="cfdClock"></div>
                 </div>
             </header>
 
-            <div class="cfd-body">
+            <div class="cfd-body${showAd ? '' : ' is-full'}">
                 <div class="cfd-queue">
                     ${col('กำลังจัดเตรียม', s.preparing, 'is-prep')}
                     ${col('พร้อมรับที่เคาน์เตอร์', s.ready, 'is-ready')}
                 </div>
-                <aside class="cfd-ad" id="cfdAd"></aside>
+                ${showAd ? '<aside class="cfd-ad" id="cfdAd"></aside>' : ''}
             </div>
 
             <div class="cfd-offline-bar">การเชื่อมต่อขัดข้อง — ข้อมูลอาจไม่เป็นปัจจุบัน</div>`;
@@ -235,7 +293,7 @@ const DisplayPage = {
             <div class="cfd-ad-media">
                 ${it.imageUrl
                     ? `<img src="${this.esc(it.imageUrl)}" alt="">`
-                    : '<div class="cfd-ad-noimg">☕</div>'}
+                    : '<div class="cfd-ad-noimg"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg></div>'}
             </div>
             <div class="cfd-ad-name">${this.esc(it.nameTh)}</div>
             ${it.nameEn ? `<div class="cfd-ad-en">${this.esc(it.nameEn)}</div>` : ''}

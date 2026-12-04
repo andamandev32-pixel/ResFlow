@@ -53,7 +53,7 @@
             const cats = (D().categories || []).filter((c) => c.active !== false);
             if (!st.cat && cats.length) st.cat = cats[0].id;
             const list = products().filter((p) => (st.q
-                ? (p.nameTh + ' ' + (p.nameEn || '')).toLowerCase().includes(st.q.toLowerCase())
+                ? (p.nameTh + ' ' + (p.nameEn || '') + ' ' + (p.code || '') + ' ' + (p.shortName || '')).toLowerCase().includes(st.q.trim().toLowerCase())
                 : p.categoryId === st.cat));
 
             opts.host.innerHTML = `
@@ -63,10 +63,22 @@
                         ${cats.map((c) => `<button type="button" class="rf-op-cat ${c.id === st.cat && !st.q ? 'is-on' : ''}"
                             data-act="cat" data-id="${esc(c.id)}">${esc(nm(c))}</button>`).join('')}
                     </div>
-                    <input class="rf-op-search" type="search" placeholder="${esc(T('ค้นหาเมนู'))}" value="${esc(st.q)}" data-act="q">
+                    ${opts.rich ? `<div class="rf-op-searchbox"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <input class="rf-op-search" type="text" placeholder="${esc(T('ค้นหาเมนู'))}" value="${esc(st.q)}" data-act="q">
+                        ${st.q ? `<button type="button" class="rf-op-clearq" data-act="clearq" aria-label="ล้างคำค้น"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`
+                    : `<input class="rf-op-search" type="search" placeholder="${esc(T('ค้นหาเมนู'))}" value="${esc(st.q)}" data-act="q">`}
                     <div class="rf-op-grid">
                         ${list.length ? list.map((p) => {
                             const out = p.soldOut;
+                            if (opts.rich) {
+                                const ci = Math.max(0, cats.findIndex((c) => c.id === p.categoryId));
+                                return `<button type="button" class="rf-op-item is-rich tint-${ci % 6} ${out ? 'is-out' : ''}" data-act="pick" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
+                                    <span class="rf-op-item-pic">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" loading="lazy">` : `<b>${esc(nm(p).slice(0, 1))}</b>`}
+                                        ${out ? `<em class="rf-op-out">${T('หมด')}</em>` : ''}</span>
+                                    <span class="rf-op-item-name">${esc(nm(p))}</span>
+                                    <span class="rf-op-item-sub">฿${money(CFPricing.minPriceOf(p))}</span>
+                                </button>`;
+                            }
                             return `<button type="button" class="rf-op-item" data-act="pick" data-id="${esc(p.id)}" ${out ? 'disabled' : ''}>
                                 <span class="rf-op-item-name">${esc(nm(p))}</span>
                                 <span class="rf-op-item-sub">${out ? T('หมด') : '฿' + money(CFPricing.minPriceOf(p))}</span>
@@ -75,11 +87,34 @@
                     </div>
                 </section>
                 <aside class="rf-op-cart">
-                    <div class="rf-op-cart-head">${T('รายการที่จะสั่ง')} <span>${T('{n} ชิ้น', { n: st.cart.reduce((s, l) => s + l.qty, 0) })}</span></div>
+                    <div class="rf-op-cart-head">${T('รายการที่จะสั่ง')} <span>${T('{n} ชิ้น', { n: st.cart.reduce((s, l) => s + l.qty, 0) })}</span>
+                        ${opts.rich && st.cart.length ? `<button type="button" class="rf-op-clear" data-act="clear">ล้างรายการ</button>` : ''}</div>
+                    ${opts.headHtml ? `<div class="rf-op-headx">${opts.headHtml()}</div>` : ''}
                     <div class="rf-op-lines">
                         ${st.cart.length ? st.cart.map((l, i) => {
                             const p = prod(l.productId) || {};
                             const mods = l.mods.map(modName).join(' · ');
+                            if (opts.rich) {
+                                return `<div class="rf-op-line is-rich">
+                                    <span class="rf-op-line-pic">${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : `<b>${esc(nm(p).slice(0, 1))}</b>`}</span>
+                                    <div class="rf-op-line-body">
+                                        <div class="rf-op-line-top">
+                                            <b class="rf-op-line-name">${esc(nm(p))}${serveName(l.serveType) ? ` <i>${esc(serveName(l.serveType))}</i>` : ''}</b>
+                                            <span class="rf-op-line-price">฿${money(lineTotal(l))}</span>
+                                        </div>
+                                        ${l.mods.length ? `<div class="rf-op-line-mods">${l.mods.map((m) => `<span>${esc(lang() === 'en' ? modName(m) : m.label)}</span>`).join('')}</div>` : ''}
+                                        <div class="rf-op-line-ctl">
+                                            <div class="rf-op-qty">
+                                                <button type="button" data-act="dec" data-i="${i}" aria-label="${T('ลดจำนวน')}">−</button>
+                                                <span>${l.qty}</span>
+                                                <button type="button" data-act="inc" data-i="${i}" aria-label="${T('เพิ่มจำนวน')}">+</button>
+                                            </div>
+                                            <span class="rf-op-line-unit">฿${money(lineTotal(l) / l.qty)} / ที่</span>
+                                            <button type="button" class="rf-op-del" data-act="del" data-i="${i}" aria-label="ลบรายการ"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
+                                        </div>
+                                    </div>
+                                </div>`;
+                            }
                             return `<div class="rf-op-line">
                                 <div class="rf-op-line-main">
                                     <b>${esc(nm(p))}${serveName(l.serveType) ? ' (' + esc(serveName(l.serveType)) + ')' : ''}</b>
@@ -130,9 +165,13 @@
             return `
             <div class="rf-op-sheet" role="dialog" aria-modal="true" aria-label="${esc(nm(p))}">
                 <div class="rf-op-sheet-card">
-                    <div class="rf-op-sheet-head">
-                        <div><b>${esc(nm(p))}</b>${p.nameEn ? `<small>${esc(lang() === 'en' ? p.nameTh : p.nameEn)}</small>` : ''}</div>
-                        <button type="button" class="rf-op-x" data-act="close" aria-label="${T('ปิด')}">${T('ปิด')}</button>
+                    <div class="rf-op-sheet-head ${opts.rich ? 'is-rich' : ''}">
+                        ${opts.rich && p.imageUrl ? `<img class="rf-op-sheet-img" src="${esc(p.imageUrl)}" alt="">` : ''}
+                        <div class="rf-op-sheet-title"><b>${esc(nm(p))}</b>${p.nameEn ? `<small>${esc(lang() === 'en' ? p.nameTh : p.nameEn)}</small>` : ''}
+                            ${opts.rich ? `<span class="rf-op-sheet-price">฿${money(CFPricing.priceOf(p, s.serveType) || CFPricing.minPriceOf(p))}</span>` : ''}</div>
+                        <button type="button" class="rf-op-x ${opts.rich ? 'is-icon' : ''}" data-act="close" aria-label="${T('ปิด')}" title="${T('ปิด')}">${opts.rich
+                            ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+                            : T('ปิด')}</button>
                     </div>
                     <div class="rf-op-sheet-body">
                         ${serves.length > 1 ? `<div class="rf-op-group"><div class="rf-op-group-name">${T('แบบ')}</div>
@@ -149,18 +188,26 @@
                                     data-act="opt" data-g="${esc(g.id)}" data-id="${esc(o.id)}" data-multi="${g.type === 'MULTI' ? 1 : 0}">
                                     ${esc(nm(o))}${o.priceDelta ? ` +฿${money(o.priceDelta)}` : ''}</button>`;
                             }).join('')}</div></div>`).join('')}
-                        <div class="rf-op-group rf-op-group-qty"><div class="rf-op-group-name">${T('จำนวน')}</div>
-                            <div class="rf-op-qty is-big">
-                                <button type="button" data-act="sdec" aria-label="${T('ลดจำนวน')}">−</button><span>${s.qty}</span>
-                                <button type="button" data-act="sinc" aria-label="${T('เพิ่มจำนวน')}">+</button></div></div>
+                        ${opts.rich ? '' : qtyHtml()}
                     </div>
-                    <div class="rf-op-sheet-foot">
+                    <div class="rf-op-sheet-foot ${opts.rich ? 'is-rich' : ''}">
                         ${problem ? `<div class="rf-op-msg">${esc(problem)}</div>` : ''}
-                        <button type="button" class="rf-op-submit" data-act="add" ${problems.length ? 'disabled' : ''}>
-                            ${T('เพิ่มลงรายการ · ฿{amt}', { amt: money(price) })}</button>
+                        ${opts.rich ? `<div class="rf-op-foot-row">${qtyBtns()}
+                            <button type="button" class="rf-op-submit" data-act="add" ${problems.length ? 'disabled' : ''}>
+                                ${T('เพิ่มลงรายการ · ฿{amt}', { amt: money(price) })}</button></div>`
+                        : `<button type="button" class="rf-op-submit" data-act="add" ${problems.length ? 'disabled' : ''}>
+                            ${T('เพิ่มลงรายการ · ฿{amt}', { amt: money(price) })}</button>`}
                     </div>
                 </div>
             </div>`;
+        }
+        function qtyBtns() {
+            return `<div class="rf-op-qty is-big">
+                <button type="button" data-act="sdec" aria-label="${T('ลดจำนวน')}">−</button><span>${st.sheet.qty}</span>
+                <button type="button" data-act="sinc" aria-label="${T('เพิ่มจำนวน')}">+</button></div>`;
+        }
+        function qtyHtml() {
+            return `<div class="rf-op-group rf-op-group-qty"><div class="rf-op-group-name">${T('จำนวน')}</div>${qtyBtns()}</div>`;
         }
         function toggleOpt(groupId, optionId, multi) {
             const s = st.sheet;
@@ -232,6 +279,9 @@
                 render();
             }
             else if (a === 'submit') submit();
+            else if (a === 'clearq') { st.q = ''; render(); const el = opts.host.querySelector('.rf-op-search'); if (el) el.focus(); }
+            else if (a === 'clear') { st.cart = []; render(); }
+            else if (a === 'del') { st.cart.splice(+b.dataset.i, 1); render(); }
         });
         opts.host.addEventListener('input', (ev) => {
             if (ev.target.dataset.act !== 'q') return;

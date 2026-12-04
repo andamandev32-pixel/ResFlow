@@ -36,6 +36,14 @@
     const bool = (v) => (typeof v === 'boolean') ? null : 'ต้องเป็นเปิด/ปิด';
     const str = (max) => (v) => (typeof v === 'string' && v.length <= max) ? null : `ต้องเป็นข้อความไม่เกิน ${max} ตัวอักษร`;
 
+    /* เมนูบน/กลุ่มหน้าร้าน/รายงาน — แต่ละรายการ { key, hidden? } */
+    const menuLayoutCheck = (v) => {
+        const okList = (l) => Array.isArray(l) && l.length <= 40 && l.every((x) => x && typeof x.key === 'string'
+            && x.key.length <= 60 && (x.hidden === undefined || typeof x.hidden === 'boolean'));
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return 'รูปแบบไม่ถูกต้อง';
+        return ['nav', 'ops', 'reports'].every((k) => v[k] === undefined || okList(v[k])) ? null : 'รูปแบบไม่ถูกต้อง';
+    };
+
     /**
      * ทะเบียน — label ใช้แสดงในหน้าตั้งค่าและข้อความผิดพลาด
      * layers คือชั้นที่ "ตั้งค่าได้" · ชั้น HQ ล็อกได้ทุกคีย์ที่ HQ ตั้งได้
@@ -81,6 +89,18 @@
         closingWidth:         { label: 'ขนาดรายงานปิดรอบ', def: '80mm', check: oneOf('58mm', '80mm', 'A4'), layers: HQ_BRANCH },
 
         /* ── แบรนด์ ── */
+        shopPhone:            { label: 'เบอร์โทรร้าน', def: '', check: str(40), layers: HQ_BRANCH },
+
+        /* ── จอแสดงคิว (ทีวี) ── ใช้ร่วมทุกจอของสาขา · เปลี่ยนแล้วจอปรับตามเองผ่าน SSE */
+        displayTheme:         { label: 'โทนสีจอแสดงคิว', def: 'light', check: oneOf('light', 'dark'), layers: HQ_BRANCH },
+        displayHighlights:    { label: 'เมนูแนะนำบนจอแสดงคิว', def: true, check: bool, layers: HQ_BRANCH },
+        displayHighlightSec:  { label: 'วินาทีต่อเมนูแนะนำ', def: 7, check: int(3, 60), layers: HQ_BRANCH },
+        displaySound:         { label: 'เสียงเรียกคิว', def: true, check: bool, layers: HQ_BRANCH },
+        displayTicker:        { label: 'ข้อความวิ่งด้านล่างจอแสดงคิว', def: '', check: str(200), layers: HQ_BRANCH },
+
+        /* ── ตั้งค่าเมนู (แสดง/ซ่อน · ลำดับ) ── { nav:[{key,hidden}], ops:[…], reports:[…] } · แอดมินคนเดียว (ตรวจที่ route) */
+        menuLayout:           { label: 'ตั้งค่าเมนู', def: {}, check: menuLayoutCheck, layers: HQ_BRANCH },
+        receiptFooter:        { label: 'ข้อความท้ายใบเสร็จ', def: '', check: str(200), layers: HQ_BRANCH },
         brandLogo:            { label: 'โลโก้ร้าน', def: 'img/brand/logo.png', check: str(500), layers: HQ_BRANCH },
 
         /* ── คีออสก์ (§9, §35) ── ตั้งต่อเครื่องได้ เพราะจอแต่ละจุดต่างกัน */

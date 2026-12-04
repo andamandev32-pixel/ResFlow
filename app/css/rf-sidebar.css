@@ -1,0 +1,142 @@
+/* ══════════════════════════════════════════════════════════════════
+   ResFlow — เมนูข้างซ้าย (หน้า back-office)
+   ใช้ DOM ของ navbar เดิม (.mc-navbar จาก design-system-2 — แก้ไม่ได้) แล้วจัดใหม่ด้วย CSS ล้วน
+   JS เดิมทำงานต่อได้ทั้งหมด: บทบาท · ไฮไลต์หน้าปัจจุบัน · ตั้งค่าเมนู (CFMenuLayout) · ปุ่มกระดิ่ง · นาฬิกา
+   จอกว้าง ≥ 1000px = แถบข้าง · แคบกว่านั้น (มือถือพนักงาน) = แถบบนแบบเดิม
+   ไม่มีเงา · สีหลักตามธีม back-office (AndamanTech) — สำเร็จ/พร้อม ยังเป็นเขียว
+   ══════════════════════════════════════════════════════════════════ */
+@media (min-width: 1000px) {
+    body:has(> .mc-navbar) { padding-left: 232px; }
+
+    body:has(> .mc-navbar) .mc-navbar {
+        position: fixed; top: 0; bottom: 0; left: 0; width: 232px; height: auto;
+        flex-direction: column; align-items: stretch; justify-content: flex-start;
+        padding: 14px 12px 12px; gap: 8px;
+        background: #fff; border-right: var(--hairline) solid var(--cf-line, var(--brand-border)); border-bottom: 0;
+        overflow: visible;
+    }
+    .mc-navbar::after { display: none; }
+
+    /* ── ส่วนบน: โลโก้ + เมนู (เลื่อนเองถ้าจอเตี้ย) ── */
+    .mc-navbar .mc-nav-left {
+        flex: 1; min-height: 0; flex-direction: column; align-items: stretch; gap: 2px;
+        overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+    }
+    .mc-navbar .mc-nav-sep { display: none; }
+    .mc-navbar .mc-nav-logo { margin: 2px 6px 16px; gap: 10px; }
+    .mc-navbar .mc-logo-text { font-size: 18px; }
+    .mc-navbar .mc-logo-sub { display: none; }
+
+    /* ลิงก์เดี่ยว + รายการในกลุ่ม "หน้าร้าน" = แถวเมนูแบบเดียวกัน */
+    .mc-navbar .mc-nav-left > .mc-nav-link,
+    .mc-navbar .mc-nav-left .mc-dd-item {
+        display: flex; align-items: center; gap: 10px; width: 100%; margin: 0;
+        padding: 9px 12px; border: 0; border-radius: 10px; background: none;
+        font-size: 14px; font-weight: 600; color: var(--text-secondary);
+        box-sizing: border-box; min-height: 40px; line-height: 1.3;
+    }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown + .mc-nav-link { margin-top: 8px; }
+    .mc-navbar .mc-nav-left > .mc-nav-link:hover,
+    .mc-navbar .mc-nav-left .mc-dd-item:hover { background: var(--brand-bg); color: #111; }
+    .mc-navbar .mc-nav-left > .mc-nav-link.active,
+    .mc-navbar .mc-nav-left .mc-dd-item.active { background: var(--primary-bg); color: var(--primary-dark); }
+    .mc-navbar .mc-nav-left > .mc-nav-link svg { width: 18px; height: 18px; flex: none; }
+    .mc-navbar .mc-nav-left .mc-dd-item { padding-top: 0; padding-bottom: 0; }
+    .mc-navbar .mc-nav-left .mc-dd-item .mc-di-icon { width: 18px; height: 18px; background: none; }
+    .mc-navbar .mc-nav-left .mc-dd-item .mc-di-icon svg { width: 18px; height: 18px; }
+    .mc-navbar .mc-nav-left .mc-dd-item:hover .mc-di-icon,
+    .mc-navbar .mc-nav-left .mc-dd-item.active .mc-di-icon { background: none; }
+
+    /* กลุ่ม "หน้าร้าน" กางเป็นหัวข้อ + รายการเสมอ (ไม่ใช่ dropdown) */
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown { margin: 8px 0 0; }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-nav-dd-btn {
+        width: 100%; padding: 6px 12px 4px; border: 0; background: none; pointer-events: none;
+        font-size: 12px; font-weight: 600; color: var(--text-light); cursor: default;
+    }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-nav-dd-btn .mc-nav-ic,
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { display: none; }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-dd-menu {
+        position: static; opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+        min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; display: flex; flex-direction: column; gap: 2px;
+    }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-dd-menu::before { display: none; }
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-dd-menu > .mc-dd-section { display: none; }
+
+    /* ── ส่วนล่าง: ปุ่มกระดิ่ง · นาฬิกา · ตั้งค่า · บัญชี ── */
+    .mc-navbar .mc-nav-right {
+        flex-direction: column; align-items: stretch; gap: 4px; flex: none;
+        padding-top: 10px; border-top: var(--hairline) solid var(--cf-line, var(--brand-border));
+    }
+    .mc-navbar .mc-nav-clock { order: 1; text-align: center; font-size: 14px; padding: 2px 0 6px; }
+    .mc-navbar .cf-sound-toggle { order: 2; width: 100%; height: 36px; margin: 0; justify-content: flex-start; padding: 0 12px; gap: 10px;
+        border: 0; background: none; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; }
+    .mc-navbar .cf-sound-toggle::after { content: 'เสียงเตือน'; }
+    .mc-navbar .cf-sound-toggle:hover { background: var(--brand-bg); }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown { order: 3; margin: 0; }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn {
+        width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: 10px;
+        font-size: 14px; font-weight: 600; gap: 10px; color: var(--text-secondary);
+    }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn:hover,
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown.open > .mc-nav-dd-btn { background: var(--brand-bg); color: #111; }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-nav-ic svg { width: 18px; height: 18px; }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-nav-ic { order: -1; }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown[data-group="settings"] > .mc-nav-dd-btn::after { content: 'ตั้งค่า'; order: 2; margin-right: auto; }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { order: 3; margin-left: auto; transform: rotate(-90deg); }
+    .mc-navbar .mc-nav-right > .mc-nav-dropdown.open > .mc-nav-dd-btn .mc-caret { transform: rotate(-90deg); }
+    /* เมนูของ ตั้งค่า/บัญชี เด้งออกด้านขวาของแถบ ชิดล่าง */
+    .mc-navbar .mc-nav-right .mc-dd-menu,
+    .mc-navbar .mc-nav-right .mc-dd-menu-right {
+        left: calc(100% + 20px) !important; right: auto; top: auto; bottom: 0;
+    }
+    .mc-navbar .mc-nav-right .mc-dd-menu::before { top: 0; left: -20px; width: 20px; height: 100%; }
+
+    /* หน้าแบบหลายช่อง (ออเดอร์) สูงเต็มจอ — ไม่มีแถบบนให้หักความสูงแล้ว */
+    .ds-shell { height: 100vh; }
+
+    /* ── เนื้อหาห่างขอบมากขึ้น ── */
+    .page-container { padding: 28px 40px 40px; }
+
+    /* ── ของที่เคยอิงความสูงแถบบน ── */
+    .cf-help-cards { top: 16px; max-height: calc(100vh - 32px); }
+    .cf-noshift-bar { padding-left: 24px; }
+    body[data-page="kds"] .cf-kds-page { min-height: 100vh; }
+    body[data-page="kds"].cf-kitchen-mode { padding-left: 0; }
+    body[data-page="closing"] .cf-cl-side, .cf-rp-nav { top: 16px; }
+    .rf-drawer-order { height: calc(100vh - 110px); }
+    .rf-pos-host { height: calc(100vh - 130px); }
+    body[data-page="pos"] .rf-pos-host { height: calc(100vh - 116px); }
+}
+/* ── ปุ่มยุบ/ขยายเมนู + โหมดย่อ (แถบไอคอน 72px) ── */
+@media (min-width: 1000px) {
+    .mc-navbar .rf-sb-toggle { order: 0; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; margin-bottom: 2px;
+        border: 0; border-radius: 10px; background: none; cursor: pointer; font: 600 14px var(--font-main); color: var(--text-muted); }
+    .mc-navbar .rf-sb-toggle:hover { background: var(--brand-bg); color: #111; }
+    .mc-navbar { transition: width .18s ease; }
+    body:has(> .mc-navbar) { transition: padding-left .18s ease; }
+
+    body.rf-sb-collapsed:has(> .mc-navbar) { padding-left: 72px; }
+    body.rf-sb-collapsed:has(> .mc-navbar) .mc-navbar { width: 72px; padding: 14px 8px 12px; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-logo { justify-content: center; margin: 2px 0 14px; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-logo > div:last-child { display: none; }
+    /* ซ่อนตัวหนังสือ เหลือไอคอน */
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-link > span,
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-dropdown > .mc-nav-dd-btn { display: none; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-dropdown { margin: 6px 0 0; padding-top: 6px; border-top: var(--hairline) solid var(--cf-line, var(--brand-border)); }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-link,
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left .mc-dd-item { justify-content: center; padding: 9px 0; font-size: 0; gap: 0; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-dropdown + .mc-nav-link { margin-top: 6px; }
+    body.rf-sb-collapsed .mc-navbar .rf-sb-toggle { justify-content: center; padding: 0; }
+    body.rf-sb-collapsed .mc-navbar .rf-sb-toggle span { display: none; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-clock { font-size: 11px; padding: 2px 0 4px; }
+    body.rf-sb-collapsed .mc-navbar .cf-sound-toggle { justify-content: center; padding: 0; }
+    body.rf-sb-collapsed .mc-navbar .cf-sound-toggle::after { content: none; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { justify-content: center; padding: 9px 0; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn::after { content: none !important; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { display: none; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right .mc-dd-menu, body.rf-sb-collapsed .mc-navbar .mc-nav-right .mc-dd-menu-right { left: calc(100% + 12px) !important; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { font-size: 0; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-left { scrollbar-width: none; }
+}
+@media (max-width: 999px) { .rf-sb-toggle { display: none !important; } }
+@media print { body:has(> .mc-navbar) { padding-left: 0; } }

@@ -391,3 +391,80 @@
     border-radius: 8px;
 }
 .login-footer { color: var(--text-light); }
+
+/* ── แถบเมนู + การ์ดตัวเลข: ใช้ค่าเดียวกับ cafeflow (ความสูง 34px · ชิปผู้ใช้ · KPI แนวนอน ไอคอน 44px) ── */
+.card, .sip-card, .section-card, .clinical-card, .sip-kpi, .sip-table,
+.ds-context-bar, .ds-quick-link, .ds-alert-card, .ds-alert-card:hover,
+.sip-card-hover:hover, .sip-kpi:hover, .btn-save:hover, .btn-save-send:hover,
+.ds-pilltab.active, .ds-seg.active, .mc-navbar, .mc-dd-menu,
+.drawer-panel, .modal, .toast, .mc-confirm-box, .ds-toggle-track .ds-toggle-knob {
+    box-shadow: none !important;
+}
+.sip-card-hover:hover, .sip-kpi:hover, .btn-save:hover, .btn-save-send:hover,
+.ds-alert-card:hover, .ds-quick-link:hover {
+    transform: none !important;
+}
+.card, .sip-card, .section-card, .clinical-card, .sip-kpi,
+.ds-list-card, .table-wrap, .ds-quick-link, .mc-dd-menu {
+    border-width: var(--hairline);
+}
+.mc-nav-sep     { background: var(--brand-border); }
+.mc-nav-dropdown { margin-left: 8px; }
+.mc-nav-dd-btn  {
+    color: var(--text-muted); font-weight: 600; background: #fff;
+    border: var(--hairline) solid var(--brand-border); padding: 6px 12px;
+}
+.mc-nav-dd-btn:hover,
+.mc-nav-dropdown.open .mc-nav-dd-btn   { background: var(--brand-bg); color: #111; }
+.mc-nav-dropdown.active .mc-nav-dd-btn {
+    background: var(--primary-bg); color: var(--primary-dark); border-color: var(--primary-border);
+}
+.mc-nav-link {
+    color: var(--text-muted); background: #fff;
+    border: var(--hairline) solid var(--brand-border);
+}
+.mc-nav-link:hover  { background: var(--brand-bg); color: #111; }
+.mc-nav-link.active {
+    background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark);
+}
+.mc-nav-clock    { color: var(--text-muted); }
+.mc-nav-user-chip{ background: #fff; border: var(--hairline) solid var(--brand-border); border-radius: 8px; padding: 3px 12px 3px 4px; }
+.mc-nav-avatar   { border-radius: 6px; }
+.mc-nav-avatar   { background: var(--primary); color: #fff; }
+.mc-nav-username { color: #111; }
+.mc-nav-userrole { color: var(--text-muted); }
+.mc-btn-logout {
+    background: #fff; border: var(--hairline) solid var(--brand-border);
+    color: var(--text-secondary);
+}
+.mc-btn-logout:hover {
+    background: var(--danger-bg); border-color: var(--danger); color: var(--danger);
+}
+.ds-chip-suggest.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sip-kpi { padding: 16px 18px; border-width: var(--hairline); }
+.sip-kpi .sip-kpi-value { font-size: 30px; font-weight: 800; }
+.sip-kpi .sip-kpi-label { font-size: 13px; color: var(--text-muted); }
+.sip-kpi .sip-kpi-icon {
+    color: var(--primary-dark); background: var(--primary-bg);
+    width: 38px; height: 38px; border-radius: 10px; padding: 8px;
+    box-sizing: border-box; margin-bottom: 8px;
+}
+.sip-kpi.critical .sip-kpi-icon { background: var(--status-danger-soft); color: var(--status-danger); }
+.sip-kpi:hover { border-color: var(--brand-border-strong); }
+.mc-nav-link, .mc-nav-dd-btn, .mc-nav-user-chip, .mc-btn-logout {
+    height: 34px; box-sizing: border-box;
+}
+.mc-nav-user-chip { padding: 0 12px 0 5px; gap: 7px; }
+.mc-nav-avatar    { width: 24px; height: 24px; font-size: 11px; }
+.mc-nav-user-meta { line-height: 1.15; }
+.mc-nav-username  { font-size: 12px; }
+.mc-nav-userrole  { font-size: 10px; }
+.mc-btn-logout    { display: inline-flex; align-items: center; }
+.sip-kpi {
+    display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+    column-gap: 14px; align-items: center; padding: 14px 18px;
+}
+.sip-kpi .sip-kpi-icon  { grid-row: 1 / span 2; margin: 0; width: 44px; height: 44px; padding: 10px; border-radius: 12px; }
+.sip-kpi .sip-kpi-value { font-size: 26px; line-height: 1.1; align-self: end; }
+.sip-kpi .sip-kpi-label { align-self: start; }
+.sip-kpi.critical .sip-kpi-value { color: var(--status-danger); }

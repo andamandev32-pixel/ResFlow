@@ -1,0 +1,135 @@
+/* ResFlow — หน้ารายงาน (reports.html) · ยกจาก cafeflow cf-app.css · back-office ใช้ธีม AndamanTech ไม่ใช่ rf-brand */
+/* ── หน้ารายงาน — กราฟแท่งแนวตั้ง (รายชั่วโมง / รายวัน) เป็น CSS ล้วน ไม่ลงไลบรารีกราฟ ── */
+.cf-rp-range  { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.cf-rp-custom { display: flex; gap: 8px; align-items: center; }
+.cf-rp-custom[hidden] { display: none; }           /* display:flex ทับ hidden */
+.cf-rp-custom .sip-input { width: 160px; }
+body[data-page="reports"] .clinical-card { margin-bottom: 16px; }
+body[data-page="reports"] .ds-kpi-grid { margin-bottom: 16px; }
+.clinical-card[hidden] { display: none; }
+
+/* เมนูรายงานซ้าย + เนื้อหาขวา (แบบ POS ทั่วไป) · จอแคบ → เมนูเป็นแถบเลื่อนแนวนอนด้านบน */
+.cf-rp-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+.cf-rp-nav    { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 2px;
+                background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px; }
+.cf-rp-link   { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 0;
+                background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cf-rp-link:hover  { background: var(--brand-bg-strong); }
+.cf-rp-link.active { background: var(--primary-bg); color: var(--primary); font-weight: 700; }
+.cf-rp-link .icon-sm { flex-shrink: 0; }
+.cf-rp-head   { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.cf-rp-title  { flex: 1; font-size: 18px; font-weight: 700; color: var(--brand-navy); }
+.cf-rp-table td.r, .cf-rp-table th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cf-rp-table tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
+.cf-rp-table tbody tr.click { cursor: pointer; }
+.cf-rp-table tbody tr.click:hover { background: var(--brand-bg-strong); }
+.cf-rp-pager  { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px;
+                font-size: 13px; color: var(--text-muted); }
+.cf-rp-bars .cf-load-row  { grid-template-columns: minmax(120px, 1.2fr) 1fr 150px; }
+.cf-rp-bars .cf-load-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1000px) {
+    .cf-rp-layout { grid-template-columns: 1fr; }
+    .cf-rp-nav    { position: static; flex-direction: row; overflow-x: auto; }
+    .cf-rp-link   { white-space: nowrap; flex-shrink: 0; }
+}
+.cf-vbars { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 18px; }
+.cf-vbars.dense { gap: 2px; }
+.cf-vbar  { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+            align-items: center; position: relative; padding-bottom: 20px; }
+.cf-vbar-fill { width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: var(--primary); opacity: .75;
+                transition: height .3s; }
+.cf-vbar.peak .cf-vbar-fill { opacity: 1; }
+.cf-vbar:hover .cf-vbar-fill { opacity: 1; }
+.cf-vbar-val { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cf-vbar-lbl { position: absolute; bottom: 0; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.cf-sa-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cf-sa-top .ds-note { margin: 0; }
+.cf-sa-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.cf-sa-kpi { border: var(--hairline) solid var(--brand-border); border-radius: 12px; background: #fff; padding: 12px 14px; }
+.cf-sa-kpi-v { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.cf-sa-kpi-l { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+.cf-sa-kpi-s { font-size: 12px; color: var(--text-secondary); margin-top: 2px; line-height: 1.4; }
+.cf-sa-kpi.ok   { background: var(--primary-bg); border-color: transparent; }
+.cf-sa-kpi.ok .cf-sa-kpi-v { color: var(--primary-dark); }
+.cf-sa-kpi.warn { background: var(--brand-amber-50); border-color: #fde68a; }
+.cf-sa-kpi.warn .cf-sa-kpi-v { color: var(--status-warning-strong); }
+.cf-sa-kpi.bad  { background: #fef2f2; border-color: #fecaca; }
+.cf-sa-kpi.bad .cf-sa-kpi-v { color: var(--status-danger); }
+.cf-sa-bar { margin-bottom: 14px; }
+.cf-sa-bar-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.cf-sa-bar-head b { font-variant-numeric: tabular-nums; }
+.cf-sa-track { height: 8px; border-radius: 999px; background: var(--surface-1); overflow: hidden; }
+.cf-sa-track span { display: block; height: 100%; border-radius: 999px; background: var(--brand-border); }
+.cf-sa-track span.ok  { background: var(--primary); }
+.cf-sa-track span.mid { background: #f5b301; }
+.cf-sa-track span.low { background: var(--status-danger); }
+.cf-sa-bar-note { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.cf-sa-matrix { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 8px; align-items: stretch; margin-bottom: 12px; }
+.cf-sa-mh { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); text-align: center; align-self: end; }
+.cf-sa-mr { text-align: left; align-self: center; }
+.cf-sa-cell { border-radius: 10px; padding: 12px; text-align: center; border: var(--hairline) solid var(--brand-border); }
+.cf-sa-cell b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cf-sa-cell span { font-size: 12.5px; font-weight: 600; }
+.cf-sa-cell.ok   { background: var(--primary-bg); border-color: transparent; color: var(--primary-dark); }
+.cf-sa-cell.warn { background: var(--brand-amber-50); border-color: #fde68a; color: var(--status-warning-strong); }
+.cf-sa-cell.bad  { background: #fef2f2; border-color: #fecaca; color: var(--status-danger); }
+.cf-sa-cell.zero { background: var(--surface-1); color: var(--text-light); }
+@media (max-width: 640px) { .cf-sa-kpis { grid-template-columns: repeat(2, 1fr); } .cf-sa-matrix { grid-template-columns: 90px 1fr 1fr; } }
+
+/* ── แถบกรอง (.ds-segbar) เป็นชิปแยก — ตัวที่เลือกพื้นเขียวตัวขาว (ผู้ใช้เลือก 21/10/2569 แทนแบบแคปซูล)
+   ใช้กับ: แถบหมวดหน้าเมนู · ช่วงวันรายงาน · 7/30/90 วันความแม่นสลิป · ขนาดกระดาษพิมพ์ · ดูตัวเลือกของแบบเสิร์ฟ
+   (กล่องเลือกในฟอร์ม .cf-boxsel เป็นอีกแบบ — ไม่โดนกฎนี้) */
+.ds-segbar {
+    display: inline-flex; flex-wrap: wrap; gap: 8px;
+    background: none; border: 0; border-radius: 0; padding: 0;
+}
+.ds-segbar > .ds-seg {
+    padding: 7px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+    background: #fff; color: var(--text-secondary); border: var(--hairline) solid var(--brand-border); box-shadow: none;
+    transition: background .12s, border-color .12s, color .12s;
+}
+.ds-segbar > .ds-seg:hover { border-color: var(--primary); color: var(--primary-dark); }
+.ds-segbar > .ds-seg.active,
+.ds-segbar > .ds-seg.active:hover {
+    background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(16, 24, 40, .12);
+}
+
+/* ── รีวิวหน้ารายงาน (ธ.ค. 69) ─────────────────────────────────────────── */
+/* KPI: ชื่อเล็กบน → เลขใหญ่ → รายละเอียดเล็ก */
+body[data-page="reports"] .ds-kpi-grid .sip-kpi { display: flex; align-items: center; gap: 14px; text-align: left; }
+body[data-page="reports"] .sip-kpi-icon { flex-shrink: 0; padding: 10px; width: 44px; height: 44px; border-radius: 12px;
+    background: var(--primary-bg); color: var(--primary); }
+body[data-page="reports"] .cf-kpi-body { min-width: 0; }
+body[data-page="reports"] .cf-kpi-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+body[data-page="reports"] .sip-kpi-value { font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body[data-page="reports"] .cf-kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+body[data-page="reports"] .sip-kpi.kpi-refund .sip-kpi-icon { background: #FFF4E5; color: #C2410C; }
+body[data-page="reports"] .sip-kpi.kpi-refund .sip-kpi-value { color: #C2410C; }
+
+/* กราฟรายชั่วโมง: แท่งไม่อ้วน · ป้าย ฿ · ค่าสูงสุดมุมซ้าย · เส้นช่วยอ่าน */
+body[data-page="reports"] .cf-vbars-wrap { position: relative; }
+body[data-page="reports"] .cf-vbars-max { position: absolute; left: 0; top: 0; font-size: 11px; color: var(--text-muted); }
+body[data-page="reports"] .cf-vbars { justify-content: center; gap: 14px; height: 220px; margin-left: 56px;
+    background: linear-gradient(var(--border-light, #eee) 1px, transparent 1px) 0 18px / 100% 50% repeat-y; }
+body[data-page="reports"] .cf-vbar { flex: 0 1 72px; }
+body[data-page="reports"] .cf-vbar-fill { max-width: 36px; opacity: 1; }
+body[data-page="reports"] .cf-vbar:not(.peak) .cf-vbar-fill { opacity: .55; }
+body[data-page="reports"] .cf-vbar-val { color: var(--text-primary); font-weight: 600; }
+body[data-page="reports"] .card-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cf-peak-badge { font-size: 12px; font-weight: 600; color: var(--primary-dark); background: var(--primary-bg);
+    border-radius: 999px; padding: 3px 10px; }
+
+/* หมายเหตุท้ายตาราง = ตัวเล็กสีเทา ไม่มีกรอบ */
+.cf-rp-foot { margin-top: 10px; font-size: 12px; color: var(--text-muted); text-align: left; }
+.cf-rp-table th.r, .cf-rp-table td.r { text-align: right; }
+.cf-rp-table th.r .dt-column-order, .cf-rp-table th.r span.dt-column-title { text-align: right; }
+.cf-rp-table th.r > div { justify-content: flex-end; }
+
+/* ช่วงเวลา: แถบเดียวต่อกัน (segmented) */
+body[data-page="reports"] .ds-segbar { gap: 0; background: #fff; border: var(--hairline, 1px) solid var(--brand-border);
+    border-radius: 999px; padding: 3px; flex-wrap: nowrap; }
+body[data-page="reports"] .ds-segbar > .ds-seg { border: 0; box-shadow: none; background: transparent; padding: 7px 18px; }
+body[data-page="reports"] .ds-segbar > .ds-seg:hover { background: var(--primary-bg); }
+body[data-page="reports"] .ds-segbar > .ds-seg.active,
+body[data-page="reports"] .ds-segbar > .ds-seg.active:hover { background: var(--primary); color: #fff; }

@@ -1,0 +1,129 @@
+/* ============================================================
+   ResFlow — หน้าสั่งอาหารของลูกค้า (table.html · body.rf-tp)
+   ขนาดตัวอักษร ระยะ ปุ่ม การ์ด ตามสเกลหน้าลูกค้าของ cafeflow (cf-kiosk.css)
+   ------------------------------------------------------------
+   คีออสก์ใช้หน่วย --u (1080px = 1cqi*10 → 10.8px) แล้วกำหนดทุกอย่างเป็น "เท่าของ u"
+   หน้านี้ใช้ตัวคูณชุดเดียวกัน แต่ u ย่อให้เหมาะมือถือ/แท็บเล็ต (ตัวอักษรอยู่ที่ 13–18px
+   ตรงกับโทเคน --font-size-* ของ design system) · ปุ่มกดไม่เล็กกว่า 44px
+   สีไม่แตะ — มาจาก rf-brand.css · ไม่มีเงา
+   ⚠️ แผงสั่งอาหาร (rf-order-panel) ใช้ร่วมกับ tables.html / pos.html
+      ทุกกฎในไฟล์นี้จึงขึ้นต้นด้วย body.rf-tp เท่านั้น — ห้ามถอดออก
+   ต้องโหลดหลัง rf-order.css / rf-table.css
+   ============================================================ */
+body.rf-tp {
+    --u: 7.5px;
+    --gap: calc(var(--u) * 1.3);
+    --pad: calc(var(--u) * 2);
+    --r: calc(var(--u) * 1.2);
+    --r-lg: calc(var(--u) * 1.8);
+    --tap: 44px;
+}
+@media (min-width: 760px)  { body.rf-tp { --u: 8.5px; } }
+@media (min-width: 1100px) { body.rf-tp { --u: 9.5px; } }
+
+/* ── หัวหน้า (เทียบ .cfk-top) ── */
+body.rf-tp .rf-tp-head { gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 1.2) var(--pad); }
+body.rf-tp .rf-tp-logo { width: calc(var(--u) * 5.8); height: calc(var(--u) * 5.8); }
+body.rf-tp .rf-tp-title b { font-size: calc(var(--u) * 2.7); font-weight: 700; line-height: 1.2; }
+body.rf-tp .rf-tp-title span { font-size: calc(var(--u) * 1.8); line-height: 1.4; }
+body.rf-tp .rf-tp-lang {
+    min-height: var(--tap); padding: 0 calc(var(--u) * 1.8); border-radius: 999px;
+    font-size: calc(var(--u) * 1.9); font-weight: 700;
+}
+body.rf-tp .rf-tp-bill {
+    min-height: var(--tap); padding: 0 calc(var(--u) * 1.8); border-radius: var(--r);
+    font-size: calc(var(--u) * 1.9);
+}
+
+/* ── แถบสถานะบิล ── */
+body.rf-tp .rf-tp-tab { padding: var(--gap) var(--pad) 0; gap: calc(var(--u) * 1); }
+body.rf-tp .rf-tp-banner {
+    padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6); border-radius: var(--r);
+    font-size: calc(var(--u) * 1.8); line-height: 1.5;
+}
+body.rf-tp .rf-tp-tabbar {
+    min-height: calc(var(--u) * 6.4); padding: 0 calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2);
+    border-radius: var(--r); font-size: calc(var(--u) * 2); font-weight: 700;
+}
+body.rf-tp .rf-tp-tabbar b { font-weight: 800; }
+body.rf-tp .rf-tp-caret { font-size: calc(var(--u) * 1.7); font-weight: 700; }
+body.rf-tp .rf-tp-list { border-radius: var(--r-lg); }
+body.rf-tp .rf-tp-line { padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6); gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 2.1); }
+body.rf-tp .rf-tp-line small { font-size: calc(var(--u) * 1.8); line-height: 1.45; color: var(--text-muted, #666); }
+body.rf-tp .rf-tp-st { font-size: calc(var(--u) * 1.8); font-weight: 700; }
+body.rf-tp .rf-tp-pay {
+    min-height: calc(var(--u) * 7.4); border-radius: var(--r); font-size: calc(var(--u) * 2.4); font-weight: 800;
+}
+body.rf-tp .rf-tp-main { padding: var(--gap) var(--pad) var(--pad); }
+body.rf-tp .rf-tp-msg { padding: calc(var(--u) * 3) var(--pad); border-radius: var(--r-lg); }
+body.rf-tp .rf-tp-msg b { font-size: calc(var(--u) * 2.4); font-weight: 700; }
+body.rf-tp .rf-tp-msg p { font-size: calc(var(--u) * 1.9); line-height: 1.5; }
+body.rf-tp .rf-tp-flash { padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: var(--r); font-size: calc(var(--u) * 1.9); }
+
+/* ── แผงสั่งอาหาร: เมนู ── */
+body.rf-tp .rf-op { gap: var(--gap); }
+body.rf-tp .rf-op-menu, body.rf-tp .rf-op-cart { border-radius: var(--r-lg); }
+body.rf-tp .rf-op-menu { padding: var(--pad); gap: var(--gap); }
+body.rf-tp .rf-op-cats { gap: calc(var(--u) * .8); scrollbar-width: none; }
+body.rf-tp .rf-op-cats::-webkit-scrollbar { display: none; }
+body.rf-tp .rf-op-cat {
+    min-height: var(--tap); padding: 0 calc(var(--u) * 2); font-size: calc(var(--u) * 1.9); font-weight: 700;
+}
+body.rf-tp .rf-op-search {
+    min-height: var(--tap); padding: 0 calc(var(--u) * 1.6); border-radius: var(--r); font-size: calc(var(--u) * 1.9);
+}
+body.rf-tp .rf-op-grid { gap: var(--gap); }
+body.rf-tp .rf-op-item {
+    gap: calc(var(--u) * .3); min-height: calc(var(--u) * 10); border-radius: var(--r-lg);
+    padding: calc(var(--u) * 1.3) calc(var(--u) * 1.4) calc(var(--u) * 1.4);
+    justify-content: space-between;
+}
+body.rf-tp .rf-op-item-name { font-size: calc(var(--u) * 2.3); font-weight: 700; line-height: 1.3; }
+body.rf-tp .rf-op-item-sub { font-size: calc(var(--u) * 2.4); font-weight: 800; }
+body.rf-tp .rf-op-empty { padding: calc(var(--u) * 3) var(--pad); font-size: calc(var(--u) * 1.9); }
+
+/* ── แผงสั่งอาหาร: ตะกร้า (เทียบ .cfk-cartpanel / .cfk-cartline / .cfk-total) ── */
+body.rf-tp .rf-op-cart-head { padding: var(--pad); font-size: calc(var(--u) * 2); }
+body.rf-tp .rf-op-cart-head span { font-size: calc(var(--u) * 1.8); }
+body.rf-tp .rf-op-line { padding: calc(var(--u) * 1.4) var(--pad); gap: calc(var(--u) * .8) calc(var(--u) * 1.2); }
+body.rf-tp .rf-op-line-main { gap: calc(var(--u) * .3); }
+body.rf-tp .rf-op-line-main b { font-size: calc(var(--u) * 2.1); }
+body.rf-tp .rf-op-line-main small { font-size: calc(var(--u) * 1.8); line-height: 1.45; color: var(--text-muted, #666); }
+body.rf-tp .rf-op-line-price { font-size: calc(var(--u) * 1.8); }
+body.rf-tp .rf-op-qty { gap: calc(var(--u) * .8); }
+body.rf-tp .rf-op-qty button { width: var(--tap); height: var(--tap); border-radius: var(--r); font-size: calc(var(--u) * 2.4); }
+body.rf-tp .rf-op-qty span { min-width: calc(var(--u) * 3); font-size: calc(var(--u) * 2.2); font-weight: 800; }
+body.rf-tp .rf-op-qty.is-big button { width: var(--tap); height: var(--tap); }
+body.rf-tp .rf-op-extra { padding: calc(var(--u) * 1.2) var(--pad); }
+body.rf-tp .rf-op-msg { margin: var(--gap) var(--pad) 0; padding: calc(var(--u) * 1) calc(var(--u) * 1.4); border-radius: var(--r); font-size: calc(var(--u) * 1.8); }
+body.rf-tp .rf-op-foot { padding: var(--pad); gap: calc(var(--u) * 1); }
+body.rf-tp .rf-op-total span { font-size: calc(var(--u) * 1.8); }
+body.rf-tp .rf-op-total b { font-size: calc(var(--u) * 3.2); font-weight: 800; line-height: 1.2; }
+body.rf-tp .rf-op-submit {
+    min-height: calc(var(--u) * 7.4); border-radius: var(--r); font-size: calc(var(--u) * 2.4); font-weight: 800;
+}
+
+/* ── หน้าต่างตัวเลือก (เทียบ .cfk-item / .cfk-optgroup / .cfk-opt) ── */
+body.rf-tp .rf-op-sheet { padding: calc(var(--u) * 1.6); }
+body.rf-tp .rf-op-sheet-card { border-radius: var(--r-lg); max-height: calc(100dvh - var(--u) * 3.2); }
+body.rf-tp .rf-op-sheet-head { padding: calc(var(--u) * 1.6) var(--pad); gap: calc(var(--u) * 1.2); }
+body.rf-tp .rf-op-sheet-head b { font-size: calc(var(--u) * 2.4); font-weight: 700; line-height: 1.2; }
+body.rf-tp .rf-op-sheet-head small { font-size: calc(var(--u) * 1.8); }
+body.rf-tp .rf-op-x { min-height: var(--tap); padding: 0 calc(var(--u) * 1.6); border-radius: var(--r); font-size: calc(var(--u) * 1.8); font-weight: 700; }
+body.rf-tp .rf-op-sheet-body { padding: var(--pad); gap: calc(var(--u) * 2.4); }
+body.rf-tp .rf-op-group-name { margin-bottom: calc(var(--u) * 1); gap: calc(var(--u) * .9); font-size: calc(var(--u) * 2.2); font-weight: 700; }
+body.rf-tp .rf-op-req, body.rf-tp .rf-op-tag { font-size: calc(var(--u) * 1.7); font-weight: 700; padding: calc(var(--u) * .25) calc(var(--u) * .9); }
+body.rf-tp .rf-op-opts { gap: calc(var(--u) * .8); }
+body.rf-tp .rf-op-opt {
+    min-height: var(--tap); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.5); border-radius: calc(var(--u) * 1.4);
+    border-width: 2px; font-size: calc(var(--u) * 1.9); font-weight: 600; line-height: 1.3;
+}
+body.rf-tp .rf-op-opt.is-on { font-weight: 700; }
+body.rf-tp .rf-op-sheet-foot { padding: var(--pad); gap: calc(var(--u) * 1); }
+body.rf-tp .rf-op-group-qty .rf-op-qty button { width: var(--tap); height: var(--tap); }
+
+/* ── จอแคบ: ตะกร้าใต้เมนู ── */
+/* จอกว้าง (แท็บเล็ต/คอม): การ์ดกว้างเท่าคีออสก์แนวนอน (21u) */
+@media (min-width: 761px) {
+    body.rf-tp .rf-op-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 21), 1fr)); }
+}

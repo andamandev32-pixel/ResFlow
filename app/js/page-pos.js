@@ -11,14 +11,16 @@ const PosPage = {
     tableLabel: '',
     pending: null,          // { cart, total, uuid } ระหว่างเปิดหน้ารับเงิน — กดซ้ำได้บิลเดิม
 
-    extraHtml() {
+    /** หัวบิล: กินที่ร้าน / กลับบ้าน + เลขโต๊ะ อยู่กลุ่มเดียวกัน — เลือกกินที่ร้านแล้วช่องโต๊ะขึ้นติดกันทันที */
+    headHtml() {
         const tag = (CFStore.settings().tableTagMode || 'OFF') !== 'OFF';
+        const dine = this.dining === 'DINE_IN';
         return `<div class="rf-pos-extra">
             <div class="ds-segbar" role="group" aria-label="รูปแบบการรับ">
-                <button type="button" class="ds-seg ${this.dining === 'DINE_IN' ? 'active' : ''}" onclick="PosPage.setDining('DINE_IN')">กินที่ร้าน</button>
-                <button type="button" class="ds-seg ${this.dining === 'TAKE_AWAY' ? 'active' : ''}" onclick="PosPage.setDining('TAKE_AWAY')">กลับบ้าน</button>
+                <button type="button" class="ds-seg ${dine ? 'active' : ''}" onclick="PosPage.setDining('DINE_IN')">กินที่ร้าน${dine && this.tableLabel.trim() ? ' · โต๊ะ ' + CFApp.esc(this.tableLabel.trim()) : ''}</button>
+                <button type="button" class="ds-seg ${!dine ? 'active' : ''}" onclick="PosPage.setDining('TAKE_AWAY')">กลับบ้าน</button>
             </div>
-            ${tag && this.dining === 'DINE_IN' ? `<input class="sip-input" id="posTag" inputmode="numeric" maxlength="4"
+            ${tag && dine ? `<input class="sip-input" id="posTag" inputmode="numeric" maxlength="4"
                 placeholder="เลขโต๊ะ/ป้าย (ถ้ามี)" value="${CFApp.esc(this.tableLabel)}" oninput="PosPage.tableLabel=this.value">` : ''}
         </div>`;
     },
@@ -149,6 +151,13 @@ const PosPage = {
         showToast(msg, 'success', 5000);
     },
 
+    /** ป้ายตัวเลขบนปุ่ม "คิวรอชำระ" — บิลที่รอเงินสด/รอตรวจการชำระ */
+    paintQueue() {
+        const n = CFStore.all('orders').filter((o) => ['WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_REVIEW', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'].includes(o.status)).length;
+        const b = document.getElementById('posQueueN');
+        if (b) { b.textContent = n; b.hidden = !n; }
+    },
+
     boot() {
         CFApp.boot({ page: 'pos' });
         const host = document.getElementById('posHost');
@@ -162,12 +171,14 @@ const PosPage = {
             host,
             data: () => CFStore.db,
             submitLabel: 'รับเงิน',
-            extraHtml: () => this.extraHtml(),
+            rich: true,
+            headHtml: () => this.headHtml(),
             onSubmit: (cart, total) => this.onSubmit(cart, total),
         });
         this.panel.render();
         // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่
-        CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); });
+        CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); this.paintQueue(); });
+        this.paintQueue();
     },
 };
 

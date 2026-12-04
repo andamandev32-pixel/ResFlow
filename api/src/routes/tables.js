@@ -17,7 +17,7 @@ const S = require('../serialize/snapshot');
 const { publish } = require('./stream');
 const {
     audit, touch, ApiError, settingsOf, branchCode, priceCart, nextOrderNo,
-    sendToKitchen, transition, ruleData,
+    sendToKitchen, transition, ruleData, reserveStock,
 } = require('./orders');
 
 const newToken = () => crypto.randomBytes(12).toString('base64url');
@@ -122,7 +122,8 @@ async function queueVisitSlip(c, branchId, v, url, settings) {
         const width = (printer && printer.paper_width) || settings.receiptWidth || '80mm';
         const doc = visitSlip({ shop: settings.shopName, tableLabel: v.tableLabel, orderNo: v.orderNo,
                                 openedAt: v.openedAt, guests: v.guests, url, width,
-                                allowOrdering: settings.allowTableQr !== false });
+                                allowOrdering: settings.allowTableQr !== false,
+                                dots: printer && printer.print_dots });
         return await enqueue(c, branchId, {
             orderId: v.orderId, deviceId: printer ? printer.id : null, docType: 'VISIT_QR', paperWidth: width,
             payload: escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height }),
@@ -206,6 +207,7 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
     if (input.expectTotal != null && Math.abs(Number(input.expectTotal) - subtotal) > 0.001) {
         throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบรายการอีกครั้ง', { serverTotal: subtotal });
     }
+    await reserveStock(c, branchId, lines);
 
     const last = (await c.query(
         `SELECT COALESCE(max(r.round_no), 0) AS rn,
@@ -224,10 +226,10 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
         const itemId = `${orderId}-I${lineNo}`;
         await c.query(
             `INSERT INTO order_item (id, order_id, line_no, round_no, product_id, name_snapshot,
-                                     serve_type, qty, unit_price, station, item_status)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT')`,
+                                     serve_type, qty, unit_price, station, item_status, unit_cost)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT',$11)`,
             [itemId, orderId, lineNo, roundNo, l.productId, l.nameSnapshot, l.serveType,
-             l.qty, l.unitPrice, l.station]);
+             l.qty, l.unitPrice, l.station, l.unitCost]);
         for (const [j, m] of l.mods.entries()) {
             await c.query(
                 `INSERT INTO order_item_modifier (order_item_id, sort, group_id, option_id,
@@ -324,7 +326,7 @@ async function publicMenu(c, branchId) {
     const rules = await ruleData(c, branchId);
     return {
         categories: categories.map(S.toCategory),
-        products: products.map(S.toProduct),
+        products: products.map((r) => S.toProduct(r)),
         modifierGroups: rules.modifierGroups,
         modifierOptions: rules.modifierOptions,
         modifierRules: rules.modifierRules,

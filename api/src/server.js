@@ -132,7 +132,12 @@ app.get('/api/bootstrap', async (req, reply) => {
         // อ่านทั้งหมดเป็นภาพ ณ จุดเวลาเดียว — ไม่งั้นได้ออเดอร์ที่ยังไม่มีรายการสินค้า
         // เพราะมีคนสั่งของแทรกระหว่างที่เรากำลังไล่อ่านทีละตาราง
         await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-        const snap = await buildSnapshot(client, BRANCH_ID, { hours, deviceId: dev ? dev.id : null });
+        // ต้นทุนเป็นความลับของร้าน — ส่งให้เฉพาะพนักงานที่มีสิทธิ์ PRICE_EDIT (ไม่ส่งให้คีออสก์/จอครัว)
+        const { CFPerms } = require('../../shared/cf-perms.js');
+        const snap = await buildSnapshot(client, BRANCH_ID, {
+            hours, deviceId: dev ? dev.id : null,
+            withCost: !!(user && CFPerms.can(user.role, 'PRICE_EDIT')),
+        });
         await client.query('COMMIT');
         return snap;
     } catch (err) {
@@ -171,11 +176,17 @@ registerStream(app, () => BRANCH_ID, async (req) => {
     const { currentDevice } = require('./routes/devices');
     return !!((await currentUser(query, req)) || (await currentDevice(query, req)));
 });
-registerAuth(app, { query, branchId: () => BRANCH_ID });
+registerAuth(app, { query, tx, branchId: () => BRANCH_ID });
 const helpers = registerOrders(app, { pool, tx, query, branchId: () => BRANCH_ID });
 registerAdmin(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+{   // หมวด · กลุ่มตัวเลือก · ลำดับสินค้า · ปรับราคาหลายรายการ — ทุกคำสั่งตรวจ assertBranchOwned
+    const { registerCatalog, registerProductTools } = require('./routes/catalog');
+    registerCatalog(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+    registerProductTools(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+}
 registerPayments(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 registerReports(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+require('./routes/rf-reports-extra').registerReportsExtra(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 registerMedia(app, { query, branchId: () => BRANCH_ID, root: ROOT, helpers });
 registerDevices(app, { query, branchId: () => BRANCH_ID, helpers });
 registerDisplay(app, { query, branchId: () => BRANCH_ID, helpers });
@@ -189,6 +200,9 @@ let hqSync = null;
 const { registerSync } = require('./routes/sync');
 registerSync(app, { query, tx, branchId: () => BRANCH_ID, helpers, kick: () => hqSync && hqSync.kick() });
 registerCharges(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+require('./routes/rf-front').registerFront(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
+require('./routes/rf-ops').registerOps(app, { query, branchId: () => BRANCH_ID, helpers });
+require('./routes/rf-printers').registerPrinters(app, { query, tx, branchId: () => BRANCH_ID, helpers });
 
 /* ══════════════════════════════════════════════════════════════════ */
 

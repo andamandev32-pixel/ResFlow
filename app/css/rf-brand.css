@@ -43,4 +43,10 @@
 }
 
 /* หน้าเข้าสู่ระบบ — โลโก้ร้านแทนไอคอน */
-.rf-login-logo { width: 64px; height: 64px; object-fit: contain; flex-shrink: 0; }
+.rf-login-logo { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+
+/* สถานะ "สำเร็จ / เปิดขาย / ว่าง" ต้องเป็นเขียวเสมอ แม้แบรนด์เป็นแดง (กติกาสีสถานะ) */
+.status-badge.active, .status-badge.completed, .status-badge.confirmed, .status-badge.in-progress,
+.sip-chip-success {
+  background: var(--status-success-soft); color: var(--status-success-strong); border-color: #CDEBD9;
+}

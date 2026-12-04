@@ -64,6 +64,9 @@
         // ใบ QR ชี้ไปคลาวด์ HQ (มือถือไม่ต้องต่อ Wi-Fi ร้าน) — ต้องจับคู่กับ HQ แล้ว ไม่งั้นใช้ที่อยู่ในร้านเหมือนเดิม
         tableQrViaCloud:      { label: 'ใบ QR เปิดผ่านคลาวด์ (ไม่ต้องต่อ Wi-Fi ร้าน)', def: false, check: bool, layers: HQ_BRANCH },
 
+        // ส่งมอบแล้ว (SERVED) พนักงานลืมกดปิดรายการ → ระบบปิดให้เองเมื่อเกินเวลานี้ · 0 = ไม่ปิดอัตโนมัติ
+        autoCompleteServedMin: { label: 'ปิดรายการเองหลังส่งมอบ (นาที · 0 = ปิดเอง)', def: 30, check: int(0, 720), layers: HQ_BRANCH },
+
         /* ── ชำระเงิน ── */
         qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },
         slipMode:             { label: 'การตรวจสลิป', def: 'review', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },

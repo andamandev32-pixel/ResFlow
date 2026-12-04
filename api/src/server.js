@@ -220,6 +220,8 @@ async function start() {
     startPaymentPoller({ pool, tx }, () => BRANCH_ID, {
         publish, onError: (err) => app.log.warn(`[beam] ถามสถานะไม่สำเร็จ: ${err.message}`),
     });
+    // ส่งมอบแล้วลืมกดปิดรายการ → ปิดให้เองตามค่าตั้ง autoCompleteServedMin
+    require('./orders-auto').startAutoComplete({ query, tx, branchId: () => BRANCH_ID, publish, log: app.log });
     if (!require('./payments/beam-client').configured()) {
         app.log.info('ยังไม่ได้ตั้งค่าบัญชี Beam (RF_BEAM_MERCHANT_ID / RF_BEAM_API_KEY) — ใช้ได้เฉพาะเงินสดและ QR ของร้าน');
     }

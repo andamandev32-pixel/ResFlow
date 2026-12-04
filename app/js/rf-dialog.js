@@ -4,6 +4,7 @@
  * แทน window.prompt · ใช้สไตล์จาก css/rf-dialog.css (ไม่แตะ design-system-2)
  *   const text = await RFDialog.reason({ title, message, chips: ['…'], confirmText });
  *   → string (ตัดช่องว่างแล้ว ไม่ว่าง) หรือ null ถ้ากดยกเลิก/Esc/คลิกพื้นหลัง
+ * ช่องบรรทัดเดียว (เช่น รหัสจับคู่): { single: true, inputmode: 'numeric', maxlength: 6 }
  */
 const RFDialog = {
     reason(opts = {}) {
@@ -23,8 +24,12 @@ const RFDialog = {
                     ${chips.length ? `<div class="rf-dlg-chips">${chips.map((c) =>
                         `<button type="button" class="rf-dlg-chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
                     <label class="sip-label" for="rfDlgText">${esc(opts.label || 'เหตุผล (ต้องระบุ)')}</label>
-                    <textarea class="sip-input rf-dlg-text" id="rfDlgText" rows="3" maxlength="200"
-                              placeholder="${esc(opts.placeholder || 'พิมพ์เหตุผลสั้น ๆ')}"></textarea>
+                    ${opts.single
+                        ? `<input class="sip-input rf-dlg-line" id="rfDlgText" autocomplete="off" maxlength="${Number(opts.maxlength) || 200}"
+                                  ${opts.inputmode ? `inputmode="${esc(opts.inputmode)}"` : ''}
+                                  placeholder="${esc(opts.placeholder || '')}">`
+                        : `<textarea class="sip-input rf-dlg-text" id="rfDlgText" rows="3" maxlength="200"
+                                  placeholder="${esc(opts.placeholder || 'พิมพ์เหตุผลสั้น ๆ')}"></textarea>`}
                 </div>
                 <div class="rf-dlg-foot">
                     <button type="button" class="btn btn-outline" data-act="cancel">${esc(opts.cancelText || 'ไม่ยกเลิก')}</button>

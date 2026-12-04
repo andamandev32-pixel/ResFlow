@@ -25,8 +25,10 @@
         PAID:            ['SENT_TO_KITCHEN', 'VOIDED', 'REFUNDED'],
         SENT_TO_KITCHEN: ['PREPARING', 'READY', 'VOIDED'],
         PREPARING:       ['READY', 'VOIDED'],
-        READY:           ['SERVED'],
-        SERVED:          ['COMPLETED'],
+        // อาหารผิด/ลูกค้าเปลี่ยนใจหลังทำเสร็จ: คืนเงินได้เลยโดยไม่ต้องปิดรายการก่อน
+        // (ใช้ REFUNDED ไม่ใช่ VOIDED เพราะต้องคืนเงินที่ Beam ด้วย)
+        READY:           ['SERVED', 'REFUNDED'],
+        SERVED:          ['COMPLETED', 'REFUNDED'],
         COMPLETED:       ['REFUNDED'],
         CANCELLED: [], VOIDED: [], REFUNDED: [],
 

@@ -18,3 +18,4 @@
 .rf-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
 .rf-dlg-foot .btn[disabled] { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .rf-dlg { animation: none; } }
+.rf-dlg-line { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 18px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }

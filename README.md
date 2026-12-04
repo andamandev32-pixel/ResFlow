@@ -37,7 +37,7 @@
 cp .env.example .env
 docker compose up -d db                                   # PostgreSQL พอร์ต 5435
 cd api && npm install && npm run migrate && npm run seed  # ครั้งแรกเท่านั้น
-npm start                                                 # → http://localhost:8080/app/login.html
+npm start                                                 # → http://localhost:8080/app/login.html (พอร์ตตาม PORT ใน .env)
 npm test && npm run test:int                              # unit + ทดสอบกับฐานจริง
 ```
 

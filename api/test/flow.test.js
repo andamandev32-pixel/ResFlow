@@ -33,3 +33,12 @@ test('เปิดโต๊ะ: ระหว่างรอชำระ "ยก�
     assert.ok(CFFlow.canGo('OPEN_TAB', 'VOIDED', M));
     assert.ok(CFFlow.needsReason('VOIDED'));
 });
+
+test('จ่ายก่อน: ทำเสร็จ/ส่งมอบแล้วคืนเงินได้เลย โดยไม่ต้องปิดรายการก่อน', () => {
+    const { CFFlow } = require('../../shared/cf-flow');
+    assert.ok(CFFlow.canGo('READY', 'REFUNDED', 'PAY_FIRST'));
+    assert.ok(CFFlow.canGo('SERVED', 'REFUNDED', 'PAY_FIRST'));
+    // ยกเลิกบิล (VOIDED) ไม่เปิด: ไม่คืนเงินที่ Beam จึงห้ามใช้กับบิลที่จ่ายแล้ว
+    assert.ok(!CFFlow.canGo('READY', 'VOIDED', 'PAY_FIRST'));
+    assert.ok(!CFFlow.canGo('PAID', 'VOIDED', 'OPEN_TABLE'));
+});

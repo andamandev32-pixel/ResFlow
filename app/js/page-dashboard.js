@@ -415,7 +415,13 @@ const DashPage = {
         } catch (err) { showToast(err.message || 'จับคู่ไม่สำเร็จ', 'error', 6000); }
     },
     async hqResync() {
-        if (!confirm('ส่งข้อมูลทั้งหมดของสาขาขึ้นส่วนกลางใหม่? (ใช้เมื่อส่วนกลางข้อมูลไม่ครบ ไม่กระทบการขาย)')) return;
+        const go = await Drawer.confirm({
+            title: 'ส่งข้อมูลขึ้นส่วนกลางใหม่?',
+            message: 'ส่งข้อมูลทั้งหมดของสาขาขึ้นส่วนกลางอีกรอบ',
+            note: 'ใช้เมื่อส่วนกลางข้อมูลไม่ครบ ไม่กระทบการขาย',
+            confirmText: 'ส่งใหม่', danger: false,
+        });
+        if (!go) return;
         try { const r = await CFApi.post('/api/sync/resync', {}); showToast(`ใส่คิวส่ง ${CFApp.int(r.queued)} แถวแล้ว`, 'success'); Drawer.close(); }
         catch (err) { showToast(err.message || 'ไม่สำเร็จ', 'error'); }
     },
@@ -476,7 +482,12 @@ const DashPage = {
 
     /** ผูกเครื่อง Beam Bolt — กรอกรหัส 6 หลักที่ขึ้นบนเครื่อง Bolt ตอนเข้าโหมด Pairing */
     async pairBolt(id) {
-        const code = window.prompt('กรอกรหัส 6 หลักที่ขึ้นบนหน้าจอเครื่อง Beam Bolt (โหมด Pairing)');
+        const code = await RFDialog.reason({
+            title: 'ผูกเครื่อง Beam Bolt', message: 'เครื่อง ' + id,
+            label: 'รหัส 6 หลักบนจอเครื่อง Bolt (โหมด Pairing)', placeholder: '000000',
+            single: true, inputmode: 'numeric', maxlength: 6,
+            confirmText: 'ผูกเครื่อง', cancelText: 'ยกเลิก',
+        });
         if (!code) return;
         try {
             await CFStore.cmd('post', '/api/devices/' + encodeURIComponent(id) + '/bolt-pair', { pairingCode: code.trim() });
@@ -485,7 +496,11 @@ const DashPage = {
         } catch (err) { showToast(err.message || 'ผูกเครื่องไม่สำเร็จ', 'error', 5000); }
     },
     async unpairBolt(id) {
-        if (!window.confirm('เลิกผูกเครื่อง Bolt จาก ' + id + '? เครื่อง Bolt จะออกจากระบบ')) return;
+        const ok = await Drawer.confirm({
+            title: 'เลิกผูกเครื่อง Bolt?', message: 'เครื่อง ' + id,
+            note: 'เครื่อง Bolt จะออกจากระบบ', confirmText: 'เลิกผูก', danger: true,
+        });
+        if (!ok) return;
         try {
             await CFStore.cmd('delete', '/api/devices/' + encodeURIComponent(id) + '/bolt-pair');
             showToast('เลิกผูกเครื่อง Bolt แล้ว', 'success');

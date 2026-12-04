@@ -116,12 +116,57 @@ const TablePage = {
     },
     toggleTab() { this.showTab = !this.showTab; this.renderTab(); },
 
+    /**
+     * กล่องยืนยัน/แจ้งเตือนของหน้าลูกค้า (แทน confirm/alert ของเบราว์เซอร์ที่เป็นภาษาของเครื่อง)
+     * ข้อความผ่าน this.t ทุกครั้งที่เรียก · ไม่ใส่ cancel = กล่องแจ้งอย่างเดียว · คืน true เมื่อกดปุ่มหลัก
+     */
+    dialog({ title, message, ok, cancel }) {
+        const esc = (s) => this.esc(s);
+        const root = document.createElement('div');
+        root.className = 'rf-cdlg-root';
+        root.innerHTML = `<div class="rf-cdlg-overlay"></div>
+            <div class="rf-cdlg" role="alertdialog" aria-modal="true" aria-labelledby="rfCdlgT">
+                <div class="rf-cdlg-title" id="rfCdlgT">${esc(title)}</div>
+                ${message ? `<div class="rf-cdlg-msg">${esc(message)}</div>` : ''}
+                <div class="rf-cdlg-foot">
+                    ${cancel ? `<button type="button" class="rf-cdlg-btn" data-v="0">${esc(cancel)}</button>` : ''}
+                    <button type="button" class="rf-cdlg-btn is-main" data-v="1">${esc(ok)}</button>
+                </div>
+            </div>`;
+        document.body.appendChild(root);
+        const prev = document.activeElement;
+        return new Promise((resolve) => {
+            const done = (v) => {
+                document.removeEventListener('keydown', onKey, true);
+                root.remove();
+                if (prev && prev.focus) try { prev.focus(); } catch (e) { /* ไม่เป็นไร */ }
+                resolve(v);
+            };
+            const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+            root.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-v]');
+                if (b) done(b.dataset.v === '1');
+                else if (e.target.classList.contains('rf-cdlg-overlay') && cancel) done(false);
+            });
+            document.addEventListener('keydown', onKey, true);
+            setTimeout(() => { const m = root.querySelector('.is-main'); if (m) m.focus(); }, 0);
+        });
+    },
+    notifyError(err) {
+        return this.dialog({ title: this.t('ทำรายการไม่สำเร็จ'), message: err && err.message, ok: this.t('ตกลง') });
+    },
+
     async requestBill() {
-        if (!window.confirm(this.t('เรียกพนักงานมาเก็บเงินเลยไหม? หลังจากนี้จะสั่งเพิ่มจากหน้านี้ไม่ได้'))) return;
+        const go = await this.dialog({
+            title: this.t('เรียกพนักงานมาเก็บเงินเลยไหม?'),
+            message: this.t('หลังจากนี้จะสั่งเพิ่มจากหน้านี้ไม่ได้'),
+            ok: this.t('เรียกพนักงาน'), cancel: this.t('ยังไม่เรียก'),
+        });
+        if (!go) return;
         try {
             await this.api('POST', this.base() + '/request-bill', {});
             await this.loadInfo();
-        } catch (err) { alert(err.message); }
+        } catch (err) { this.notifyError(err); }
     },
 
     async submit(cart, total) {
@@ -149,7 +194,7 @@ const TablePage = {
     async payNow() {
         let ch;
         try { ch = await this.api('POST', this.base() + '/pay', {}); }
-        catch (err) { alert(err.message); return; }
+        catch (err) { this.notifyError(err); return; }
         this.paying = ch;
         this.renderTab();
         const main = document.getElementById('tpMain');

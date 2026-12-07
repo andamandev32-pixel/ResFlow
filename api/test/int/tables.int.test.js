@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const openShift = require('./_open-shift');
 const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool } = require('../../src/db/pool');
@@ -24,7 +25,7 @@ const SUKI = (style, noodle, sauce) => [{ optionId: 'MO-ST-' + style }, { option
 
 async function inTx(fn) {
     const c = await pool.connect();
-    try { await c.query('BEGIN'); return await fn(c); }
+    try { await c.query('BEGIN'); await openShift(c); return await fn(c); }
     finally { await c.query('ROLLBACK'); c.release(); }
 }
 const branchOf = async (c) => (await c.query('SELECT branch_id FROM rf_node')).rows[0].branch_id;

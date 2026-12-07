@@ -138,7 +138,9 @@ const TablesPage = {
         if (!t) return '<div class="ds-note">ไม่พบโต๊ะ</div>';
         if (!t.session) {
             return `
-                <div class="ds-note" style="margin-bottom:12px">โต๊ะว่าง — เปิดโต๊ะเพื่อเริ่มบิลใหม่ ลูกค้าสั่งได้หลายรอบแล้วจ่ายตอนปิด</div>
+                ${CFStore.openShift()
+                    ? '<div class="ds-note" style="margin-bottom:12px">โต๊ะว่าง — เปิดโต๊ะเพื่อเริ่มบิลใหม่ ลูกค้าสั่งได้หลายรอบแล้วจ่ายตอนปิด</div>'
+                    : '<div class="ds-block" style="margin-bottom:12px">ยังไม่เปิดรอบการขาย — เปิดโต๊ะไม่ได้ ต้องเปิดรอบก่อน</div>'}
                 <div class="sip-field">
                     <label class="sip-label" for="tGuests">จำนวนลูกค้า</label>
                     <input class="sip-input" id="tGuests" type="number" min="1" max="30" value="${t.seats || 2}">
@@ -179,7 +181,7 @@ const TablesPage = {
         if (!t) return '';
         if (!t.session) {
             return `<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
-                <button class="btn btn-primary" onclick="TablesPage.openTable()">
+                <button class="btn btn-primary" ${CFStore.openShift() ? '' : 'disabled title="ยังไม่เปิดรอบการขาย"'} onclick="TablesPage.openTable()">
                     <i data-lucide="utensils" class="icon-sm"></i> เปิดโต๊ะ</button>`;
         }
         const o = CFStore.byId('orders', t.session.orderId);

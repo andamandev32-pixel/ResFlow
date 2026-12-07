@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const net = require('net');
 const { listUsbPrinters, isLinuxDevice } = require('../print/usb');
 const { publish } = require('./stream');
+const { CFPerms } = require(path.join(__dirname, '..', '..', '..', 'shared', 'cf-perms.js'));
 const { CF_STATION_KEYS } = require(path.join(__dirname, '..', '..', '..', 'shared', 'cf-consts.js'));
 
 function registerPrinters(app, { query, tx, branchId, helpers }) {
@@ -200,10 +201,11 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
     /** พรีวิวตามจริง — ความกว้างเป็นของเครื่องพิมพ์ที่ใช้จริง (?doc=receipt | ?doc=kslip&station=BAR&round=1) */
     app.get('/api/orders/:id/print-preview', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        const isSlip = req.query.doc === 'kslip';
+        // สลิปครัว: ครัวดูได้ด้วย (สิทธิ์เดียวกับตอนสั่งพิมพ์) · ใบเสร็จ: คนรับเงินเท่านั้น
+        if (!(isSlip && ctx.user && CFPerms.can(ctx.user.role, 'KITCHEN'))) requirePerm(ctx, 'PAY_RECEIVE');
         const { receipt, kitchenSlip, bitsToPng } = require('../print/raster');
         const { printerFor } = require('../print/worker');
-        const isSlip = req.query.doc === 'kslip';
 
         const r = await tx(async (c) => {
             const o = await loadOrder(c, req.params.id);

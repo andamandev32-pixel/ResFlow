@@ -94,7 +94,7 @@ const KdsPage = {
                         <i data-lucide="undo-2" class="icon-sm"></i> ย้อนกลับ</button>
                 </div>` : `
                 <div class="cf-kds-acts">
-                    <button class="btn btn-outline btn-sm cf-kds-slip" title="ดูสลิปครัว" onclick="CFDocs.previewKitchenSlip('${o.id}','${t.st}')">
+                    <button class="btn btn-outline btn-sm cf-kds-slip" title="ดูสลิปครัว" onclick="CFDocs.previewKitchenSlip('${o.id}','${t.st}',${t.roundNo})">
                         <i data-lucide="printer" class="icon-sm"></i>
                     </button>
                     <button class="btn btn-primary cf-kds-ready" onclick="KdsPage.ready('${o.id}', ${t.roundNo}, '${t.st}')">
@@ -263,9 +263,7 @@ const KdsPage = {
     boot() {
         CFApp.boot({ page: 'kds' });
 
-        // สถานีเริ่มต้นจากอุปกรณ์ที่ผูกไว้ (§30) — จอบาร์ควรเปิดมาที่บาร์เลย
-        const dev = CFStore.byId('devices', CFApp.deviceId());
-        if (dev && dev.assignedStation) this.state.station = dev.assignedStation;
+        // เปิดจอครัวมาที่ "ทั้งหมด" เสมอ (ค่าเริ่มต้นของ state) — จะดูสถานีเดียวค่อยกดแท็บเอง
         document.body.classList.toggle('cf-kitchen-mode', this.focusOn());
 
         this.render();

@@ -292,7 +292,7 @@ const CashierPage = {
 
         // transition('PAID') จะสร้าง Payment แล้ว chain SENT_TO_KITCHEN ให้เอง
         // → ตั๋วจะไปโผล่ที่ KDS ในอีกแท็บภายใน ~1.5 วินาที
-        if (CFOrders.transition(orderId, 'PAID', { received })) {
+        if (await CFOrders.transition(orderId, 'PAID', { received })) {
             Drawer.close();
             showToast('รับชำระ ' + o.orderNo + ' แล้ว — ส่งเข้าครัวอัตโนมัติ', 'success');
         }
@@ -418,6 +418,13 @@ const CashierPage = {
         this.onReason(r);
     },
 
+    /** บิลหมดเวลาชำระต้องผ่าน "รอตรวจ" ก่อน จึงยืนยันหรือปฏิเสธได้ (ผังสถานะ) */
+    async _toReview(orderId) {
+        const o = CFStore.byId('orders', orderId);
+        if (!o || o.status !== 'PAYMENT_TIMEOUT') return true;
+        return await CFOrders.transition(orderId, 'PAYMENT_REVIEW') !== false;
+    },
+
     async confirmOverride() {
         const { orderId, reason } = this._review;
         if (!reason.trim()) return;
@@ -433,7 +440,8 @@ const CashierPage = {
         });
         if (!ok) return;
 
-        if (CFOrders.transition(orderId, 'PAID', { reason, override: true })) {
+        if (!await this._toReview(orderId)) return;
+        if (await CFOrders.transition(orderId, 'PAID', { reason, override: true })) {
             Drawer.close();
             showToast('ยืนยันการชำระ ' + o.orderNo + ' แล้ว', 'success');
         }
@@ -452,7 +460,8 @@ const CashierPage = {
         });
         if (!ok) return;
 
-        if (CFOrders.transition(orderId, 'PAYMENT_FAILED', { reason })) {
+        if (!await this._toReview(orderId)) return;
+        if (await CFOrders.transition(orderId, 'PAYMENT_FAILED', { reason })) {
             Drawer.close();
             showToast('บันทึกแล้ว — ออเดอร์กลับไปรอชำระใหม่ได้', 'warning');
         }
@@ -492,12 +501,12 @@ const CashierPage = {
         });
     },
 
-    serve(orderId) {
-        if (CFOrders.transition(orderId, 'SERVED')) {
-            CFOrders.transition(orderId, 'COMPLETED');
-            Drawer.close();
-            showToast('ส่งมอบเรียบร้อย', 'success');
-        }
+    async serve(orderId) {
+        // สองคำสั่งเป็นลำดับ — ตัวที่สองต้องรอให้บิลเป็น SERVED ก่อน
+        if (!await CFOrders.transition(orderId, 'SERVED')) return;
+        await CFOrders.transition(orderId, 'COMPLETED');
+        Drawer.close();
+        showToast('ส่งมอบเรียบร้อย', 'success');
     },
 
     /* ── เรียกคิวซ้ำ · พิมพ์ซ้ำ (migration 011) ───────────── */

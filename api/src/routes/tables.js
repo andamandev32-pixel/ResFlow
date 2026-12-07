@@ -17,7 +17,7 @@ const S = require('../serialize/snapshot');
 const { publish } = require('./stream');
 const {
     audit, touch, ApiError, settingsOf, branchCode, priceCart, nextOrderNo,
-    sendToKitchen, transition, ruleData, reserveStock,
+    sendToKitchen, transition, ruleData, reserveStock, requireOpenShift,
 } = require('./orders');
 
 const newToken = () => crypto.randomBytes(12).toString('base64url');
@@ -142,8 +142,8 @@ async function openTable(c, branchId, tableId, body, ctx, opts) {
     const open = await c.query("SELECT id FROM table_session WHERE table_id = $1 AND status <> 'CLOSED'", [tableId]);
     if (open.rows.length) throw new ApiError(409, `โต๊ะ ${t.label} เปิดอยู่แล้ว`);
 
+    const shift = await requireOpenShift(c, branchId);
     const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
-    const shift = (await c.query("SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
     const sessionId = 'TS-' + orderId.slice(2);
     const guests = body.guests != null ? Math.max(1, parseInt(body.guests, 10) || 1) : null;
     const qrToken = newToken();              // ใบ QR ของการเข้าร้านครั้งนี้
@@ -154,7 +154,7 @@ async function openTable(c, branchId, tableId, body, ctx, opts) {
                                channel, service_mode, table_session_id, table_label)
          VALUES ($1,$2,$3,$4,$5,$6,'DINE_IN','OPEN_TAB',0,0,0,nextval('global_rev'),
                  $7,'OPEN_TABLE',$8,$9)`,
-        [orderId, branchId, orderNo, bdate, crypto.randomUUID(), shift ? shift.id : null,
+        [orderId, branchId, orderNo, bdate, crypto.randomUUID(), shift.id,
          ctx.user ? (body.channel === 'STAFF' ? 'STAFF' : 'POS') : 'STAFF', sessionId, t.label]);
     await c.query(
         `INSERT INTO table_session (id, branch_id, table_id, order_id, status, guests, opened_by, qr_token)

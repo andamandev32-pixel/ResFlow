@@ -49,7 +49,14 @@
                 if (opts.publicPage && window.CF_BACKEND === 'api') return;
 
                 const out = CFStore.init();
-                if (out && typeof out.then === 'function') await out;
+                if (out && typeof out.then === 'function') {
+                    try { await out; } catch (err) {
+                        // คีออสก์ที่ยังไม่จับคู่ดึง snapshot ไม่ได้ (401) — ปล่อยให้หน้าเปิดช่องกรอกรหัสเอง
+                        // ห้ามถือเป็น session พนักงานหมดอายุ: ตู้ไม่ใช้สิทธิ์พนักงานอยู่แล้ว
+                        if (opts.unpairedOk && err && err.status === 401) return;
+                        throw err;
+                    }
+                }
 
                 // ตรวจสิทธิ์หลังข้อมูลพร้อม (ตาราง users อยู่ใน snapshot)
                 // นี่เป็นด่านระดับ UX เท่านั้น — เซิร์ฟเวอร์ต้องตรวจซ้ำทุก endpoint เสมอ

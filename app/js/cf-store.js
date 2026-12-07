@@ -275,6 +275,8 @@
         async cmd(method, path, body, opts) {
             if (MODE !== 'api') throw new Error('[CFStore] cmd() ใช้ได้เฉพาะหลังบ้าน api');
             const out = await CFApi[method.toLowerCase()](path, body, opts);
+            // รอบที่ค้างอยู่อาจเริ่มก่อนคำสั่งนี้ (ได้ภาพเก่า) — รอให้จบแล้วดึงใหม่
+            if (refreshing) await refreshing.catch(() => {});
             await refresh('local');       // ดึงภาพจริงกลับมาแทนการเดาเอง
             return out;
         },

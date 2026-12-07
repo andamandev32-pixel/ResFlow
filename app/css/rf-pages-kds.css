@@ -87,9 +87,10 @@ body[data-page="reports"] .sip-kpi .sip-kpi-icon { border-radius: 12px; }
 body[data-page="reports"] .sip-kpi .sip-kpi-value { letter-spacing: -.01em; }
 
 /* ══ KDS แบบกระชับ (ตามภาพ): หัวชื่อหน้า + ปุ่มสถานีทรงเม็ดยา · ตั๋วขอบสีตามอายุ · ปุ่มพร้อมเสิร์ฟเขียวเต็มแถว ══ */
-body[data-page="kds"] .cf-kds-bar { padding: 8px 14px; gap: 10px; flex-wrap: nowrap; }
+/* แถวบน: ชื่อหน้า + นาฬิกา · แถวล่าง: ปุ่มสถานีชิดซ้ายใต้ชื่อ "จอครัว" */
+body[data-page="kds"] .cf-kds-bar { padding: 8px 14px; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
 body[data-page="kds"] .cf-kds-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; flex-shrink: 0; }
-body[data-page="kds"] .cf-kds-stations { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+body[data-page="kds"] .cf-kds-stations { order: 1; flex-basis: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
 body[data-page="kds"] .cf-kds-tab { padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; gap: 5px;
     border: 1px solid var(--border-light, #cfd3d9); color: var(--text-secondary); background: #fff; }
 body[data-page="kds"] .cf-kds-tab-n { background: transparent; padding: 0; min-width: 0; font-size: inherit; color: inherit; }
@@ -118,7 +119,6 @@ body[data-page="kds"] .cf-kds-ready:hover { filter: brightness(.94); }
 body[data-page="kds"].cf-kitchen-mode .cf-kds-no { font-size: 32px; }
 body[data-page="kds"].cf-kitchen-mode .cf-kds-stline { font-size: 17px; }
 body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 20px; }
-@media (max-width: 640px) { body[data-page="kds"] .cf-kds-bar { flex-wrap: wrap; } }
 
 /* ══ KDS: แถบบนเป็นวิดเจ็ต (การ์ดมนลอยในหน้า) แทนแถบเต็มความกว้าง ══ */
 body[data-page="kds"] .cf-kds-page { padding: 24px 32px 32px; gap: 16px; }

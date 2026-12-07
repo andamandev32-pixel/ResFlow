@@ -270,34 +270,60 @@ const CFDocs = {
        ══════════════════════════════════════════════════════ */
     previewReceipt(orderId) {
         const o = CFStore.byId('orders', orderId);
-        CFPrint.preview({
-            title: 'ใบเสร็จรับเงิน — ' + (o ? o.orderNo : ''),
-            size: CFStore.settings().receiptWidth,
-            sizes: ['58mm', '80mm'],
-            build: (w) => CFDocs.receiptRoll(orderId, w),
-            docRef: { type: 'receipt', orderId },
+        const title = 'ใบเสร็จรับเงิน — ' + (o ? o.orderNo : '');
+        const id = encodeURIComponent(orderId);
+        CFPrint.previewServer({
+            title,
+            previewPath: '/api/orders/' + id + '/print-preview?doc=receipt',
+            printPath: '/api/orders/' + id + '/receipt',
+            fallback: {
+                title,
+                size: CFStore.settings().receiptWidth,
+                sizes: ['58mm', '80mm'],
+                build: (w) => CFDocs.receiptRoll(orderId, w),
+                docRef: { type: 'receipt', orderId },
+            },
         });
     },
 
-    previewKitchenSlip(orderId, station) {
+    /** roundNo = รอบของตั๋วบนจอครัว (บิลเปิดโต๊ะ) · ไม่ส่ง = ทุกรอบ */
+    previewKitchenSlip(orderId, station, roundNo) {
         const o = CFStore.byId('orders', orderId);
-        CFPrint.preview({
-            title: 'สลิปครัว ' + CFApp.stationLabel(station) + ' — ' + (o ? o.orderNo : ''),
-            size: CFStore.settings().kitchenSlipWidth,
-            sizes: ['58mm', '80mm'],
-            build: (w) => CFDocs.kitchenSlipRoll(orderId, station, w),
-            docRef: { type: 'kslip', orderId, station },
+        const title = 'สลิปครัว ' + CFApp.stationLabel(station) + ' — ' + (o ? o.orderNo : '');
+        const id = encodeURIComponent(orderId);
+        CFPrint.previewServer({
+            title,
+            previewPath: '/api/orders/' + id + '/print-preview?doc=kslip&station=' + encodeURIComponent(station) +
+                (roundNo ? '&round=' + roundNo : ''),
+            printPath: '/api/orders/' + id + '/kitchen-slip',
+            printBody: roundNo ? { station, roundNo } : { station },
+            fallback: {
+                title,
+                size: CFStore.settings().kitchenSlipWidth,
+                sizes: ['58mm', '80mm'],
+                build: (w) => CFDocs.kitchenSlipRoll(orderId, station, w),
+                docRef: { type: 'kslip', orderId, station },
+            },
         });
     },
 
     previewClosing(shiftId) {
-        CFPrint.preview({
-            title: 'ใบสรุปปิดรอบการขาย',
-            size: CFStore.settings().closingWidth || 'A4',
-            sizes: ['58mm', '80mm', 'A4'],
-            // กระดาษม้วนได้ฉบับย่อ A4 ได้ฉบับเต็ม — ตารางหลายคอลัมน์ลง 48 มม. ไม่ได้
-            build: (w) => (w === 'A4' ? CFDocs.closingA4(shiftId) : CFDocs.closingRoll(shiftId, w)),
-            docRef: { type: 'closing', orderId: null },
+        const title = 'ใบสรุปปิดรอบการขาย';
+        const id = encodeURIComponent(shiftId);
+        CFPrint.previewServer({
+            title,
+            previewPath: '/api/reports/shift/' + id + '/print-preview',
+            printPath: '/api/reports/shift/' + id + '/print',
+            fallback: {
+                title,
+                size: CFStore.settings().closingWidth || 'A4',
+                sizes: ['58mm', '80mm', 'A4'],
+                // กระดาษม้วนได้ฉบับย่อ A4 ได้ฉบับเต็ม — ตารางหลายคอลัมน์ลง 48 มม. ไม่ได้
+                build: (w) => (w === 'A4' ? CFDocs.closingA4(shiftId) : CFDocs.closingRoll(shiftId, w)),
+                docRef: { type: 'closing', orderId: null },
+            },
+            // ฉบับเต็ม A4 มีแค่ทางเบราว์เซอร์ — ต้องเลือกได้เสมอ แม้ตั้งเครื่องพิมพ์ม้วนแล้ว
+            browserAlways: 'ฉบับเต็ม A4 / เบราว์เซอร์',
         });
     },
 };

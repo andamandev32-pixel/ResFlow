@@ -15,6 +15,7 @@ const { createFakeBeam } = require('../fake-beam');
 const { createOrder, transition } = require('../../src/routes/orders');
 const { saveTable, openTable, addRound } = require('../../src/routes/tables');
 const P = require('../../src/payments');
+const openShift = require('./_open-shift');
 
 const KIOSK = { actorKind: 'KIOSK', actorUserId: null, deviceId: 'KIOSK-01', ip: null, user: null,
                 device: { id: 'KIOSK-01', kind: 'KIOSK' } };
@@ -24,7 +25,7 @@ const D = { tx, pool };
 const uuid = () => crypto.randomUUID();
 const SUKI = [{ optionId: 'MO-ST-SOUP' }, { optionId: 'MO-ND-GLASS' }, { optionId: 'MO-SC-MILD' }];
 
-let fake, port, br;
+let fake, port, br, endShift;
 const ctl = (path, body) => fetch(`http://127.0.0.1:${port}/__control/${path}`,
     { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
 const one = async (sql, params) => (await pool.query(sql, params)).rows[0];
@@ -36,6 +37,7 @@ test.before(async () => {
     process.env.RF_BEAM_MERCHANT_ID = 'test-merchant';
     process.env.RF_BEAM_API_KEY = 'test-key';
     br = (await one('SELECT branch_id FROM rf_node')).branch_id;
+    endShift = await openShift(pool);
     for (const k of ['payBeamQr', 'payBoltCard']) {
         await pool.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,$2,'BRANCH','true')
                           ON CONFLICT (branch_id, key, layer) DO UPDATE SET value = 'true'`, [br, k]);
@@ -45,6 +47,7 @@ test.after(async () => {
     await pool.query("DELETE FROM app_setting WHERE branch_id = $1 AND layer = 'BRANCH' AND key IN ('payBeamQr','payBoltCard')", [br]);
     await pool.query("UPDATE device SET bolt_connection_id = NULL WHERE id = 'KIOSK-01'");
     await fake.close();
+    await endShift();
     await pool.end();
 });
 

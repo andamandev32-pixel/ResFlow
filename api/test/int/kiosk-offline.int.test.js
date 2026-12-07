@@ -14,16 +14,18 @@ const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool, tx } = require('../../src/db/pool');
 const { createOrder } = require('../../src/routes/orders');
+const openShift = require('./_open-shift');
 
 const KIOSK = { actorKind: 'KIOSK', actorUserId: null, deviceId: 'KIOSK-01', ip: null, user: null,
                 device: { id: 'KIOSK-01', kind: 'KIOSK' } };
 const SUKI = [{ optionId: 'MO-ST-SOUP' }, { optionId: 'MO-ND-GLASS' }, { optionId: 'MO-SC-MILD' }];
-let br;
+let br, endShift;
 
 test.before(async () => {
     br = (await pool.query('SELECT branch_id FROM rf_node')).rows[0].branch_id;
+    endShift = await openShift(pool);
 });
-test.after(async () => { await pool.end(); });
+test.after(async () => { await endShift(); await pool.end(); });
 
 const body = (clientUuid, submitAs) => ({
     clientUuid, paymentMethod: submitAs === 'WAITING_CASH' ? 'CASH' : 'QR', submitAs,

@@ -75,9 +75,8 @@ const KioskBoot = {
 
         msg.textContent = 'กำลังจับคู่…';
         try {
-            const res = await CFApi.post('/api/devices/pair', { code });
-            document.getElementById('deviceGate').hidden = true;
-            CFKiosk.boot({ deviceId: res.deviceId, allowDeviceGate: false });
+            await CFApi.post('/api/devices/pair', { code });
+            location.reload();      // โหลดใหม่ในฐานะตู้ที่จับคู่แล้ว — ได้เมนู ซิงก์ และการพิมพ์ครบ
         } catch (err) {
             msg.textContent = err.message || 'จับคู่ไม่สำเร็จ';
             input.value = '';
@@ -101,10 +100,43 @@ const KioskBoot = {
             deviceId, allowDeviceGate: false,
             online: !CFStore.bootedOffline,
             resume: RFKioskCache.loadSession(),
+            reloaded: (performance.getEntriesByType('navigation')[0] || {}).type === 'reload',
             onState: (st) => RFKioskCache.saveSession(st),
+            onDone: (orderId, kind) => this.printTicket(orderId, kind),
         });
         this.registerSw();
         this.loadVoiceFiles();
+    },
+
+    /**
+     * ใบรับออเดอร์ตอนขึ้นหน้าเสร็จสิ้น — เซิร์ฟเวอร์เลือกเครื่องพิมพ์ที่ผูกกับตู้นี้
+     * พิมพ์ไม่ได้ก็ไม่ขวางลูกค้า (เลขออเดอร์อยู่บนจอแล้ว)
+     */
+    async printTicket(orderId, kind) {
+        try {
+            const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/kiosk-ticket', { kind });
+            if (r.local && r.image) this.printImage(r.image, r.mm);
+        } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); }
+    },
+
+    /** เครื่องพิมพ์ USB ที่เสียบกับตัวตู้ — เบราว์เซอร์พิมพ์เอง (เปิดด้วย --kiosk-printing) */
+    printImage(src, mm) {
+        let stage = document.getElementById('kioskPrint');
+        if (!stage) {
+            stage = document.createElement('div');
+            stage.id = 'kioskPrint';
+            const css = document.createElement('style');
+            css.textContent = '#kioskPrint{display:none}@media print{@page{margin:0}' +
+                'html,body{background:#fff!important;height:auto!important;margin:0!important}body>*{display:none!important}' +
+                'body>#kioskPrint{display:block!important}#kioskPrint img{display:block}}';
+            document.head.appendChild(css);
+            document.body.appendChild(stage);
+        }
+        const img = new Image();
+        img.onload = () => window.print();
+        img.style.width = (mm || 72) + 'mm';
+        img.src = src;
+        stage.replaceChildren(img);
     },
 
     /** ไฟล์เสียงที่ร้านอัดไว้ (P5) — ไม่รู้ก็ไม่เป็นไร ตัวเล่นจะลองไฟล์เองแล้วใช้เสียงสังเคราะห์แทน */

@@ -73,5 +73,20 @@
             ? Number(settings.cashierOverrideLimit) : 0;
     }
 
-    return { CF_PERMS, CF_ROLE_LABEL, CFPerms: { permission, can, overrideLimitFor } };
+    /* สถานะฝั่งส่งอาหาร — ครัวกดได้ด้วย นอกจากคนรับเงิน */
+    const FOOD_STATES = ['SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'];
+
+    /**
+     * บทบาทนี้เปลี่ยนบิลไปเป็นสถานะ `to` ได้ไหม
+     * ยกเลิกบิลที่จ่ายแล้ว/คืนเงิน = ผู้จัดการขึ้นไป (ตรงกับปุ่มที่หน้าจอซ่อนไว้)
+     */
+    function canTransition(role, to) {
+        if (to === 'VOIDED' || to === 'REFUNDED') {
+            return !!CF_PERMS[role] && CF_PERMS[role].PAY_OVERRIDE === true;
+        }
+        if (FOOD_STATES.indexOf(to) !== -1 && can(role, 'KITCHEN')) return true;
+        return can(role, 'PAY_RECEIVE');
+    }
+
+    return { CF_PERMS, CF_ROLE_LABEL, CFPerms: { permission, can, canTransition, overrideLimitFor } };
 });

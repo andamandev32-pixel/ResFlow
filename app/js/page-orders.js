@@ -391,8 +391,8 @@ const OrdersPage = {
 
     setSlipStation(st) { this.state.slipStation = st; },
 
-    go(status) {
-        if (CFOrders.transition(this.state.selectedId, status)) {
+    async go(status) {
+        if (await CFOrders.transition(this.state.selectedId, status)) {
             showToast('เปลี่ยนสถานะเป็น "' + CFApp.statusLabel(status) + '" แล้ว', 'success');
         }
     },

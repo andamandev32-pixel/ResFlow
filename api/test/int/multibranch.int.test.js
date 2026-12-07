@@ -13,6 +13,7 @@ const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool } = require('../../src/db/pool');
 const { createOrder } = require('../../src/routes/orders');
+const openShift = require('./_open-shift');
 const { saveProduct, setAvailability, saveSettings } = require('../../src/routes/admin');
 const { effectiveSettings } = require('../../src/settings');
 
@@ -24,6 +25,7 @@ async function inTx(fn) {
     const c = await pool.connect();
     try {
         await c.query('BEGIN');
+        await openShift(c);
         return await fn(c);
     } finally {
         await c.query('ROLLBACK');

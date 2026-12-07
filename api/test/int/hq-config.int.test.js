@@ -49,6 +49,11 @@ async function pair(db, hqBranchId) {
 }
 const price = async (db, pid, s) => Number((await db.query('SELECT price FROM product_price WHERE product_id = $1 AND serve_type = $2', [pid, s])).rows[0].price);
 
+/* HQ บันทึกสินค้าแบบแทนทั้งแถว แล้วสาขาดึงไปทับ — ต้องส่งครบทุกช่อง ไม่งั้นรูป/กลุ่ม/ป้ายแนะนำในฐานที่ทดสอบหาย */
+const fields = (p) => ({ categoryId: p.category_id, groupTh: p.group_th, nameTh: p.name_th, nameEn: p.name_en,
+    imageUrl: p.image_url, artKey: p.art_key, station: p.station, active: p.active, recommended: p.recommended,
+    sort: p.sort, prices: p.prices });
+
 test.before(async () => {
     await require('./_no-live-server')();
     hqDb = wrap(makePool('resflow_hq_test'));
@@ -104,8 +109,7 @@ test('HQ ตั้งราคาพิเศษให้สาขาสยา�
     const p = menu.products.find((x) => x.id === 'P-SK1');
     const base = p.prices.STD;
     const put = await call('PUT', '/api/hq/products/P-SK1', {
-        categoryId: p.category_id, nameTh: p.name_th, nameEn: p.name_en, groupTh: p.group_th, station: p.station,
-        artKey: p.art_key, sort: p.sort, prices: p.prices, branchPrices: { [idSiam]: { STD: base + 20 } }, excludeBranches: [] });
+        ...fields(p), branchPrices: { [idSiam]: { STD: base + 20 } }, excludeBranches: [] });
     assert.equal(put.status, 200, JSON.stringify(put.body));
     await pullOnce(A); await pullOnce(B);
     assert.equal(await price(A, 'P-SK1', 'STD'), base);
@@ -124,7 +128,7 @@ test('สาขาแก้สินค้าของ HQ ไม่ได้ (40
 
 test('ปิดขายสินค้าที่สยาม → สยามซ่อน (deleted_at) สาขาหลักยังขาย · เปิดกลับได้', async () => {
     const p = (await call('GET', '/api/hq/menu')).body.products.find((x) => x.id === 'P-AP1');
-    const body = (ex) => ({ categoryId: p.category_id, nameTh: p.name_th, nameEn: p.name_en, station: p.station, prices: p.prices, excludeBranches: ex });
+    const body = (ex) => ({ ...fields(p), excludeBranches: ex });
     assert.equal((await call('PUT', '/api/hq/products/P-AP1', body([idSiam]))).status, 200);
     await pullOnce(A); await pullOnce(B);
     assert.equal((await B.query(`SELECT deleted_at IS NOT NULL AS gone FROM product WHERE id = 'P-AP1'`)).rows[0].gone, true);

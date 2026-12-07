@@ -22,6 +22,7 @@ const { registerCharges } = require('../../src/routes/charges');
 const { createFakeBeam } = require('../fake-beam');
 const { signWebhook } = require('../../../shared/rf-beam-signature');
 const P = require('../../src/payments');
+const openShift = require('./_open-shift');
 
 const HQ = path.join(__dirname, '..', '..', '..', 'hq', 'src');
 const { makePool, wrap } = require(HQ + '/db/pool');
@@ -49,6 +50,8 @@ async function drain() { for (let i = 0; i < 200; i++) { if (!(await pushOnce({ 
 const deps = (extra) => Object.assign({ query, app: branchApp, payDeps: { pool, tx }, waitSec: 1,
     log: { warn: (m) => console.log('RELAY-WARN', m) } }, extra || {});
 
+let endShift;
+
 test.before(async () => {
     await require('./_no-live-server')();
     process.env.RF_BEAM_WEBHOOK_KEY = WEBHOOK_KEY;
@@ -69,6 +72,7 @@ test.before(async () => {
 
     node0 = (await query('SELECT * FROM rf_node')).rows[0];
     br = node0.branch_id;
+    endShift = await openShift(pool);
     outbox0 = (await query('SELECT COALESCE(max(id), 0)::bigint AS id FROM outbox')).rows[0].id;
     await query('UPDATE outbox SET synced_at = now() WHERE synced_at IS NULL');
 
@@ -95,6 +99,7 @@ test.before(async () => {
 
 test.after(async () => {
     if (relay) relay.stop();
+    await endShift();
     await query(`UPDATE table_session SET status = 'CLOSED', closed_at = now() WHERE table_id = $1`, [table]);
     await query('UPDATE dining_table SET active = false WHERE id = $1', [table]);
     await query(`DELETE FROM app_setting WHERE branch_id = $1 AND layer = 'BRANCH' AND key IN ('payBeamQr', 'tableQrViaCloud')`, [br]);

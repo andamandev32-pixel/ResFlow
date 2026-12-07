@@ -263,6 +263,13 @@ function cleanTableLabel(v) {
    input.submitAs = 'WAITING_CASH' | 'WAITING_PAYMENT' → สร้างแล้วส่งไปรอชำระในทรานแซกชันเดียว
    ส่งซ้ำด้วย clientUuid เดิมได้ผลเดิม ไม่ 409 (เดิมต้องยิงสองครั้ง ครั้งที่สองพังเมื่อ retry)
    ══════════════════════════════════════════════════════════════════ */
+async function requireOpenShift(c, branchId) {
+    const shift = (await c.query(
+        "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
+    if (!shift) throw new ApiError(409, 'ร้านยังไม่เปิดรอบการขาย — แจ้งพนักงาน');
+    return shift;
+}
+
 async function createOrder(c, branchId, input, ctx) {
     const cart = Array.isArray(input.cart) ? input.cart : [];
     if (!cart.length) throw new ApiError(400, 'ตะกร้าว่าง');
@@ -281,6 +288,9 @@ async function createOrder(c, branchId, input, ctx) {
         await submitIfAsked(c, branchId, d.id, input.submitAs, ctx);
         return { orderId: d.id, orderNo: d.order_no, duplicate: true };
     }
+    // ยังไม่เปิดรอบ = ยังไม่รับออเดอร์ ไม่ว่าช่องทางไหน (บิลที่ไม่มีรอบจะหลุดจากยอดปิดรอบ)
+    // ต้องอยู่หลังตรวจกดซ้ำ — บิลที่รับไว้แล้วต้องส่งซ้ำได้แม้รอบปิดไปแล้ว
+    const shift = await requireOpenShift(c, branchId);
     const tableLabel = cleanTableLabel(input.tableLabel);
 
     const { lines, subtotal } = await priceCart(c, branchId, cart);
@@ -294,16 +304,13 @@ async function createOrder(c, branchId, input, ctx) {
 
     const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
 
-    const shift = (await c.query(
-        "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
-
     await c.query(
         `INSERT INTO cf_order (id, branch_id, order_no, business_date, client_uuid, shift_id,
                                kiosk_id, dining_option, status, payment_method,
                                subtotal, discount, total, rev, channel, service_mode, table_label)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ORDER_CONFIRMED',$9,$10,0,$10,nextval('global_rev'),
                  $11,'PAY_FIRST',$12)`,
-        [orderId, branchId, orderNo, bdate, clientUuid, shift ? shift.id : null,
+        [orderId, branchId, orderNo, bdate, clientUuid, shift.id,
          input.kioskId || null, input.diningOption === 'TAKE_AWAY' ? 'TAKE_AWAY' : 'DINE_IN',
          input.paymentMethod === 'QR' ? 'QR' : 'CASH', subtotal,
          channelOf(ctx, input.channel), tableLabel]);
@@ -812,8 +819,8 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             if (!KIOSK_ALLOWED.includes(to)) {
                 throw new ApiError(403, 'คีออสก์เปลี่ยนสถานะนี้ไม่ได้ — ต้องให้พนักงานทำ');
             }
-        } else if (to === 'PAID') {
-            requirePerm(ctx, 'PAY_RECEIVE');
+        } else if (!CFPerms.canTransition(ctx.user.role, to)) {
+            throw new ApiError(403, 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้');
         }
 
         const out = await tx(async (c) => {
@@ -961,4 +968,4 @@ module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
                    audit, touch, ApiError, businessDate, settingsOf, branchCode,
                    priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid,
-                   reserveStock, restockOrder };
+                   reserveStock, restockOrder, requireOpenShift };

@@ -43,15 +43,15 @@ function fontFamily() {
  * เพราะกระดาษม้วนไม่มีความสูงตายตัว ต้องรู้ก่อนว่าจะยาวเท่าไหร่
  */
 /**
- * ขนาดตัวอักษรที่ส่งเข้ามาคิดเป็นจุดที่ความละเอียด `base` dpi (ค่าเริ่มต้น 203 = ของเดิม) แล้วปรับตาม dpi จริง
+ * ขนาดตัวอักษรที่ส่งเข้ามาคิดเป็นจุดที่ 180 dpi ทุกใบ (เหมือน cafeflow) แล้วปรับตาม dpi จริง
  * ของเครื่อง (จากความกว้างจุด) ตอนวาด — เครื่อง 180 dpi จึงได้ตัวหนังสือขนาดจริงบนกระดาษเท่ากัน
  * native = วาดตามจุดจริงไม่ปรับ (ใบทดสอบ — กรอบกับไม้บรรทัดต้องตรงจุดของหัวพิมพ์)
  */
-function createSheet(widthDots, { native = false, base = 203 } = {}) {
+function createSheet(widthDots, { native = false } = {}) {
     const measure = createCanvas(1, 1).getContext('2d');
     let y = 0;
     const ops = [];
-    const k = native ? 1 : dpiOf(widthDots) / base;
+    const k = native ? 1 : dpiOf(widthDots) / 180;
     const sheetW = widthDots / k;
     const pad = Math.round(sheetW * 0.03);
     const inner = sheetW - pad * 2;
@@ -243,7 +243,9 @@ function toBits(canvas, width, height) {
             const i = (y * width + x) * 4;
             // ถ่วงน้ำหนักตามการรับรู้ความสว่างของตา
             const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-            if (lum < 128) out[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
+            // เกณฑ์ 200 ไม่ใช่ 128 (เหมือน cafeflow) — สระ/วรรณยุกต์ของตัวเล็กเป็นเส้นบางที่ขอบเทา ๆ
+            // ตัดที่ 128 แล้ว ำ ี ่ หายบนใบพิมพ์ (ชำระ→ช่าระ, ที่→ที)
+            if (lum < 200) out[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
         }
     }
     return out;
@@ -271,7 +273,7 @@ const dateTime = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium
 function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo, dots }) {
     const W = dots || WIDTH[width] || WIDTH['58mm'];
     const s = createSheet(W);
-    const big = W >= 576 ? 30 : 26;
+    const big = 26;
 
     s.line(stationLabel || station, { size: big, bold: true, align: 'center' });
     s.rule();
@@ -292,10 +294,11 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
     s.rule({ dashed: true });
 
     for (const it of items) {
-        s.row(`${it.qty} × ${pick(it, 'nameSnapshot', 'name_snapshot')}`, '', { size: big, bold: true });
+        s.wrap(`${it.qty} × ${pick(it, 'nameSnapshot', 'name_snapshot')}`,
+               { size: big, bold: true, hang: `${it.qty} × `, lh: 1.35 });
         const serve = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' }[pick(it, 'serveType', 'serve_type')];
         if (serve) s.line('   แบบ: ' + serve, { size: 21 });
-        for (const m of it.mods || []) s.line('   • ' + m.label, { size: 21 });  // เต็มคำเสมอ
+        for (const m of it.mods || []) s.wrap('• ' + m.label, { size: 21, indent: 24, hang: '• ' });  // เต็มคำเสมอ
         s.gap(6);
     }
 
@@ -310,12 +313,12 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
    ══════════════════════════════════════════════════════════════════ */
 function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
-    const narrow = W < 576;
+    const narrow = W < 512;      // 58 มม. = 384/360 จุด · 512 คือ 80 มม. ที่ 180 dpi
     const s = createSheet(W);
     const base = narrow ? 21 : 23;
 
-    s.line(branch.name_th, { size: narrow ? 26 : 30, bold: true, align: 'center' });
-    if (branch.address && !narrow) s.line(branch.address, { size: 18, align: 'center', lh: 1.3 });
+    s.wrap(branch.name_th, { size: narrow ? 26 : 30, bold: true, align: 'center' });
+    if (branch.address && !narrow) s.wrap(branch.address, { size: 18, align: 'center', lh: 1.3 });
     const phone = String((settings && settings.shopPhone) || '').trim();
     if (phone) s.line('โทร ' + phone, { size: 17, align: 'center' });
     if (branch.tax_id) s.line('เลขประจำตัวผู้เสียภาษี ' + branch.tax_id, { size: 17, align: 'center' });
@@ -335,14 +338,14 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
         const name = pick(it, 'nameSnapshot', 'name_snapshot') + (serve ? ` (${serve})` : '');
         if (narrow) {
             // 58 มม. มีที่ราว 22 ตัวอักษร — ชื่อต้องได้บรรทัดของตัวเอง
-            s.line(name, { size: base });
+            s.wrap(name, { size: base });
             s.row(`  ${it.qty} × ${money(it.unit_price)}`, money(it.qty * it.unit_price), { size: base });
         } else {
-            s.row(`${name}  ×${it.qty}`, money(it.qty * it.unit_price), { size: base });
+            s.wrap(`${name}  ×${it.qty}`, { size: base, right: money(it.qty * it.unit_price) });
         }
         // ใบเสร็จใช้ตัวย่อได้ ต่างจากสลิปครัว
         const mods = (it.mods || []).map((m) => pick(m, 'shortLabel', 'short_label', 'label')).filter(Boolean);
-        if (mods.length) s.line('  ' + mods.join(' · '), { size: narrow ? 17 : 18 });
+        if (mods.length) s.wrap(mods.join(' · '), { size: narrow ? 17 : 18, indent: 16 });
     }
 
     s.rule();
@@ -354,7 +357,7 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
             s.row('รับมา', '฿' + money(payment.received), { size: base });
             s.row('เงินทอน', '฿' + money(pick(payment, 'change', 'change_amount')), { size: base, bold: true });
         }
-        if (payment.ref) s.line('อ้างอิง ' + payment.ref, { size: 17 });
+        if (payment.ref) s.wrap('อ้างอิง ' + payment.ref, { size: 17 });
     }
     s.rule({ dashed: true });
     s.line('ขอบคุณที่ใช้บริการ', { size: base, align: 'center' });
@@ -376,7 +379,7 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
    ══════════════════════════════════════════════════════════════════ */
 function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true, dots }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
-    const narrow = W < 576;
+    const narrow = W < 512;      // 58 มม. = 384/360 จุด · 512 คือ 80 มม. ที่ 180 dpi
     const s = createSheet(W);
     const big = narrow ? 28 : 34;
 
@@ -390,7 +393,7 @@ function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '
            { size: narrow ? 20 : 22, bold: true, align: 'center' });
     s.line('ชำระเงิน: ยื่นใบนี้ที่แคชเชียร์', { size: narrow ? 20 : 22, align: 'center' });
     s.rule({ dashed: true });
-    s.line('ใบนี้ใช้ได้เฉพาะการมาครั้งนี้ · ปิดบิลแล้วใช้ไม่ได้', { size: narrow ? 16 : 18, align: 'center' });
+    s.wrap('ใบนี้ใช้ได้เฉพาะการมาครั้งนี้ · ปิดบิลแล้วใช้ไม่ได้', { size: narrow ? 16 : 18, align: 'center' });
     const { canvas, height } = s.render();
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
 }
@@ -398,7 +401,6 @@ function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '
 /* ══════════════════════════════════════════════════════════════════
    บัตรคิวของคีออสก์ — พิมพ์ตอนลูกค้าสั่งเสร็จ (เลขคิว · รายการ · ยอด · วิธีจ่าย)
    เลขคิวใหญ่ที่สุดในใบ · สถานะการจ่ายเป็นแถบดำ — "ยังไม่ได้จ่าย" ห้ามมองข้าม
-   ขนาดตัวอักษรในใบนี้คิดที่ 180 dpi (base: 180) เหมือน cafeflow
    ══════════════════════════════════════════════════════════════════ */
 const TICKET_STATUS = {
     CASH:    ['กรุณาชำระเงินที่เคาน์เตอร์', 'แสดงบัตรนี้กับพนักงาน'],
@@ -409,7 +411,7 @@ const TICKET_STATUS = {
 
 function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
-    const s = createSheet(W, { base: 180 });
+    const s = createSheet(W);
     const title = 32, base = 25, small = 21;
 
     s.wrap((branch && branch.name_th) || '', { size: title, bold: true, align: 'center', lh: 1.3 });

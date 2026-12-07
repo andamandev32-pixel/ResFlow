@@ -26,6 +26,54 @@ const PosPage = {
     },
     setDining(v) { this.dining = v; this.panel.render(); },
 
+    /**
+     * ยังไม่เปิดรอบ → การ์ดเปิดรอบแทนเมนู (เซิร์ฟเวอร์ไม่รับบิลอยู่แล้ว — บอกก่อนที่แคชเชียร์จะรับเงินลูกค้า)
+     * การ์ดวาดครั้งเดียว: store เปลี่ยนแล้วเรียกซ้ำต้องไม่ล้างตัวเลขที่กำลังพิมพ์
+     */
+    paintShift() {
+        const closed = !CFStore.openShift();
+        const gate = document.getElementById('posShift');
+        document.getElementById('posHost').style.display = closed ? 'none' : '';
+        gate.hidden = !closed;
+        if (!closed) { gate.innerHTML = ''; return; }
+        if (gate.firstElementChild) return;
+        gate.innerHTML = `
+            <div class="cf-open-card">
+                <i data-lucide="unlock" class="icon-lg"></i>
+                <div class="cf-open-title">เปิดรอบการขายก่อนเริ่มงาน</div>
+                <div class="cf-open-note">ยังรับออเดอร์ไม่ได้ · นับเงินทอนในลิ้นชักแล้วกรอกด้านล่าง</div>
+                ${CFAuth.can('SHIFT_CLOSE') ? `
+                <div class="cf-open-field">
+                    <label class="sip-label" for="posOpeningCash">เงินตั้งต้นในลิ้นชัก (บาท)</label>
+                    <input class="sip-input" id="posOpeningCash" type="number" min="0" step="1" inputmode="numeric"
+                           placeholder="0" onkeydown="if(event.key==='Enter')PosPage.openShift()">
+                </div>
+                <button class="btn btn-primary" id="posOpenBtn" onclick="PosPage.openShift()">
+                    <i data-lucide="unlock" class="icon-sm"></i> เปิดรอบ</button>`
+                : '<div class="ds-block">บัญชีนี้เปิดรอบไม่ได้ — ให้แคชเชียร์หรือผู้จัดการเปิดรอบ</div>'}
+            </div>`;
+        refreshIcons();
+    },
+    async openShift() {
+        const el = document.getElementById('posOpeningCash');
+        const cash = Number(el.value.trim());
+        if (el.value.trim() === '' || !isFinite(cash) || cash < 0) {
+            showToast('กรุณากรอกเงินตั้งต้นในลิ้นชัก (ไม่มีให้ใส่ 0)', 'error');
+            el.focus();
+            return;
+        }
+        const btn = document.getElementById('posOpenBtn');
+        btn.disabled = true;
+        try {
+            await CFStore.cmd('post', '/api/shifts/open', { openingCash: cash });
+            showToast('เปิดรอบแล้ว — รับออเดอร์ได้', 'success', 4000);
+            this.paintShift();
+        } catch (err) {
+            showToast(err.message || 'เปิดรอบไม่สำเร็จ', 'error', 5000);
+            btn.disabled = false;
+        }
+    },
+
     /** กด "รับเงิน" ที่แผง → เปิดหน้าต่างเลือกวิธีรับเงิน (ยังไม่สร้างบิล) */
     onSubmit(cart, total) {
         this.pending = { cart, total, uuid: crypto.randomUUID() };
@@ -177,7 +225,8 @@ const PosPage = {
         });
         this.panel.render();
         // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่
-        CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); this.paintQueue(); });
+        CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); this.paintShift(); this.paintQueue(); });
+        this.paintShift();
         this.paintQueue();
     },
 };

@@ -1640,7 +1640,12 @@ const CFKiosk = {
             // RETRY — บอกเหตุผลที่อ่านง่าย แล้วกลับไปจับใหม่เอง
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
                 || (r.checks || []).find((c) => !c.ok);
-            const why = r.verdict === 'FAIL' && bad ? bad.msg : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
+            // บอกให้ตรงจุด: ลูกค้าจะได้รู้ว่าต้องขยับมือถืออย่างไร
+            const got = r.parsed || {};
+            const why = r.verdict === 'FAIL' && bad ? bad.msg
+                : got.amount == null ? this.t('อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด')
+                : !got.txAt ? this.t('ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย')
+                : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
             this.camRetry(why + (r.triesLeft ? `<br><small>${this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft })}</small>` : ''));
         } catch (err) {
             if (this.state.screen !== 'qr') return;

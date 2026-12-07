@@ -157,6 +157,37 @@
         return null;
     }
 
+    /**
+     * วันเวลาจากเลขอ้างอิงใน mini-QR ของ K PLUS (ยกมาจาก cafeflow) — ใช้เมื่ออ่านจากภาพไม่ออก
+     * โครง: 016 + ลำดับวันในปี 3 หลัก + HHMM   เช่น 016 341 1022… = 7 ธ.ค. 10:22
+     * ธนาคารอื่นเลขเป็นแบบสุ่ม ใช้ไม่ได้ จึงรับเฉพาะรหัสธนาคาร 004
+     */
+    function refDateTime(fromQr, now) {
+        if (!fromQr || fromQr.bankCode !== '004') return null;
+        const m = /^016(\d{3})(\d{2})(\d{2})/.exec(fromQr.ref);
+        if (!m) return null;
+        const doy = +m[1], hh = +m[2], mm = +m[3];
+        if (doy < 1 || doy > 366 || hh > 23 || mm > 59) return null;
+        const today = new Date(now.getTime() + 7 * 3600000);
+        // วันในเลขอยู่หลังวันนี้ = สลิปของปีก่อน (ไม่ใช่อนาคต)
+        let y = today.getUTCFullYear();
+        if (Date.UTC(y, 0, doy, hh - 7, mm) > now.getTime() + 24 * 3600000) y -= 1;
+        return new Date(Date.UTC(y, 0, doy, hh - 7, mm));
+    }
+
+    /** OCR ตัดยอดเป็นสองกล่อง "80" | ".00 บาท" — ต่อกลับก่อนหา (ยกมาจาก cafeflow) */
+    function joinSplitAmounts(lines) {
+        const out = [];
+        for (let i = 0; i < lines.length; i++) {
+            const a = lines[i], b = lines[i + 1] || '';
+            if (/^\s*(?:\d{1,3}(?:,\d{3})*|\d{1,7})\s*$/.test(a) && /^\s*[.,]\d{2}(?!\d)/.test(b)) {
+                out.push(a.trim() + b.trim().replace(/^,/, '.'));
+                i++;
+            } else out.push(a);
+        }
+        return out;
+    }
+
     function findRef(lines) {
         const KEY = /เลขที่รายการ|รหัสอ้างอิง|เลขอ้างอิง|หมายเลขอ้างอิง|เลขที่อ้างอิง|transaction\s*(?:id|no)|ref(?:erence)?\s*(?:no|id)?/i;
         const TOKEN = /[A-Za-z0-9]{10,}/;
@@ -216,10 +247,10 @@
         const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean);
         const fromQr = parseSlipQr(qr);
 
-        const txAt = findDateTime(clean, now);
+        const txAt = findDateTime(clean, now) || refDateTime(fromQr, now);
         const textRef = findRef(lines);
         return {
-            amount: findAmount(lines),
+            amount: findAmount(joinSplitAmounts(lines)),
             txAt: txAt ? txAt.toISOString() : null,
             ref: fromQr ? fromQr.ref : textRef,
             bank: (fromQr && fromQr.bank) || findBank(clean),
@@ -269,8 +300,9 @@
         const verdict = checks.some((c) => c.level === 'FAIL') ? 'FAIL'
             : checks.some((c) => c.level === 'WARN') ? 'WARN' : 'PASS';
 
-        // อ่านไม่ออกเลยทั้งยอดและเวลา = ภาพใช้ไม่ได้ ให้ลูกค้าถ่ายใหม่ ดีกว่าส่งคนตรวจ
-        const unreadable = p.amount == null && !p.txAt;
+        // อ่านยอดหรือเวลาไม่ได้ = ภาพใช้ตัดสินไม่ได้ ให้ลูกค้าถ่ายใหม่ก่อน (แบบ cafeflow)
+        // ลูกค้าไม่ติดวน: ครบ 3 ครั้งหรือกด "แจ้งพนักงาน" ก็ไปให้แคชเชียร์ตรวจ
+        const unreadable = p.amount == null || !p.txAt;
         return { verdict, checks, unreadable };
     }
 

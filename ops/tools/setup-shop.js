@@ -171,6 +171,22 @@ async function stepSeed() {
     if (r.code !== 0) stop('seed ไม่สำเร็จ — ถ่ายรูปหน้าจอส่งช่าง');
 }
 
+/** ตัวอ่านสลิป — ไม่มีก็ขายได้ (API ใช้ตัวอ่านในตัวแทน) จึงล้มแล้วแค่เตือน ไม่หยุด · คืน { ready, isNew } */
+function stepOcr() {
+    const dir = path.join(ROOT, 'ocr-svc');
+    const py = path.join(dir, '.venv', 'Scripts', 'python.exe');
+    const installed = () => fs.existsSync(py) && run(py, ['-c', 'import paddleocr'], { cwd: dir }).code === 0;
+    if (installed()) { skip('ตัวอ่านสลิป', 'ติดตั้งแล้ว'); return { ready: true, isNew: false }; }
+    doing('ติดตั้งตัวอ่านสลิป (โหลดราว 900 MB · 10–30 นาที อย่าปิดหน้าต่าง · ต้องมี Python 3.11)');
+    // path เต็มเสมอ — เครื่องที่ตั้ง NoDefaultCurrentDirectoryInExePath ไว้ cmd ไม่รันไฟล์ในโฟลเดอร์ปัจจุบันจากชื่อเปล่า ๆ
+    // stdin ว่าง → คำสั่ง pause ในไฟล์ .bat ผ่านเองไม่ค้าง
+    if (run('cmd.exe', ['/c', path.join(dir, 'setup.bat')], { cwd: dir, inherit: true }).code !== 0) {
+        log('  ⚠ ติดตั้งตัวอ่านสลิปไม่สำเร็จ — ร้านขายได้ แต่สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น · กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่');
+        return { ready: false, isNew: false };
+    }
+    return { ready: true, isNew: true };
+}
+
 function stepAutostart() {
     doing('ตั้งให้ระบบเปิดเองทุกครั้งที่ login');
     const r = run(process.execPath, [path.join(__dirname, 'install-autostart.js')]);
@@ -222,10 +238,13 @@ async function main() {
     stepPackages();
     stepMigrate();
     await stepSeed();
+    const ocr = stepOcr();
     stepAutostart();
     stepNoSleep();
     stepFirewall();
     await stepStart();
+    // ระบบเปิดค้างอยู่ก่อนติดตั้งตัวอ่านสลิป → สั่งตัวเปิดระบบอีกรอบ (เปิดเฉพาะส่วนที่ดับอยู่)
+    if (ocr.isNew) run('schtasks', ['/Run', '/TN', 'ResFlow']);
     spawn('explorer.exe', [`http://localhost:${API_PORT}/app/login.html`], { detached: true, stdio: 'ignore' }).unref();
 
     const ips = lanIps();
@@ -235,6 +254,7 @@ async function main() {
 ════════════════════════════════════════════════════════
   IP เครื่องนี้: ${ips.join(' หรือ ') || '(หาไม่เจอ — พิมพ์ ipconfig)'}
   จออื่นในร้านเปิด: http://${ips[0] || '<IP เครื่องนี้>'}:${API_PORT}/app/login.html
+  ตัวอ่านสลิป: ${ocr.ready ? 'ติดตั้งแล้ว ✓' : '⚠ ยังไม่ได้ติดตั้ง — กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่'}
 
   ยังต้องทำเอง (ดู INSTALL.md ข้อ 3–6):
    1. ให้ Windows login เอง — Win+R พิมพ์ netplwiz เอาติ๊กออก

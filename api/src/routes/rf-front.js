@@ -176,15 +176,16 @@ function registerFront(app, deps) {
             if (!kind) throw new ApiError(409, 'ออเดอร์นี้ไม่มีบัตรคิวให้พิมพ์');
 
             const { printerFor, enqueue } = require('../print/worker');
-            const { kioskTicket } = require('../print/raster');
+            const { kioskTicket, loadLogo } = require('../print/raster');
             const escpos = require('../print/escpos');
             const printer = await printerFor(c, branchId(), null);
             if (!printer) throw new ApiError(409, 'ยังไม่ได้ตั้งเครื่องพิมพ์ของเคาน์เตอร์');
             const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId()])).rows[0];
             const width = printer.paper_width || '80mm';
+            const settings = await settingsOf(c, branchId());
             const doc = kioskTicket({
                 order: o, items: await itemsForStation(c, o.id, null), branch, kind, width,
-                dots: printer.print_dots || undefined, settings: await settingsOf(c, branchId()), copy: true,
+                dots: printer.print_dots || undefined, settings, copy: true, logo: await loadLogo(settings.brandLogo),
             });
             const jobId = await enqueue(c, branchId(), {
                 orderId: o.id, deviceId: printer.id, docType: 'PAYMENT_TICKET', paperWidth: width,

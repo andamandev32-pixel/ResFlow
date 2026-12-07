@@ -11,7 +11,33 @@
  *   อ่านผิดหนึ่งคำแปลว่าทำผิดหนึ่งแก้ว
  */
 'use strict';
-const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const fs = require('fs');
+const path = require('path');
+const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
+
+/* โลโก้ร้านบนใบที่ลูกค้าถือ — ค่าตั้ง brandLogo เป็นไฟล์ใต้ app/ หรือ data URL
+   โหลดก่อนวาด (ถอดรูปเป็นงาน async) · หาไม่เจอ/เสีย = พิมพ์ไม่มีโลโก้ ห้ามทำให้ใบไม่ออก */
+const APP_DIR = path.join(__dirname, '..', '..', '..', 'app');
+const logos = new Map();
+async function loadLogo(src) {
+    try {
+        const s = String(src || '').trim();
+        if (!s) return null;
+        let key = s, read;
+        if (s.startsWith('data:image/')) read = () => Buffer.from(s.slice(s.indexOf(',') + 1), 'base64');
+        else {
+            const file = path.resolve(APP_DIR, s.replace(/^\/?(app\/)?/, ''));
+            if (!file.startsWith(APP_DIR + path.sep)) return null;      // ลิงก์ภายนอก/นอกโฟลเดอร์ ไม่โหลด
+            key = file + ':' + fs.statSync(file).mtimeMs;
+            read = () => fs.readFileSync(file);
+        }
+        if (!logos.has(key)) logos.set(key, await loadImage(read()));
+        return logos.get(key);
+    } catch (err) {
+        console.warn('[print] โหลดโลโก้ไม่ได้:', err.message);
+        return null;
+    }
+}
 
 const WIDTH = { '58mm': 384, '80mm': 576 };
 
@@ -139,6 +165,16 @@ function createSheet(widthDots, { native = false } = {}) {
             return api;
         },
 
+        /** รูปกลางกระดาษ (โลโก้) — กว้างเป็นสัดส่วนของพื้นที่พิมพ์ · ไม่มีรูปก็ข้าม */
+        image(img, o = {}) {
+            if (!img || !img.width) return api;
+            const w = Math.round(inner * (o.ratio || 0.42));
+            const h = Math.round(w * img.height / img.width);
+            ops.push({ t: 'image', img, y, x: pad + (inner - w) / 2, w, h });
+            y += h + 6;
+            return api;
+        },
+
         /**
          * QR กลางกระดาษ — วาดเป็นจุดดำล้วนเอง ไม่ย่อ/ขยายภาพ (เครื่องพิมพ์ความร้อนจะเบลอ)
          * ขนาดโมดูลเป็นจำนวนเต็มจุด และมีขอบขาว 4 โมดูลตามมาตรฐาน ให้มือถือสแกนติดง่าย
@@ -180,6 +216,10 @@ function createSheet(widthDots, { native = false } = {}) {
                         }
                     }
                     c.setTransform(k, 0, 0, k, 0, 0);
+                    continue;
+                }
+                if (op.t === 'image') {
+                    c.drawImage(op.img, op.x, op.y, op.w, op.h);
                     continue;
                 }
                 if (op.t === 'banner') {
@@ -280,6 +320,9 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
     s.row(pick(order, 'orderNo', 'order_no') || '—',
           clock(pick(order, 'sentAt', 'sent_at', 'createdAt', 'created_at') || Date.now()),
           { size: big + 6, bold: true });
+    // วันที่ของออเดอร์ (ไม่ใช่วันพิมพ์) — เลขคิววนใหม่ทุกวัน เก็บสลิปไว้ค้นย้อนหลังต้องรู้ว่าวันไหน
+    s.line('วันที่ ' + new Date(pick(order, 'sentAt', 'sent_at', 'createdAt', 'created_at') || Date.now())
+        .toLocaleDateString('th-TH', { dateStyle: 'medium' }), { size: 20 });
     const dining = pick(order, 'diningOption', 'dining_option');
     const kiosk = pick(order, 'kioskId', 'kiosk_id');
     s.line((dining === 'TAKE_AWAY' ? 'กลับบ้าน' : 'กินที่ร้าน') +
@@ -311,12 +354,13 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
 /* ══════════════════════════════════════════════════════════════════
    ใบเสร็จรับเงิน — ร้านยังไม่จด VAT จึงไม่มีบรรทัดภาษี
    ══════════════════════════════════════════════════════════════════ */
-function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings }) {
+function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings, logo }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
     const narrow = W < 512;      // 58 มม. = 384/360 จุด · 512 คือ 80 มม. ที่ 180 dpi
     const s = createSheet(W);
     const base = narrow ? 21 : 23;
 
+    s.image(logo);
     s.wrap(branch.name_th, { size: narrow ? 26 : 30, bold: true, align: 'center' });
     if (branch.address && !narrow) s.wrap(branch.address, { size: 18, align: 'center', lh: 1.3 });
     const phone = String((settings && settings.shopPhone) || '').trim();
@@ -377,12 +421,13 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
    ใบ QR ประจำการเข้าร้าน — พิมพ์ตอนเปิดโต๊ะ แจกลูกค้า
    ลูกค้าสแกนเพื่อดูบิล/สั่งเพิ่ม · ยื่นที่แคชเชียร์เพื่อสแกนปิดบิล
    ══════════════════════════════════════════════════════════════════ */
-function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true, dots }) {
+function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '80mm', allowOrdering = true, dots, logo }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
     const narrow = W < 512;      // 58 มม. = 384/360 จุด · 512 คือ 80 มม. ที่ 180 dpi
     const s = createSheet(W);
     const big = narrow ? 28 : 34;
 
+    s.image(logo);
     if (shop) s.line(shop, { size: narrow ? 22 : 26, bold: true, align: 'center' });
     s.line(`โต๊ะ ${tableLabel || '—'}`, { size: big + 8, bold: true, align: 'center' });
     s.line(`บิล ${orderNo || '—'} · เปิด ${clock(openedAt || Date.now())}` + (guests ? ` · ${guests} คน` : ''),
@@ -409,11 +454,12 @@ const TICKET_STATUS = {
     PAID:    ['ชำระเงินแล้ว', 'รอเรียกหมายเลขที่จอ'],
 };
 
-function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy }) {
+function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy, logo }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
     const s = createSheet(W);
     const title = 32, base = 25, small = 21;
 
+    s.image(logo);
     s.wrap((branch && branch.name_th) || '', { size: title, bold: true, align: 'center', lh: 1.3 });
     s.line(copy ? 'บัตรคิว (สำเนา)' : 'บัตรคิว', { size: base, align: 'center', bold: !!copy });
     s.rule();
@@ -515,4 +561,4 @@ function testPage({ name, conn, width = '80mm', dots }) {
 }
 
 module.exports = { WIDTH, dpiOf, mmOf, createSheet, toBits, bitsToPng, kitchenSlip, receipt, visitSlip,
-                   kioskTicket, testPage, fontFamily };
+                   kioskTicket, testPage, fontFamily, loadLogo };

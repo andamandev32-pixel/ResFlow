@@ -427,6 +427,7 @@ const DashPage = {
     },
 
     openDevices() {
+        CFApp.closeDrawers();
         const e = CFApp.esc;
         const api = CFStore.mode === 'api';
         const rows = CFStore.all('devices').map((d) => {

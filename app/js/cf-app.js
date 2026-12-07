@@ -179,6 +179,14 @@ const CFApp = {
     },
 
     /** อุปกรณ์ปัจจุบันของหน้านี้ — ใช้เขียนลง audit log */
+    /**
+     * ปิดแผงข้างที่ซ้อนกันอยู่ให้หมด — เรียกก่อนเปิด "หน้ารายการ" ซ้ำ (หลังบันทึก/กดกลับ)
+     * Drawer.open ตอนมีแผงเปิดอยู่จะซ้อนชั้น ไม่ได้แทนที่ ผู้ใช้เลยต้องกดปิดทีละชั้น
+     */
+    closeDrawers() {
+        for (let i = 0; i < 20 && window.Drawer && Drawer.isOpen(); i++) Drawer.close();
+    },
+
     deviceId() { return window.CF_DEVICE_ID || 'CASHIER-01'; },
 
     /**

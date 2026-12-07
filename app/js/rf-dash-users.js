@@ -10,6 +10,7 @@
 Object.assign(DashPage, {
 
     openUsers() {
+        CFApp.closeDrawers();
         const e = CFApp.esc;
         const keys = [
             ['MENU_EDIT', 'เมนู'], ['PRICE_EDIT', 'ราคา'], ['PAY_RECEIVE', 'รับชำระ'],

@@ -1,5 +1,8 @@
 /** ResFlow — แคชเชียร์ (§12, §16, §24) */
 const CashierPage = {
+    // บิลที่ต้องให้คนตรวจเงินโอนเอง — รวม QR ของร้านที่ยังรอลูกค้าโอน (ระบบไม่รู้เองว่าเงินเข้า)
+    REVIEW: ['WAITING_PAYMENT', 'PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'],
+
 
     // view state เท่านั้น — ไม่เก็บข้อมูล เพื่อให้ remote change re-render ได้โดยไม่เสีย tab/คำค้น
     state: { tab: 'cash', q: '', status: '' },
@@ -16,7 +19,7 @@ const CashierPage = {
             (me ? me.full_name + ' · ' : '') + (shift ? 'รอบ ' + shift.id : 'ยังไม่เปิดรอบ');
 
         document.getElementById('cntCash').textContent   = k.waitingCash;
-        document.getElementById('cntReview').textContent = k.paymentReview;
+        document.getElementById('cntReview').textContent = CFStore.all('orders').filter((o) => this.REVIEW.includes(o.status)).length;
         document.getElementById('cntReady').textContent  = k.ready;
 
         // แท็บ
@@ -39,7 +42,7 @@ const CashierPage = {
     currentOrders() {
         const all = CFStore.all('orders');
         if (this.state.tab === 'cash')   return all.filter((o) => o.status === 'WAITING_CASH');
-        if (this.state.tab === 'review') return all.filter((o) => ['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status));
+        if (this.state.tab === 'review') return all.filter((o) => this.REVIEW.includes(o.status));
         if (this.state.tab === 'ready')  return all.filter((o) => o.status === 'READY');
 
         const q = this.state.q.trim().toLowerCase();
@@ -111,6 +114,7 @@ const CashierPage = {
         const btn = (label, icon, onclick) => `<button class="btn btn-primary btn-sm cf-oc-act"
             onclick="event.stopPropagation();${onclick}"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`;
         if (o.status === 'WAITING_CASH') return btn('รับเงินสด', 'banknote', `CashierPage.open('${o.id}')`);
+        if (o.status === 'WAITING_PAYMENT') return btn('ยืนยันการชำระ', 'check', `CashierPage.open('${o.id}')`);
         if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return btn('ตรวจการชำระ', 'scan-text', `CashierPage.open('${o.id}')`);
         if (o.status === 'READY') {
             const again = o.recallCount
@@ -186,7 +190,7 @@ const CashierPage = {
         const o = CFStore.byId('orders', orderId);
         if (!o) return;
         if (o.status === 'WAITING_CASH') return this.openReceiveCash(orderId);
-        if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return this.openReview(orderId);
+        if (this.REVIEW.includes(o.status)) return this.openReview(orderId);
         return this.openDetail(orderId);
     },
 
@@ -307,6 +311,8 @@ const CashierPage = {
         const overLimit = limit != null && o.total > limit;
 
         this._review = { orderId, reason: '' };
+        // ยังรอลูกค้าโอน: ไม่มีข้อมูลสลิปให้ดู และผังสถานะยังไม่ให้บันทึก "ชำระไม่สำเร็จ"
+        const waiting = o.status === 'WAITING_PAYMENT';
 
         Drawer.open({
             title: 'ตรวจสอบการชำระ — ' + e(o.orderNo),
@@ -314,10 +320,16 @@ const CashierPage = {
             contentHtml: `
                 <div class="sip-banner sip-banner-warning" style="margin-bottom:12px">
                     <i data-lucide="alert-triangle" class="icon-sm"></i>
-                    ${o.cancelReason ? e(o.cancelReason)
-                        : 'QR หมดเวลาแล้ว ลูกค้าแจ้งว่าชำระเงินเรียบร้อย'} — ต้องตรวจสอบก่อนยืนยัน
+                    ${waiting ? 'รอลูกค้าโอน — เช็กยอดเข้าบัญชีหรือสลิปบนมือถือลูกค้าก่อนยืนยัน'
+                        : (o.cancelReason ? e(o.cancelReason)
+                            : 'QR หมดเวลาแล้ว ลูกค้าแจ้งว่าชำระเงินเรียบร้อย') + ' — ต้องตรวจสอบก่อนยืนยัน'}
                 </div>
 
+                ${waiting ? `<div class="flex flex-between" style="align-items:baseline">
+                    <span class="sip-label" style="margin:0">ยอดที่ต้องได้รับ</span>
+                    <span class="cf-amount-big">${CFApp.baht(o.total)}</span>
+                </div>
+                <div id="rvSlip"></div>` : `
                 <div class="ds-section-label">ข้อมูลการชำระที่อ่านได้จากสลิป</div>
                 <div id="rvSlip">
                 <table class="ds-table-grid">
@@ -327,7 +339,7 @@ const CashierPage = {
                     <tr><th class="l">เลขอ้างอิง</th><td class="l">${p && p.ref ? e(p.ref) : '—'}</td></tr>
                     <tr><th class="l">เวลาทำรายการ</th><td class="l">${p && p.txAt ? CFApp.dateTime(p.txAt) : '—'}</td></tr>
                 </table>
-                </div>
+                </div>`}
 
                 <div class="ds-section-label">รายการ</div>
                 ${this._itemsHtml(orderId)}
@@ -352,7 +364,10 @@ const CashierPage = {
                     ระบบจะบันทึกผู้ยืนยัน เหตุผล และเวลา ลงในประวัติของออเดอร์นี้
                 </div>`,
             footerHtml: `
-                <button class="btn btn-danger" onclick="CashierPage.failPayment()">ชำระไม่สำเร็จ</button>
+                ${waiting
+                    ? `<button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">ใบเสร็จ</button>
+                       ${o.serviceMode !== 'OPEN_TABLE' ? `<button class="btn btn-outline" onclick="CashierPage.printQueueTicket('${o.id}')">บัตรคิว</button>` : ''}`
+                    : '<button class="btn btn-danger" onclick="CashierPage.failPayment()">ชำระไม่สำเร็จ</button>'}
                 <button class="btn btn-primary" id="btnOverride" ${overLimit ? 'disabled' : ''}
                         onclick="CashierPage.confirmOverride()" disabled>
                     <i data-lucide="check" class="icon-sm"></i> ยืนยันการชำระ

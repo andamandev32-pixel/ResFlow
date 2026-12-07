@@ -123,7 +123,8 @@ async function queueVisitSlip(c, branchId, v, url, settings) {
         const doc = visitSlip({ shop: settings.shopName, tableLabel: v.tableLabel, orderNo: v.orderNo,
                                 openedAt: v.openedAt, guests: v.guests, url, width,
                                 allowOrdering: settings.allowTableQr !== false,
-                                dots: printer && printer.print_dots });
+                                dots: printer && printer.print_dots,
+                                logo: await require('../print/raster').loadLogo(settings.brandLogo) });
         return await enqueue(c, branchId, {
             orderId: v.orderId, deviceId: printer ? printer.id : null, docType: 'VISIT_QR', paperWidth: width,
             payload: escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height }),

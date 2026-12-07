@@ -223,7 +223,7 @@ const CFPrint = {
     /** ยังไม่มีเครื่องพิมพ์ — กลับไปใช้หน้าต่างพิมพ์ของเบราว์เซอร์แบบเดิม */
     browserFallback() {
         const o = this._server;
-        if (o && o.fallback) this.preview(o.fallback);
+        if (o && o.fallback) { Drawer.close(); this.preview(o.fallback); }     // แทนที่แผงเดิม ไม่ซ้อน
     },
 
     async runServer() {

@@ -900,10 +900,11 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             const printer = await printerFor(c, branchId(), null);
             const width = (req.body && req.body.width) || (printer && printer.paper_width) || '80mm';
 
+            const settings = await settingsOf(c, branchId());
             const doc = receipt({
                 order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
                 cashier: cashier ? cashier.name_th : null, dots: printer && printer.print_dots,
-                settings: await settingsOf(c, branchId()),
+                settings, logo: await require('../print/raster').loadLogo(settings.brandLogo),
             });
             const payload = escpos.document({
                 bitmap: doc.bitmap, width: doc.width, height: doc.height,

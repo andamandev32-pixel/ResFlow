@@ -463,7 +463,7 @@ const OrdersPage = {
         });
         if (!ok) return;
 
-        if (CFOrders.transition(this.state.selectedId, status, { reason: text })) {
+        if (await CFOrders.transition(this.state.selectedId, status, { reason: text })) {
             Drawer.close();
             showToast('บันทึกแล้ว', 'success');
         }

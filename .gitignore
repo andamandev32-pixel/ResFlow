@@ -27,7 +27,7 @@ hq/node_modules/
 /ocr-train/models/
 /ocr-train/**/*.onnx
 /ocr-train/**/*.pdiparams
-# ocr-svc (ถ้าย้ายมาใช้) — venv และโมเดล
+# ocr-svc — venv และโมเดล
 /ocr-svc/.venv/
 /ocr-svc/.venv-ov/
 /ocr-svc/onnx/

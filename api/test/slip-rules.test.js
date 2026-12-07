@@ -85,6 +85,22 @@ test('ไม่มีคำนำ แต่มีตัวเลขเงิน�
     assert.strictEqual(p.amount, null);
 });
 
+test('K PLUS: อ่านวันเวลาจากภาพไม่ออก → ใช้เลขอ้างอิงใน mini-QR (016 + วันของปี + HHMM)', () => {
+    const inner = '0006000001' + '0103004' + '0220' + '016341102200APP06272';
+    const qr = '00' + String(inner.length).padStart(2, '0') + inner + '5102TH' + '9104ABCD';
+    const now = new Date('2026-12-07T03:25:00Z');
+    // ข้อความจริงจาก OCR: "7 ธ.ค." กลายเป็น "76.ค."
+    const p = CFSlipRules.parse('76.ค.69 10:22 น.\nจำนวนะ\n1.00 บาท', qr, now);
+    assert.strictEqual(p.txAt, '2026-12-07T03:22:00.000Z');
+    assert.strictEqual(p.amount, 1);
+});
+
+test('อ่านได้แค่ยอด ไม่ได้วันเวลา → ให้ถ่ายใหม่', () => {
+    const r = CFSlipRules.check({ amount: 70, txAt: null, ref: 'ABC1234567890' },
+        { amount: 70, qrCreatedAt: NOW, qrExpiresAt: NOW, now: NOW });
+    assert.strictEqual(r.unreadable, true);
+});
+
 /* ── กฎ 4 ข้อ ─────────────────────────────────────────────── */
 const CTX = {
     amount: 70,

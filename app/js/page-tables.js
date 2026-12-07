@@ -111,6 +111,7 @@ const TablesPage = {
        DRAWER ของโต๊ะ
        ══════════════════════════════════════════════════════ */
     open(id) {
+        CFApp.closeDrawers();
         this.openId = id;
         this.view = 'detail';
         const t = this.table(id);

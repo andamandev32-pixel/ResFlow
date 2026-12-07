@@ -204,7 +204,7 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
         const isSlip = req.query.doc === 'kslip';
         // สลิปครัว: ครัวดูได้ด้วย (สิทธิ์เดียวกับตอนสั่งพิมพ์) · ใบเสร็จ: คนรับเงินเท่านั้น
         if (!(isSlip && ctx.user && CFPerms.can(ctx.user.role, 'KITCHEN'))) requirePerm(ctx, 'PAY_RECEIVE');
-        const { receipt, kitchenSlip, bitsToPng } = require('../print/raster');
+        const { receipt, kitchenSlip, bitsToPng, loadLogo } = require('../print/raster');
         const { printerFor } = require('../print/worker');
 
         const r = await tx(async (c) => {
@@ -218,9 +218,10 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
                 const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId()])).rows[0];
                 const cashier = o.cashier_id
                     ? (await c.query('SELECT name_th FROM app_user WHERE id = $1', [o.cashier_id])).rows[0] : null;
+                const settings = await settingsOf(c, branchId());
                 const doc = receipt({ order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
                                       cashier: cashier ? cashier.name_th : null, dots: printer && printer.print_dots,
-                                      settings: await settingsOf(c, branchId()) });
+                                      settings, logo: await loadLogo(settings.brandLogo) });
                 return { doc, width, printer };
             }
             const station = String(req.query.station || '');
@@ -270,8 +271,10 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
             const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId()])).rows[0];
             const items = await itemsForStation(c, o.id, null);
             const width = printer.paper_width || '80mm';
+            const settings = await settingsOf(c, branchId());
             const doc = kioskTicket({ order: { ...o, orderNo: o.order_no }, items, branch, kind, width,
-                                      dots: printer.print_dots, settings: await settingsOf(c, branchId()) });
+                                      dots: printer.print_dots, settings,
+                                      logo: await require('../print/raster').loadLogo(settings.brandLogo) });
 
             // USB ไม่ได้เลือกเครื่อง = เสียบที่ตัวตู้ — เซิร์ฟเวอร์ส่งไม่ถึง ส่งภาพกลับให้เบราว์เซอร์บนตู้พิมพ์เอง
             // บันทึกเป็น DONE ไว้กันพิมพ์ซ้ำ — worker ไม่หยิบ เพราะไม่ใช่ QUEUED

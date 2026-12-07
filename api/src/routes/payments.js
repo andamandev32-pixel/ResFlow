@@ -199,7 +199,7 @@ async function checkSlip(deps, orderId, buf, ctx) {
 
     // OCR นอกทรานแซกชัน — ใช้หลายวินาที ห้ามถือ lock ออเดอร์ไว้ระหว่างนั้น
     let ocr = null, ocrErr = null;
-    try { ocr = await slipOcr.read(buf); } catch (err) { ocrErr = err.message; }
+    try { ocr = await slipOcr.read(buf, file); } catch (err) { ocrErr = err.message; }
 
     const parsed = ocr ? CFSlipRules.parse(ocr.text, ocr.qr)
         : { amount: null, txAt: null, ref: null, bank: null, source: null };

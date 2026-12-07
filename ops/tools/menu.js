@@ -30,7 +30,7 @@ const runNode = (f, args = []) => spawnSync(process.execPath, [f, ...args], { st
 
 const ITEMS = [
     { group: 'ใช้ประจำ' },
-    { label: 'ตรวจสถานะระบบ', desc: 'API · ฐานข้อมูล ทำงานอยู่ไหม — ดูก่อนเมื่อหน้าร้านมีปัญหา', run: status },
+    { label: 'ตรวจสถานะระบบ', desc: 'API · ฐานข้อมูล · ตัวอ่านสลิป ทำงานอยู่ไหม — ดูก่อนเมื่อหน้าร้านมีปัญหา', run: status },
     { label: 'รีสตาร์ทระบบ (API)', desc: 'หน้าเว็บค้าง / เพิ่งอัปเดตโค้ด / ปุ่มใหม่ขึ้น "Route … not found"', run: () => runBat('tools\\restart-api.bat') },
     { label: 'ดูที่อยู่เครื่องเซิร์ฟเวอร์ (IP)', desc: 'ใช้ตั้งเครื่องใหม่ — กรอกใน screen-edge.bat ของเครื่องคีออสก์/ครัว/จอคิว', run: showIp },
     { label: 'เปิดจอบนเครื่องนี้ (คีออสก์ · แคชเชียร์ · ครัว · จอคิว)', desc: 'เปิดเต็มจอพร้อมเสียง (คีออสก์/แคชเชียร์ใช้ Chrome) — เครื่องอื่นใช้ไฟล์ screen-edge.bat', run: () => runBat('screen-edge.bat') },
@@ -166,6 +166,8 @@ async function status() {
     try { const j = JSON.parse(api.body); db = j.ok ? `ตอบใน ${j.db} ms` : ''; } catch { /* ไม่ใช่ JSON */ }
     line(api.ok, 'ระบบ (API)', api.ok ? `http://127.0.0.1:${PORT}` : 'ไม่ตอบ — ' + api.body + ' → ลอง "รีสตาร์ทระบบ"');
     line(api.ok && !!db, 'ฐานข้อมูล', db || 'ต่อไม่ได้ (ดูว่า Docker Desktop เปิดอยู่)');
+    const ocr = await get('http://127.0.0.1:5102/health');
+    line(ocr.ok, 'ตัวอ่านสลิป (OCR)', ocr.ok ? 'ทำงาน' : 'ไม่ตอบ — สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น (ร้านยังขายได้)');
     const ips = lanIps();
     line(ips.length > 0, 'เครือข่ายร้าน', ips.length ? ips.map((x) => x.ip).join(', ') : 'ยังไม่ได้ต่อ Wi-Fi/LAN');
 }
@@ -197,7 +199,8 @@ function showLogs() {
         lines.forEach((l) => console.log('  ' + l.slice(0, 200)));
     };
     for (const [f, n, title] of [['start.log', 8, 'การเปิดระบบ'], ['backup.log', 6, 'สำรองข้อมูล'],
-                                 ['api.err.log', 10, 'ข้อผิดพลาดของระบบ'], ['api.log', 10, 'ระบบ (API)']]) {
+                                 ['api.err.log', 10, 'ข้อผิดพลาดของระบบ'], ['api.log', 10, 'ระบบ (API)'],
+                                 ['ocr.err.log', 6, 'ตัวอ่านสลิป']]) {
         console.log(`\n${C.b}── ${title} (logs\\${f}) ──${C.x}`);
         tail(f, n);
     }

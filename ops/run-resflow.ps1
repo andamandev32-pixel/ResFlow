@@ -2,7 +2,7 @@
 #  ResFlow — เปิดระบบทั้งชุดบนเครื่องเซิร์ฟเวอร์ และ "ลองซ้ำจนกว่าจะติด"
 #  (เรียกเองตอน login ผ่าน Task Scheduler "ResFlow" ที่ ops/tools/install-autostart.js ตั้งไว้ · สั่งเองก็ได้)
 #
-#  ลำดับ: Docker Desktop → ฐานข้อมูล → API (8080)
+#  ลำดับ: Docker Desktop → ฐานข้อมูล → API (8080) → จอ → ตัวอ่านสลิป (5102)
 #  - ขั้นไหนไม่ติด รอแล้วลองใหม่ (10 → 20 → … สูงสุด 60 วิ) ไม่เลิกจนกว่าจะติด
 #  - Docker ค้างเกิน 3 นาที → ปิด Docker Desktop แล้วเปิดใหม่
 #  - API เปิดแล้วตาย (พอร์ตไม่ขึ้น) → นับเป็นไม่ติด ลองใหม่
@@ -147,6 +147,20 @@ if ((Test-Path $autoFile) -and (WaitFor { ApiHealthy } 90)) {
         Start-Sleep -Seconds 3
     }
 } elseif (Test-Path $autoFile) { Log '!! API ไม่ตอบ /api/health — ไม่ได้เปิดจอ' }
+
+# ── 4. ตัวอ่านสลิป (พอร์ต 5102) — มีเฉพาะเครื่องที่รัน ocr-svc\setup.bat แล้ว ───
+$ocrDir = Join-Path $Root 'ocr-svc'
+$ocrPy = Join-Path $ocrDir '.venv\Scripts\python.exe'
+if (Test-Path $ocrPy) {
+    Retry 'ตัวอ่านสลิป' {
+        if (PortBusy 5102) { return $true }
+        $env:PYTHONIOENCODING = 'utf-8'
+        StartHidden $ocrPy @('server.py') $ocrDir 'ocr'
+        if (WaitFor { PortBusy 5102 } 90) { return $true }
+        Log "!! ตัวอ่านสลิปไม่ขึ้น: $(LastLines 'ocr')"
+        return $false
+    } 5 | Out-Null
+} else { Log 'ยังไม่ได้ติดตั้งตัวอ่านสลิป (ocr-svc\setup.bat) — ใช้ตัวอ่านในตัว API' }
 
 Log '── เปิดระบบเสร็จ ──'
 $mutex.ReleaseMutex()

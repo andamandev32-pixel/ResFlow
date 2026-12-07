@@ -2586,6 +2586,8 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง': 'Place your slip in the frame — we take the photo for you',
         'กำลังตรวจสอบการชำระเงิน…': 'Checking your payment…',
         'อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ': 'We could not read the slip — move it inside the frame',
+        'อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด': 'We cannot read the amount — hold your phone still with the amount in view',
+        'ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย': 'We cannot see the date — show the top of the slip too',
         'ลองได้อีก {n} ครั้ง': { one: '{n} try left', other: '{n} tries left' },
         'ส่งสลิปไม่สำเร็จ': 'Could not send the slip',
         'กำลังยืนยันการชำระ…': 'Confirming payment…',
@@ -3439,6 +3441,14 @@ const CFApp = {
     },
 
     /** อุปกรณ์ปัจจุบันของหน้านี้ — ใช้เขียนลง audit log */
+    /**
+     * ปิดแผงข้างที่ซ้อนกันอยู่ให้หมด — เรียกก่อนเปิด "หน้ารายการ" ซ้ำ (หลังบันทึก/กดกลับ)
+     * Drawer.open ตอนมีแผงเปิดอยู่จะซ้อนชั้น ไม่ได้แทนที่ ผู้ใช้เลยต้องกดปิดทีละชั้น
+     */
+    closeDrawers() {
+        for (let i = 0; i < 20 && window.Drawer && Drawer.isOpen(); i++) Drawer.close();
+    },
+
     deviceId() { return window.CF_DEVICE_ID || 'CASHIER-01'; },
 
     /**
@@ -6348,7 +6358,12 @@ const CFKiosk = {
             // RETRY — บอกเหตุผลที่อ่านง่าย แล้วกลับไปจับใหม่เอง
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
                 || (r.checks || []).find((c) => !c.ok);
-            const why = r.verdict === 'FAIL' && bad ? bad.msg : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
+            // บอกให้ตรงจุด: ลูกค้าจะได้รู้ว่าต้องขยับมือถืออย่างไร
+            const got = r.parsed || {};
+            const why = r.verdict === 'FAIL' && bad ? bad.msg
+                : got.amount == null ? this.t('อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด')
+                : !got.txAt ? this.t('ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย')
+                : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
             this.camRetry(why + (r.triesLeft ? `<br><small>${this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft })}</small>` : ''));
         } catch (err) {
             if (this.state.screen !== 'qr') return;

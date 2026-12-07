@@ -173,6 +173,8 @@
         'วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง': 'Place your slip in the frame — we take the photo for you',
         'กำลังตรวจสอบการชำระเงิน…': 'Checking your payment…',
         'อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ': 'We could not read the slip — move it inside the frame',
+        'อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด': 'We cannot read the amount — hold your phone still with the amount in view',
+        'ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย': 'We cannot see the date — show the top of the slip too',
         'ลองได้อีก {n} ครั้ง': { one: '{n} try left', other: '{n} tries left' },
         'ส่งสลิปไม่สำเร็จ': 'Could not send the slip',
         'กำลังยืนยันการชำระ…': 'Confirming payment…',

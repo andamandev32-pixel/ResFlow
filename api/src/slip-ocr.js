@@ -5,6 +5,9 @@
  *   1. ถอด mini-QR ของสลิปด้วย jsQR → เลขอ้างอิงที่ธนาคารฝังไว้ (แม่นกว่า OCR)
  *   2. OCR ข้อความไทย+อังกฤษด้วย Tesseract → ยอด เวลา ธนาคาร
  *
+ * ★ ตัวหนังสือบนภาพ: ใช้บริการ ocr-svc (PaddleOCR) ที่ RF_OCR_URL ก่อน — อ่านภาพถ่ายจอมือถือได้ดีกว่ามาก
+ *   ไม่ได้เปิดหรือตอบผิดพลาด → ถอยมาใช้ Tesseract ในตัว ร้านยังขายได้ แค่ต้องให้คนตรวจบ่อยขึ้น
+ *
  * ★ worker ตัวเดียวอุ่นไว้ตลอด — สร้างใหม่ทุกครั้งใช้ 2–4 วินาทีแค่โหลดภาษา
  *   ลูกค้ายืนถือมือถือรออยู่หน้าจอ ทุกวินาทีมีความหมาย
  *
@@ -46,6 +49,10 @@ function worker() {
 
 /** เรียกตอนเซิร์ฟเวอร์พร้อม — ลูกค้าคนแรกของวันจะได้ไม่ต้องรอโหลดภาษา */
 function warm(log) {
+    serviceUp().then((up) => {
+        if (up) log.info('[slip-ocr] ใช้บริการอ่านสลิปที่ ' + serviceUrl());
+        else log.warn('[slip-ocr] บริการอ่านสลิป (ocr-svc) ไม่ตอบ — ใช้ Tesseract แทน อ่านได้แย่กว่า (เปิดด้วย ocr-svc/start.bat)');
+    });
     if (!ready()) {
         log.warn('[slip-ocr] ไม่มีไฟล์ภาษา — ตรวจสลิปด้วยกล้องใช้ไม่ได้จนกว่าจะรัน npm run fetch-tessdata');
         return;
@@ -117,15 +124,49 @@ function withTimeout(p, ms, msg) {
     ]).finally(() => clearTimeout(t));
 }
 
+// ไม่ได้ตั้ง = พอร์ตมาตรฐานของ ocr-svc · ตั้งเป็นค่าว่าง (RF_OCR_URL=) = ปิด ใช้ Tesseract อย่างเดียว
+const serviceUrl = () => String(process.env.RF_OCR_URL ?? 'http://127.0.0.1:5102').replace(/\/$/, '');
+
+async function serviceUp() {
+    if (!serviceUrl()) return false;
+    try { return (await fetch(serviceUrl() + '/health', { signal: AbortSignal.timeout(2000) })).ok; }
+    catch { return false; }
+}
+
+/** อ่านผ่าน ocr-svc — คืน null ถ้าไม่ได้ตั้งไว้หรือใช้ไม่ได้ (ผู้เรียกถอยไป Tesseract) */
+async function readByService(file) {
+    if (!serviceUrl() || !file) return null;
+    try {
+        const r = await fetch(serviceUrl() + '/ocr', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: file }), signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (!r.ok) return null;
+        const body = await r.json();
+        const lines = body.lines || [];
+        if (!lines.length) return null;
+        return {
+            text: lines.map((l) => l.text).join('\n'),
+            confidence: Math.round(100 * lines.reduce((a, l) => a + l.score, 0) / lines.length),
+            engine: body.engine,
+        };
+    } catch { return null; }
+}
+
 /**
+ * @param {Buffer} buf     ภาพสลิป
+ * @param {string} [file]  ภาพเดียวกันที่บันทึกไว้ใน data/slips (ocr-svc อ่านจากไฟล์)
  * @returns {{ text, qr, confidence, ms, engine }}
  */
-async function read(buf) {
+async function read(buf, file) {
     const t0 = Date.now();
     const img = await loadImage(buf);
     if (!img.width || !img.height) throw new Error('อ่านไฟล์ภาพไม่ได้');
 
     const qr = findQr(img);
+    const got = await readByService(file);
+    if (got) return { ...got, qr, ms: Date.now() - t0 };
+
     const png = await prepForOcr(img);
     const w = await worker();
     const r = await withTimeout(w.recognize(png), TIMEOUT_MS, 'OCR ใช้เวลานานเกินไป');

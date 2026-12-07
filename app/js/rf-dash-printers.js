@@ -36,6 +36,7 @@ Object.assign(DashPage, {
     },
 
     openPrinters() {
+        CFApp.closeDrawers();
         const e = CFApp.esc;
         const sections = [null].concat(Object.keys(CF_STATIONS));
 

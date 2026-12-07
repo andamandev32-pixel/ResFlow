@@ -85,12 +85,12 @@ body.cf-display {
 /* คิวที่เพิ่งพร้อม — ต้องสะดุดตาคนที่เหลือบมองพอดี (§22 Flash Highlight) */
 @keyframes cfd-pop {
     0%, 100% { transform: scale(1); }
-    50%      { transform: scale(1.07); }
+    50%      { transform: scale(1.025); }       /* ขยายแล้วต้องไม่ชนขอบคอลัมน์ */
 }
 .cfd-num.is-new {
     animation: cfd-pop 1s ease-in-out infinite;
-    outline: .6vmin solid var(--brand-amber, #F59E0B);
-    outline-offset: .4vmin;
+    outline: .4vmin solid var(--brand-amber, #F59E0B);
+    outline-offset: 0;
 }
 @media (prefers-reduced-motion: reduce) {
     .cfd-num.is-new { animation: none; }

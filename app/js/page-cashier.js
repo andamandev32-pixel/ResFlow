@@ -72,59 +72,55 @@ const CashierPage = {
     },
 
     /**
-     * การ์ดออเดอร์แบบ cafeflow — เลขคิว + ยอด · จุดสีสถานะ + เวลา · รายละเอียดตัวเล็ก · ปุ่มหลักท้ายการ์ด
-     * ของ ResFlow ที่เพิ่ม: ป้ายบิลเปิดโต๊ะ · วิธีจ่าย · เรียกซ้ำ/ส่งมอบ
+     * แถวออเดอร์: เลขคิว · ยอด + ชื่อรายการ · ปุ่มหลัก
+     * สถานะแสดงเฉพาะแท็บตรวจสลิป/ค้นหา (สองแท็บอื่นทุกใบสถานะเดียวกันอยู่แล้ว)
      */
     cardHtml(o) {
         const e = CFApp.esc;
-        const items = CFOrders.items(o.id);
-        const lines = items.slice(0, 3).map((i) =>
-            `<div class="td-sub">${i.qty} × ${e(i.nameSnapshot)}</div>`).join('');
-        const more = items.length > 3 ? `<div class="td-sub">และอีก ${items.length - 3} รายการ</div>` : '';
-
-        const st = CF_STATUS[o.status] || { label: o.status, chip: 'sip-chip-muted' };
-        const tone = { 'sip-chip-danger': 'danger', 'sip-chip-active': 'warn', 'sip-chip-success': 'ok',
-                       'sip-chip-progress': 'info' }[st.chip] || 'muted';
-        const ico = o.serviceMode === 'OPEN_TABLE' || o.tableLabel ? 'utensils' : 'smartphone';
-        const sub = [st.label, items.length ? `${items[0].qty} × ${items[0].nameSnapshot}` + (items.length > 1 ? ` +${items.length - 1}` : '') : '',
-                     o.tableLabel ? 'โต๊ะ ' + o.tableLabel : '', CFApp.time(o.createdAt)].filter(Boolean).join(' · ');
+        const names = CFOrders.items(o.id).map((i) => i.nameSnapshot + (i.qty > 1 ? ' ×' + i.qty : '')).join(', ');
         return `<div class="cf-row-card" onclick="CashierPage.open('${o.id}')">
-            <span class="cf-rc-ico"><i data-lucide="${ico}"></i></span>
             <span class="cf-rc-no">${e(o.orderNo)}</span>
             <div class="cf-rc-mid">
-                <b class="cf-rc-amt">${CFApp.baht(o.total)}</b>
-                <div class="cf-rc-sub ${tone}">${e(sub)}</div>
+                <b class="cf-rc-amt">${this._money(o.total)}</b>
+                <div class="cf-rc-sub">${e(names)}</div>
                 ${this._cardSub(o)}
             </div>
             ${this._cardAction(o)}
         </div>`;
     },
 
+    /** ฿89 — มีเศษสตางค์ค่อยแสดงทศนิยม */
+    _money(n) { return Number.isInteger(Number(n)) ? '฿' + CFApp.int(n) : CFApp.baht(n); },
+
     _cardSub(o) {
         const bits = [];
+        if (['review', 'search'].includes(this.state.tab)) {
+            const st = CF_STATUS[o.status] || { label: o.status, chip: 'sip-chip-muted' };
+            bits.push(`<span class="sip-chip ${st.chip}">${CFApp.esc(st.label)}</span>`);
+        }
+        if (o.tableLabel) bits.push('<span class="sip-chip sip-chip-muted">โต๊ะ ' + CFApp.esc(o.tableLabel) + '</span>');
         if (o.serviceMode === 'OPEN_TABLE') bits.push('<span class="sip-chip sip-chip-progress">เปิดโต๊ะ</span>');
         if (o.diningOption === 'TAKE_AWAY') bits.push('<span class="sip-chip sip-chip-amber">กลับบ้าน</span>');
-        if (['ready', 'review', 'search'].includes(this.state.tab) && o.paymentMethod) {
-            bits.push(o.paymentMethod === 'CASH' ? 'จ่ายเงินสด' : 'จ่าย QR');
+        if (this.state.tab === 'search' && o.paymentMethod) bits.push(o.paymentMethod === 'CASH' ? 'จ่ายเงินสด' : 'จ่าย QR');
+        if (o.status === 'READY' && o.recallCount) {
+            bits.push(`<span class="cf-oc-recall">เรียกซ้ำแล้ว ${o.recallCount} ครั้ง · ${CFApp.time(o.recallAt)}</span>`);
         }
         return bits.length ? `<div class="cf-oc-sub">${bits.join(' ')}</div>` : '';
     },
 
     _cardAction(o) {
-        const btn = (label, icon, onclick) => `<button class="btn btn-primary btn-sm cf-oc-act"
-            onclick="event.stopPropagation();${onclick}"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`;
-        if (o.status === 'WAITING_CASH') return btn('รับเงินสด', 'banknote', `CashierPage.open('${o.id}')`);
-        if (o.status === 'WAITING_PAYMENT') return btn('ยืนยันการชำระ', 'check', `CashierPage.open('${o.id}')`);
-        if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return btn('ตรวจการชำระ', 'scan-text', `CashierPage.open('${o.id}')`);
+        const btn = (label, onclick) => `<button class="btn cf-oc-act"
+            onclick="event.stopPropagation();${onclick}">${label}</button>`;
+        if (o.status === 'WAITING_CASH') return btn('รับเงิน', `CashierPage.open('${o.id}')`);
+        if (o.status === 'WAITING_PAYMENT') return btn('ยืนยันชำระ', `CashierPage.open('${o.id}')`);
+        if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return btn('ตรวจสลิป', `CashierPage.open('${o.id}')`);
         if (o.status === 'READY') {
-            const again = o.recallCount
-                ? `<div class="cf-oc-recall">เรียกซ้ำแล้ว ${o.recallCount} ครั้ง · ล่าสุด ${CFApp.time(o.recallAt)}</div>` : '';
             const canServe = CFOrders.nextStates(o).includes('SERVED');
-            return again + `<div class="cf-oc-acts">
-                <button class="btn btn-outline btn-sm" title="เรียกคิวนี้ซ้ำที่จอแสดงคิว"
+            return `<div class="cf-oc-acts">
+                <button class="btn btn-outline cf-oc-recallbtn" title="เรียกคิวนี้ซ้ำที่จอแสดงคิว"
                         onclick="event.stopPropagation();CashierPage.recall('${o.id}')">
                     <i data-lucide="megaphone" class="icon-sm"></i> เรียกซ้ำ</button>
-                ${canServe ? btn('ส่งมอบให้ลูกค้า', 'hand-platter', `CashierPage.serve('${o.id}')`) : ''}</div>`;
+                ${canServe ? btn('ส่งมอบ', `CashierPage.serve('${o.id}')`) : ''}</div>`;
         }
         return '';
     },

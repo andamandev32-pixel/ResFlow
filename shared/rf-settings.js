@@ -70,6 +70,9 @@
         /* ── ชำระเงิน ── */
         qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },
         slipMode:             { label: 'การตรวจสลิป', def: 'review', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
+        // เทียบผู้รับเงินบนสลิป — พร้อมเพย์ของร้านนับเป็นบัญชีร้านอยู่แล้ว · สลิปบางธนาคารโชว์ชื่อ/เลขบัญชีจริงแทน
+        shopAccountName:      { label: 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', def: '', check: str(100), layers: HQ_BRANCH },
+        shopAccountNos:       { label: 'เลขบัญชีรับเงิน', def: '', check: str(200), layers: HQ_BRANCH },
         cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH },
         cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: HQ_BRANCH },
 
@@ -110,7 +113,7 @@
         kioskOrientation:     { label: 'แนวจอคีออสก์', def: 'PORTRAIT', check: oneOf('PORTRAIT', 'LANDSCAPE'), layers: ALL },
         kioskScale:           { label: 'ขนาดตัวอักษรคีออสก์', def: 1, check: num(0.5, 2), layers: ALL },
         kioskFrame:           { label: 'กรอบจำลองบนจอคอม', def: true, check: bool, layers: ALL },
-        kioskDiningMode:      { label: 'การถามกินที่ร้าน/กลับบ้าน', def: 'ASK', check: oneOf('ASK', 'DINE_IN', 'TAKE_AWAY'), layers: ALL },
+        kioskDiningMode:      { label: 'การถามทานที่ร้าน/กลับบ้าน', def: 'ASK', check: oneOf('ASK', 'DINE_IN', 'TAKE_AWAY'), layers: ALL },
         kioskUpsell:          { label: 'หน้าแนะนำเมนูก่อนชำระ', def: true, check: bool, layers: ALL },
         kioskImages:          { label: 'แสดงรูปสินค้า', def: true, check: bool, layers: ALL },
         kioskIdleSec:         { label: 'กลับหน้าแรกเมื่อไม่มีคนใช้ (วินาที)', def: 90, check: int(20, 600), layers: ALL },

@@ -320,8 +320,30 @@ const DashPage = {
             : '<div class="ds-empty-sm">ยังไม่มีการขายวันนี้</div>';
     },
 
+    /** ปุ่มใหญ่พาไปงานหลัก — ตามบทบาท และตามที่แอดมินซ่อนไว้ในตั้งค่าเมนู */
+    renderQuick() {
+        const orders = CFStore.all('orders');
+        const n = (list) => orders.filter((o) => list.includes(o.status)).length;
+        const role = CFAuth.getRole();
+        const shown = CFMenuLayout.visible('ops');
+        const pay = n(['WAITING_CASH', 'PAYMENT_REVIEW']), cook = n(CF_IN_PROGRESS);
+        const SELL = ['ADMIN', 'MANAGER', 'CASHIER'];
+        document.getElementById('quick').innerHTML = [
+            ['pos', 'monitor', 'ขายหน้าร้าน', 'คีย์ออเดอร์ให้ลูกค้า', 0, SELL],
+            ['cashier', 'banknote', 'รับเงิน', pay ? 'เงินสด · ตรวจสลิป' : 'ไม่มีรายการค้าง', pay, SELL],
+            ['kds', 'chef-hat', 'จอครัว', cook ? `กำลังทำ ${cook} ใบ` : 'ไม่มีออเดอร์ในครัว', cook, ['ADMIN', 'MANAGER', 'KITCHEN']],
+            ['orders', 'receipt', 'ออเดอร์', 'ค้นหา ยกเลิก พิมพ์ซ้ำ', 0, null],
+        ].filter(([key, , , , , roles]) => shown.includes(key) && (!roles || roles.includes(role)))
+            .map(([key, icon, label, sub, count]) => `
+            <a class="cf-quick-btn" href="${key}.html">
+                <span class="cf-quick-ico"><i data-lucide="${icon}"></i></span>
+                <span class="cf-quick-text"><b>${label}</b><small>${sub}</small></span>
+                ${count ? `<em>${count}</em>` : ''}</a>`).join('');
+    },
+
     /** งานที่กำลังเดินของวันนี้ + โต๊ะที่เปิดอยู่ (บิลเปิดโต๊ะ) — กดไปหน้าที่ทำงานนั้น */
     renderLive(todays) {
+        this.renderQuick();
         const n = (list) => todays.filter((o) => list.includes(o.status)).length;
         const tile = (icon, value, label, href, tone) => `
             <a class="cf-live ${value ? tone : ''}" href="${href}">
@@ -617,7 +639,7 @@ const DashPage = {
                 row('รูปแบบการรับสินค้า', 'เลือกแบบเดียว = คีออสก์ข้ามหน้าคำถาม ไปที่เมนูเลย', seg('kDine',
                     CF_DINING_MODES.map((m) => `<button type="button" class="ds-seg ${CF_DINING_MODE(d) === m.v ? 'active' : ''}"
                         onclick="DashPage.kDine('${m.v}')">${m.label}</button>`))) +
-                row('ถามว่านั่งที่ไหน (กินที่ร้าน)', 'จ่ายก่อนแล้วนั่งรอ: กรอกเลขโต๊ะ/ป้ายก่อนชำระ เลขขึ้นบนสลิปครัวและจอครัว', seg('kTag',
+                row('ถามว่านั่งที่ไหน (ทานที่ร้าน)', 'จ่ายก่อนแล้วนั่งรอ: กรอกเลขโต๊ะ/ป้ายก่อนชำระ เลขขึ้นบนสลิปครัวและจอครัว', seg('kTag',
                     this.TAG_MODES.map((m) => `<button type="button" class="ds-seg ${(d.tableTagMode || 'OFF') === m.v ? 'active' : ''}"
                         onclick="DashPage.kTag('${m.v}')">${m.label}</button>`))) +
                 tg('kioskUpsell', 'แนะนำเมนูเพิ่มก่อนชำระเงิน', 'ขึ้นครั้งเดียวต่อออเดอร์') +
@@ -959,7 +981,8 @@ const DashPage = {
     openShop() {
         const s = CFStore.settings();
         this._shop0 = { shopName: s.shopName || '', shopPhone: s.shopPhone || '', address: s.address || '', taxId: s.taxId || '',
-                        promptpayId: s.promptpayId || '', receiptFooter: s.receiptFooter || '' };
+                        promptpayId: s.promptpayId || '', receiptFooter: s.receiptFooter || '',
+                        shopAccountName: s.shopAccountName || '', shopAccountNos: s.shopAccountNos || '' };
         const e = CFApp.esc;
         const meta = (CFStore.db && CFStore.db.settingsMeta) || {};
         const lock = (k) => (meta[k] && meta[k].locked ? 'disabled title="ส่วนกลางล็อกไว้"' : '');
@@ -996,7 +1019,13 @@ const DashPage = {
                            value="${e(s.promptpayId || '')}">
                     <div class="ds-note">เบอร์โทร 10 หลัก · เลขบัตร 13 หลัก · e-wallet 15 หลัก —
                         <b>ตรวจให้ดี ผิดหนึ่งตัวเงินลูกค้าเข้าบัญชีคนอื่น</b></div>
-                </div>`, { hint: 'คีออสก์สร้าง QR พร้อมเพย์ใส่ยอดของแต่ละบิลให้ลูกค้าสแกนจ่าย' }),
+                </div>
+                <div class="form-row">
+                    ${field('shAccName', 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', s.shopAccountName, 'maxlength="100" placeholder="ชื่อร้าน หรือชื่อเจ้าของบัญชี" ' + lock('shopAccountName'))}
+                    ${field('shAccNos', 'เลขบัญชีรับเงิน (หลายบัญชีคั่นด้วย ,)', s.shopAccountNos, 'maxlength="200" inputmode="numeric" ' + lock('shopAccountNos'))}
+                </div>
+                <div class="ds-note">ใช้ตรวจว่าสลิปโอนเข้าบัญชีร้านจริง — พร้อมเพย์ข้างบนนับให้อยู่แล้ว</div>`,
+                { hint: 'คีออสก์สร้าง QR พร้อมเพย์ใส่ยอดของแต่ละบิลให้ลูกค้าสแกนจ่าย' }),
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
                 <button class="btn btn-primary" onclick="DashPage.saveShop()">
@@ -1008,7 +1037,8 @@ const DashPage = {
         const v = (id) => { const el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
         const digits = (x) => x.replace(/[^0-9]/g, '');
         const now = { shopName: v('shName'), shopPhone: v('shPhone'), address: v('shAddr'), taxId: digits(v('shTax')),
-                      promptpayId: digits(v('shPromptpay')), receiptFooter: v('shFooter') };
+                      promptpayId: digits(v('shPromptpay')), receiptFooter: v('shFooter'),
+                      shopAccountName: v('shAccName'), shopAccountNos: v('shAccNos') };
         if (!now.shopName) { showToast('ต้องใส่ชื่อร้าน', 'error'); return; }
         if (now.taxId && now.taxId.length !== 13) { showToast('เลขผู้เสียภาษีต้องมี 13 หลัก', 'error'); return; }
         if (now.promptpayId && ![10, 13, 15].includes(now.promptpayId.length)) {

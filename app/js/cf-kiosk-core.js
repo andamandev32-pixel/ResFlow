@@ -41,10 +41,11 @@ const CFKiosk = {
     modLabel(m) { const o = CFStore.byId('modifierOptions', m.optionId); return o ? this.nm(o) : m.label; },
     setLang(l) { this.state.lang = l === 'en' ? 'en' : 'th'; this.render(); },
     toggleLang() { this.setLang(this.lang() === 'en' ? 'th' : 'en'); },
-    langBtnHtml(cls) {
-        return `<button class="cfk-lang ${cls || ''}" onclick="event.stopPropagation();CFKiosk.toggleLang()"
-                    aria-label="เปลี่ยนภาษา / Change language">${CFKioskArt.icon('globe')}
-                    <span>${this.lang() === 'en' ? 'ภาษาไทย' : 'English'}</span></button>`;
+    /** ปุ่ม TH | EN — ชุดเดียวกันทุกหน้า */
+    langBtnHtml() {
+        const seg = (l, label, name) => `<button class="${this.lang() === l ? 'active' : ''}" aria-pressed="${this.lang() === l}"
+                    aria-label="${name}" onclick="event.stopPropagation();CFKiosk.setLang('${l}')">${label}</button>`;
+        return `<div class="cfk-lang" role="group" aria-label="เปลี่ยนภาษา / Change language">${seg('th', 'TH', 'ภาษาไทย')}${seg('en', 'EN', 'English')}</div>`;
     },
 
     /* ── เสียงบอกขั้นตอน (P5) — บทพูดอยู่ใน shared/rf-voice-cues.js ตัวเล่นคือ rf-voice.js ── */
@@ -357,30 +358,40 @@ const CFKiosk = {
     /* ══════════════════════════════════════════════════════
        หน้า 1 — ATTRACT
        ══════════════════════════════════════════════════════ */
-    screen_attract() {
+    /** แถบหัวแบบโลโก้ + TH | EN — หน้าแรกกับหน้าเลือกรูปแบบการรับ */
+    /** แถบหัวโลโก้ร้าน · o.mode = ชิปทานที่ร้าน/กลับบ้าน */
+    brandTopHtml(o = {}) {
         const e = CFApp.esc, s = CFStore.settings();
-        const picks = CFStore.where('products', (p) => p.active && !p.soldOut && p.recommended).slice(0, 6);
-        const tiles = picks.concat(picks)   // ต่อสองชุดให้ marquee วนไม่มีรอยต่อ
-            .map((p) => `<div class="cfk-attract-tile">${CFKioskArt.tile(p, CFApp.serveTypesOf(p)[0])}</div>`)
-            .join('');
-
         return `
-        <button class="cfk-attract" onclick="CFKiosk.start()">
-            <div class="cfk-attract-mid">
-                <span class="cfk-attract-hero" aria-hidden="true"></span>
-                <div class="cfk-attract-logo">
-                    <img src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="${e(s.shopName)}"
-                         onerror="this.parentNode.classList.add('is-nologo')">
-                    <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
-                </div>
-                <div class="cfk-attract-sub">${this.t('สั่งด้วยตนเอง · Self Order')}</div>
-                ${this.shopClosed()
-                    ? `<div class="cfk-attract-cta cfk-attract-closed">${this.t('ยังไม่เปิดรับออเดอร์')}</div>`
-                    : `<div class="cfk-attract-cta">${this.t('แตะเพื่อเริ่มสั่ง')}</div>`}
+        <header class="cfk-attract-top">
+            <div class="cfk-attract-logo">
+                <img src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="${e(s.shopName)}"
+                     onerror="this.parentNode.classList.add('is-nologo')">
+                <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
             </div>
-            <div class="cfk-attract-band"><div class="cfk-attract-row">${tiles}</div></div>
-        </button>
-        ${this.langBtnHtml('is-float')}`;
+            <div class="cfk-attract-right">
+                ${o.mode && this.state.dining ? this.modeChipHtml() : ''}
+                ${this.langBtnHtml()}
+            </div>
+        </header>`;
+    },
+
+    screen_attract() {
+        const t = CFKioskArt.TINT.sukisoup || ['var(--primary-bg)', 'var(--primary-bg)', '#C8452B'];
+
+        // แถบบนอยู่นอกปุ่มใหญ่ — ปุ่มซ้อนปุ่มใน HTML ไม่ได้ และแตะเลือกภาษาต้องไม่เริ่มสั่ง
+        return `
+        <div class="cfk-attract">
+            ${this.brandTopHtml()}
+            <button class="cfk-attract-mid" onclick="CFKiosk.start()">
+                <span class="cfk-attract-art" style="--art-a:${t[2]}" aria-hidden="true">
+                    <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-sukisoup"/></svg></span>
+                <span class="cfk-attract-title">${this.t('สั่งเอง จ่ายเอง')}<br>${this.t('ไม่ต้องต่อคิวสั่ง')}</span>
+                ${this.shopClosed()
+                    ? `<span class="cfk-attract-cta cfk-attract-closed">${this.t('ยังไม่เปิดรับออเดอร์')}</span>`
+                    : `<span class="cfk-attract-cta">${this.t('แตะเพื่อสั่งอาหาร')}</span>`}
+            </button>
+        </div>`;
     },
 
     /** ยังไม่เปิดรอบ = ไม่รับออเดอร์ · ตอนออฟไลน์ไม่รู้สถานะรอบ ให้สั่งได้ แล้วเซิร์ฟเวอร์ตัดสินตอนส่ง */
@@ -401,7 +412,7 @@ const CFKiosk = {
     },
 
     /* ══════════════════════════════════════════════════════
-       หน้า 2 — กินที่ร้าน / กลับบ้าน
+       หน้า 2 — ทานที่ร้าน / กลับบ้าน
        ══════════════════════════════════════════════════════ */
     screen_dining() {
         const e = CFApp.esc;
@@ -414,12 +425,16 @@ const CFKiosk = {
                     <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${d.art}"/></svg><img class="cfk-img"
                         src="img/menu/${d.art}.jpg" alt="" decoding="async"
                         onerror="this.closest('.cfk-media').classList.add('is-broken')"></span>
-                <b>${e(this.lang() === 'en' ? d.en : d.label)}</b><small>${e(this.lang() === 'en' ? d.label : d.en)}</small>
+                <b>${e(this.lang() === 'en' ? d.en : d.label)}</b>
             </button>`;
         };
         return `
-        ${this.topHtml({ title: this.t('เลือกรูปแบบการรับ'), sub: this.t('เลือกก่อนเริ่มสั่งอาหาร'), back: 'attract' })}
-        <div class="cfk-choices">${choice('DINE_IN')}${choice('TAKE_AWAY')}</div>`;
+        ${this.brandTopHtml()}
+        <div class="cfk-dining">
+            <button class="cfk-dining-back" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+            <h2 class="cfk-dining-title">${this.t('ทานที่ร้าน หรือ สั่งกลับบ้าน?')}</h2>
+            <div class="cfk-dining-two">${choice('DINE_IN')}${choice('TAKE_AWAY')}</div>
+        </div>`;
     },
 
     setDining(v) { this.state.dining = v; this.go('menu'); },
@@ -470,12 +485,20 @@ const CFKiosk = {
         const catsHtml = cats.map((c) => this.catHtml(c)).join('');
 
         return `
-        ${this.topHtml({ title: CFStore.settings().shopName, sub: this.t('เลือกเมนูที่ต้องการ'), back: 'dining', mode: true })}
+        ${this.brandTopHtml({ mode: true })}
         <div class="cfk-menu">
             <div class="cfk-rail">${catsHtml}</div>
             <div class="cfk-gridwrap" id="cfkGrid">${this.gridHtml()}</div>
+            <button class="cfk-menu-back" onclick="CFKiosk.menuBack()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
             ${land ? this.cartPanelHtml() : this.cartBarHtml()}
         </div>`;
+    },
+
+    /** กลับจากเมนู = ขั้นก่อนหน้าเสมอ ไม่ใช่หน้าที่เพิ่งผ่าน (ตะกร้า/ตัวเลือก) · ของในตะกร้ายังอยู่ */
+    menuBack() {
+        const ask = this.diningMode() === 'ASK';
+        this.go(ask ? 'dining' : 'attract');
+        this.state.stack = ask ? ['attract'] : [];
     },
 
     catHtml(c) {
@@ -511,11 +534,20 @@ const CFKiosk = {
         });
         if (!groups.length) return '<div class="cfk-empty">' + this.t('ยังไม่มีสินค้าในหมวดนี้') + '</div>';
 
+        // หัวข้อกลุ่มมีแต่ภาษาไทย — โหมดอังกฤษใช้ชื่อหมวดแทน (หลายกลุ่ม = ไม่ใส่หัวข้อ)
+        const head = (g) => (this.lang() !== 'en' ? g.name
+            : groups.length === 1 && g.name ? this.nm(CFStore.byId('categories', this.state.cat)) : '');
         return groups.map((g) => `
-            ${g.name ? `<div class="cfk-groupbar">${e(g.name)}</div>` : ''}
+            ${head(g) ? `<div class="cfk-groupbar">${e(head(g))}</div>` : ''}
             <div class="cfk-grid">${g.items.map((p) => this.cardHtml(p)).join('')}</div>
         `).join('');
     },
+
+    /** ราคาบนการ์ดแบบป้ายร้าน: 59.- (มีเศษสตางค์ค่อยแสดงทศนิยม) */
+    priceTag(n) { return Number.isInteger(Number(n)) ? CFApp.int(n) + '.-' : CFApp.money(n); },
+
+    /** ยอดแบบสั้น ฿148 (มีเศษสตางค์ค่อยแสดงทศนิยม) */
+    bahtShort(n) { return '฿' + (Number.isInteger(Number(n)) ? CFApp.int(n) : CFApp.money(n)); },
 
     cardHtml(p) {
         const e = CFApp.esc;
@@ -530,10 +562,9 @@ const CFKiosk = {
             ${CFKioskArt.tile(p, serves[0])}
             <span class="cfk-card-body">
                 <span class="cfk-card-name">${e(this.nm(p))}</span>
-                <span class="cfk-card-en">${e(this.nm2(p))}</span>
                 <span class="cfk-card-foot">
+                    <span class="cfk-price">${multi ? '<small>' + this.t('เริ่ม') + ' </small>' : ''}${this.priceTag(CFApp.minPriceOf(p))}</span>
                     <span class="cfk-serves">${pills}</span>
-                    <span class="cfk-price">${multi ? '<small>' + this.t('เริ่ม') + ' </small>' : ''}฿${CFApp.money(CFApp.minPriceOf(p))}</span>
                 </span>
             </span>
         </button>`;
@@ -542,20 +573,12 @@ const CFKiosk = {
     /* ── แถบ/แผงตะกร้า — อยู่ที่เดิมเสมอ ไม่เคยหาย ── */
     cartBarHtml() {
         const n = this.cartCount(), t = this.cartTotal();
-        if (!n) {
-            return `<div class="cfk-cartbar is-empty">
-                ${CFKioskArt.icon('cart')}
-                <span>${this.t('แตะเมนูที่ชอบเพื่อเพิ่มลงตะกร้า')}</span>
-            </div>`;
-        }
-        // ซ้าย = ตะกร้า (จำนวน + ยอดรวม แตะดูรายการ) · ขวา = ปุ่มชำระเงิน
+        // ซ้าย = จำนวนในตะกร้า · ขวา = ยอดรวม + ปุ่มดูตะกร้า (ว่างอยู่ = กดไม่ได้)
         return `<div class="cfk-cartbar">
-            <button class="cfk-cartsum" onclick="CFKiosk.go('cart')" aria-label="${this.t('ดูตะกร้า')}">
-                <span class="cfk-cartbtn-n">${CFKioskArt.icon('cart')}<i>${n}</i></span>
-                <span class="cfk-cartsum-txt"><small>${this.t('ยอดรวม')}</small><b>฿${CFApp.money(t)}</b></span>
-            </button>
-            <button class="cfk-btn cfk-btn-primary cfk-cartgo" onclick="CFKiosk.toCheckout()">
-                ${this.t('ชำระเงิน')} ${CFKioskArt.icon('next')}
+            <span class="cfk-cartsum">${CFKioskArt.icon('cart')}<span class="cfk-cartsum-label"><span>${this.t('ตะกร้า')}</span><span>${this.t('{n} รายการ', { n })}</span></span></span>
+            <b class="cfk-cartsum-total">${this.bahtShort(t)}</b>
+            <button class="cfk-cartgo" ${n ? '' : 'disabled'} onclick="CFKiosk.go('cart')">
+                ${this.t('ดูตะกร้า')} ${CFKioskArt.icon('next')}
             </button>
         </div>`;
     },
@@ -565,7 +588,7 @@ const CFKiosk = {
         return `<div class="cfk-cartpanel">
             <div class="cfk-cartpanel-head">${this.t('ตะกร้าของคุณ')}${n ? ' · ' + this.t('{n} รายการ', { n }) : ''}</div>
             <div class="cfk-cartpanel-list">
-                ${n ? this.state.cart.map((l) => this.cartLineHtml(l, true)).join('')
+                ${n ? this.state.cart.map((l) => this.cartLineHtml(l)).join('')
                     : '<div class="cfk-empty">' + this.t('ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม') + '</div>'}
             </div>
             <div class="cfk-cartpanel-foot">
@@ -788,29 +811,63 @@ const CFKiosk = {
        หน้า 5 — ตะกร้า
        ══════════════════════════════════════════════════════ */
     screen_cart() {
-        const n = this.cartCount();
-        if (!n) return this.screen_menu();
+        if (!this.cartCount()) return this.screen_menu();
+        const open = this.state.cart.some((l) => l.lineId === this.state.openLine);
 
         return `
-        ${this.topHtml({ title: this.t('ตะกร้าของคุณ'), sub: this.t('{n} รายการ', { n }), back: 'menu', mode: true })}
-        <div style="display:grid;grid-template-rows:1fr auto auto;min-height:0">
-            <div style="overflow-y:auto;min-height:0;padding:0 var(--pad)">
-                ${this.state.cart.map((l) => this.cartLineHtml(l)).join('')}
-                <button class="cfk-mini" style="margin:calc(var(--u)*1.6) 0"
-                        onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>
+        ${this.brandTopHtml({ mode: true })}
+        <div class="cfk-cartpage">
+            <div class="cfk-cartpage-head">
+                <button class="cfk-dining-back" onclick="CFKiosk.go('menu')">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+                <h2>${this.t('ตะกร้าของคุณ')}</h2>
+                <p>${this.t('แตะรายการเพื่อแก้ไขหรือลบ')}</p>
             </div>
-            <div class="cfk-total"><span>${this.t('ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)')}</span>
-                 <strong>฿${CFApp.money(this.cartTotal())}</strong></div>
-            <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('menu')">${this.t('สั่งเพิ่ม')}</button>
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toCheckout()">
-                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
-                </button>
+            <div class="cfk-cartpage-list" id="cfkCartList">
+                ${this.state.cart.map((l) => this.cartRowHtml(l)).join('')}
+                ${open ? `<button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
+                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>` : ''}
+            </div>
+            <div class="cfk-cartpage-total"><span>${this.t('รวมทั้งหมด')}</span><strong>${this.bahtShort(this.cartTotal())}</strong></div>
+            <div class="cfk-cartpage-act">
+                <button class="cfk-cartmore" onclick="CFKiosk.go('menu')">${this.t('สั่งเพิ่ม')}</button>
+                <button class="cfk-cartpay" onclick="CFKiosk.toCheckout()">${this.t('ชำระเงิน')} ${CFKioskArt.icon('next')}</button>
             </div>
         </div>`;
     },
 
-    cartLineHtml(l, compact) {
+    /** แถวในหน้าตะกร้า — แตะเพื่อเปิดปุ่มจำนวน/แก้ไข/ลบ (เปิดได้ทีละแถว) */
+    cartRowHtml(l) {
+        const e = CFApp.esc;
+        const p = CFStore.byId('products', l.productId);
+        const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
+        const sv = this.serveShort(l.serveType);
+        const on = this.state.openLine === l.lineId;
+        return `<div class="cfk-cartrow ${on ? 'is-open' : ''}">
+            <button class="cfk-cartrow-main" aria-expanded="${on}" onclick="CFKiosk.toggleLine('${l.lineId}')">
+                <span class="cfk-cartrow-name">${l.qty}× ${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
+                <b>${this.bahtShort(this.lineTotal(l))}</b>
+                ${mods ? `<small>${mods}</small>` : ''}
+            </button>
+            ${on ? `<div class="cfk-cartline-act">
+                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
+                    ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')} ${this.t('ลบ')}</button>
+            </div>` : ''}
+        </div>`;
+    },
+
+    toggleLine(lineId) {
+        const y = (document.getElementById('cfkCartList') || {}).scrollTop || 0;
+        this.state.openLine = this.state.openLine === lineId ? null : lineId;
+        this.render();
+        const list = document.getElementById('cfkCartList');
+        if (list) list.scrollTop = y;
+        this.bumpIdle();
+    },
+
+    cartLineHtml(l) {
         const e = CFApp.esc;
         const p = CFStore.byId('products', l.productId);
         const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
@@ -820,13 +877,6 @@ const CFKiosk = {
             <div class="cfk-cartline-mid">
                 <div class="cfk-cartline-name">${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</div>
                 ${mods ? `<div class="cfk-cartline-mods">${mods}</div>` : ''}
-                ${compact ? '' : `<div class="cfk-cartline-act">
-                    <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)">${CFKioskArt.icon('minus')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)">${CFKioskArt.icon('plus')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
-                        ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')}</button>
-                </div>`}
             </div>
             <div class="cfk-cartline-end">
                 <div class="cfk-cartline-mods">× ${l.qty}</div>
@@ -1020,23 +1070,24 @@ const CFKiosk = {
         setTimeout(() => this.loadMethods(), 0);
         const m = this.payMethods();
         const btn = (fn, icon, title, sub) => `
-                <button class="cfk-bigchoice" onclick="CFKiosk.${fn}">
-                    ${CFKioskArt.icon(icon)}<b>${title}</b><small>${sub}</small>
+                <button class="cfk-paychoice" onclick="CFKiosk.${fn}">
+                    <span class="cfk-paychoice-ic">${CFKioskArt.icon(icon)}</span><b>${title}</b><small>${sub}</small>
                 </button>`;
         const choices = [
             m.beamQr ? btn("submitBeam('QR')", 'qr', this.t('QR พร้อมเพย์'), this.t('สแกนจ่าย ระบบยืนยันเอง')) : '',
             m.boltCard ? btn("submitBeam('TERMINAL')", 'card', this.t('บัตร / e-wallet'), this.t('แตะบัตรที่เครื่องข้างจอ')) : '',
-            m.staticQr ? btn("submit('QR')", 'qr', m.beamQr ? this.t('QR พร้อมเพย์ (ร้าน)') : this.t('QR พร้อมเพย์'), this.t('สแกนจ่ายด้วยมือถือ')) : '',
+            m.staticQr ? btn("submit('QR')", 'qr', this.t('QR พร้อมเพย์ (ร้าน)'),
+                this.useCam() ? this.t('สแกนจ่ายด้วยมือถือ แล้วยื่นสลิปที่กล้อง') : this.t('สแกนจ่ายด้วยมือถือ')) : '',
             m.cash ? btn("submit('CASH')", 'cash', this.t('เงินสด'), this.t('ชำระที่เคาน์เตอร์')) : '',
         ].join('');
         return `
-        ${this.topHtml({ title: this.t('เลือกวิธีชำระเงิน'), back: 'cart', mode: true })}
-        <div style="display:grid;grid-template-rows:auto 1fr;min-height:0">
-            <div class="cfk-paytotal">
-                <span>${this.t('ยอดที่ต้องชำระ')}</span><strong>฿${CFApp.money(this.cartTotal())}</strong>
-            </div>
-            <div class="cfk-choices">${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
-                <span>${this.t('ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน')}</span></div>`}</div>
+        ${this.brandTopHtml({ mode: true })}
+        <div class="cfk-pay">
+            <button class="cfk-dining-back" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+            <h2>${this.t('เลือกวิธีชำระ')}</h2>
+            <strong class="cfk-pay-total">${this.bahtShort(this.cartTotal())}</strong>
+            ${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
+                <span>${this.t('ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน')}</span></div>`}
         </div>`;
     },
 
@@ -1349,6 +1400,19 @@ const CFKiosk = {
     },
 
     /** ม่านบางกันการกดระหว่างรอเซิร์ฟเวอร์ — ลูกค้าต้องเห็นว่าเครื่องกำลังทำงาน */
+    /** ม่านรอระหว่างตรวจสลิป — คลุมใต้แถบหัว กันแตะปุ่มซ้อนตอนเซิร์ฟเวอร์กำลังอ่าน */
+    slipLoading(on) {
+        const old = document.getElementById('cfkChecking');
+        if (old) old.remove();
+        if (!on) return;
+        this.stage.insertAdjacentHTML('beforeend', `
+            <div class="cfk-checking" id="cfkChecking" role="status">
+                <i></i>
+                <b>${this.t('กำลังตรวจสลิป…')}</b>
+                <span>${this.t('กรุณารอสักครู่ ระบบกำลังตรวจยอดเงินและเวลาโอน')}</span>
+            </div>`);
+    },
+
     setBusy(on, text) {
         let el = document.getElementById('cfkBusy');
         if (on) {
@@ -1365,8 +1429,8 @@ const CFKiosk = {
     },
 
     /* ── QR + นับถอยหลัง + กล้องตรวจสลิป (§14, §16, §17) ──
-       หน้าเดียวจบ: [QR | ภาพตัวอย่างวิธียกสลิป] → กล้องจริง + ปุ่มถ่าย/ถ่ายใหม่
-       ระบบยังจับสลิปและตรวจเองอัตโนมัติ (§17) — ปุ่มเป็นทางสำรองเมื่อจับเองไม่ได้ */
+       หน้าเดียวจบ: QR → ยอด/เวลา → การ์ด "ยกสลิปให้กล้อง" → ภาพกล้องจริง
+       ระบบจับสลิปและตรวจเองอัตโนมัติ (§17) จับไม่ได้ให้กด "แจ้งพนักงาน" */
     screen_qr() {
         const o = CFStore.byId('orders', this.state.orderId) || { orderNo: '—', total: 0 };
         const sec = CFStore.settings().qrTimeoutSec || 60;
@@ -1379,68 +1443,45 @@ const CFKiosk = {
             if (cam) this.camStart();
         }, 0);
 
-        // ภาพตัวอย่างวางข้าง QR — ลูกค้าเห็นท่าที่ถูกตั้งแต่ตอนกำลังสแกนจ่าย
         const guide = showCam ? `
-                    <div class="cfk-guide" aria-hidden="true">
-                        <div class="cfk-guide-title">${this.t('โอนแล้ว ยกสลิปแบบนี้')}</div>
-                        <div class="cfk-guide-stage">
-                            <div class="cfk-guide-aim"><i></i><i></i><i></i><i></i></div>
-                            ${CFKioskArt.slipGuide()}
-                        </div>
-                        <div class="cfk-guide-tips">
-                            <span>${this.t('หันจอสลิปเข้ากล้อง')}</span>
-                            <span>${this.t('ห่างราว 1 คืบ')}</span>
-                            <span>${this.t('ให้เห็น QR มุมสลิป')}</span>
-                        </div>
-                    </div>` : '';
+                <div class="cfk-slipcard">
+                    <span class="cfk-slipcard-art" aria-hidden="true">${CFKioskArt.slipGuide()}</span>
+                    <b>${this.t('โอนแล้ว ยกสลิปให้กล้องใต้จออ่าน')}</b>
+                    <small>${this.t('ระบบตรวจยอดเงิน เวลาโอน และเลขอ้างอิงซ้ำ')}</small>
+                </div>` : '';
 
-        // ตัวชี้ลอยพาสายตาลงมาที่กล้อง — ลูกค้าเพิ่งจ่ายเสร็จ มักมองแต่มือถือตัวเอง
-        const pointer = `
-                <div class="cfk-cam-point" aria-hidden="true">
-                    <span>${this.t('ยกสลิปตรงนี้')}</span>
-                    <svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7" fill="none" stroke="currentColor"
-                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>`;
-
-        const camBox = demo ? `${pointer}
+        const camBox = demo ? `
                 <div class="cfk-cam" data-state="demo">
                     <div class="cfk-cam-msg">${CFKioskArt.icon('camera')}
                         <span>${this.t('กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน')}</span></div>
                 </div>`
-            : cam ? `${pointer}
+            : cam ? `
                 <div class="cfk-cam" id="cfkCam" data-state="starting">
                     <video id="cfkCamVideo" autoplay muted playsinline></video>
                     <img id="cfkCamShot" alt="">
                     <div class="cfk-cam-aim"><i></i><i></i><i></i><i></i></div>
                     <div class="cfk-cam-msg" id="cfkCamMsg">${CFKioskArt.icon('camera')}
                         <span>${this.t('กำลังเปิดกล้อง…')}</span></div>
-                </div>
-                <div class="cfk-cam-btns">
-                    <button class="cfk-btn cfk-btn-ghost" id="cfkCamRetake" disabled
-                            onclick="CFKiosk.camRetake()">${this.t('ถ่ายใหม่')}</button>
-                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" id="cfkCamSnap" disabled
-                            onclick="CFKiosk.camSnap()">${CFKioskArt.icon('camera')} ${this.t('ถ่ายภาพ')}</button>
                 </div>` : '';
 
         return `
-        ${this.topHtml({ title: this.t('สแกนเพื่อชำระเงิน'), sub: this.t('ออเดอร์ {no}', { no: o.orderNo }) })}
+        ${this.brandTopHtml()}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
-            <div class="cfk-center cfk-paygrid ${showCam ? 'has-cam' : ''}">
-                <div class="cfk-payrow">
-                    <div class="cfk-paycol">
-                        <div class="cfk-qr" id="cfkQrBox">
-                            ${CFKioskArt.icon('qr')}
-                            <span>${this.canQr() ? this.t('กำลังสร้าง QR…') : this.t('QR จำลองสำหรับเดโม')}</span>
-                        </div>
-                        <div class="cfk-done-no cfk-payamt">฿${CFApp.money(o.total)}</div>
-                        <div class="cfk-note cfk-note-ok">
-                            ${CFKioskArt.icon('timer')}
-                            <span>${this.t('เหลือเวลา {sec} วินาที', { sec: `<b class="cfk-countdown" id="cfkLeft">${sec}</b>` })}</span>
-                        </div>
+            <div class="cfk-qrpage ${showCam ? 'has-cam' : ''}">
+                <div class="cfk-qrpage-pay">
+                    <h2>${this.t('สแกนจ่ายด้วยแอปธนาคาร')}</h2>
+                    <div class="cfk-qr" id="cfkQrBox">
+                        ${CFKioskArt.icon('qr')}
+                        <span>${this.canQr() ? this.t('กำลังสร้าง QR…') : this.t('QR จำลองสำหรับเดโม')}</span>
                     </div>
-                    ${guide}
+                    <p>${this.t('พร้อมเพย์ของร้าน')} · ${CFApp.esc(CFStore.settings().shopName)} · ${this.t('ออเดอร์ {no}', { no: CFApp.esc(o.orderNo) })}</p>
+                    <strong class="cfk-qrpage-total">${this.bahtShort(o.total)}</strong>
+                    <div class="cfk-note cfk-note-ok">
+                        ${CFKioskArt.icon('timer')}
+                        <span>${this.t('เหลือเวลา {sec} วินาที', { sec: `<b class="cfk-countdown" id="cfkLeft">${sec}</b>` })}</span>
+                    </div>
                 </div>
-                ${showCam ? `<div class="cfk-paycol cfk-camcol">${camBox}</div>` : ''}
+                ${showCam ? `<div class="cfk-qrpage-cam">${guide}${camBox}</div>` : ''}
             </div>
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost ${cam ? 'cfk-btn-grow' : ''}"
@@ -1500,16 +1541,15 @@ const CFKiosk = {
         }, 1000);
     },
 
-    /* ── กล้องตรวจสลิป ─────────────────────────────────────
-       เบราว์เซอร์ทำแค่ "รู้ว่ามีสลิปอยู่หน้ากล้อง" แล้วถ่ายส่งไป
+    /* ── กล้องตรวจสลิป (วิธีสแกนยกมาจาก cafeflow) ──────────
+       เบราว์เซอร์ทำแค่ "รู้ว่ามีสลิปอยู่หน้ากล้อง" แล้วเลือกภาพที่คมที่สุดส่งไป
        การอ่านยอดและตัดสินว่าจ่ายแล้วอยู่ที่เซิร์ฟเวอร์ทั้งหมด —
        ถ้าคีออสก์เป็นคนบอกว่า "ผ่าน" ใครก็ปลอม request ได้
 
-       จับสลิปจาก mini-QR ที่ทุกธนาคารพิมพ์ไว้บนสลิป: เจอ QR ที่ไม่ใช่ของร้าน
-       ติดกัน 2 เฟรม = สลิปนิ่งและคมพอให้ OCR อ่านได้ → ถ่ายภาพเต็มความละเอียด */
-    CAM_SCAN_MS: 280,
-    CAM_HITS: 2,
-    CAM_RETRY_MS: 5000,         // โชว์เหตุผลที่ไม่ผ่านนานพอให้อ่าน แล้วกลับไปจับเอง (กด "ถ่ายใหม่" ข้ามได้)
+       จับสลิปจาก mini-QR ที่ธนาคารพิมพ์ไว้บนสลิป: เจอ QR ของสลิปเมื่อไรจึงถ่าย
+       ไม่มีปุ่มถ่ายเอง — สลิปที่ไม่มี QR ให้ลูกค้ากด "แจ้งพนักงาน" */
+    CAM_SCAN_MS: 200,
+    CAM_DIALOG_MS: 60000,       // กล่องถ่ายใหม่ไม่มีใครแตะ = ลูกค้าเดินไปแล้ว → แจ้งพนักงานเอง
 
     camSet(state, msg, icon) {
         const box = document.getElementById('cfkCam');
@@ -1517,17 +1557,6 @@ const CFKiosk = {
         box.dataset.state = state;
         const m = document.getElementById('cfkCamMsg');
         if (m) m.innerHTML = (icon ? CFKioskArt.icon(icon) : '') + '<span>' + msg + '</span>';
-        // ถ่ายภาพ: ได้เฉพาะตอนกล้องกำลังมองหา · ถ่ายใหม่: หลังตรวจไม่ผ่าน/ส่งไม่สำเร็จ
-        const snap = document.getElementById('cfkCamSnap');
-        const again = document.getElementById('cfkCamRetake');
-        if (snap) snap.disabled = state !== 'scan';
-        if (again) again.disabled = state !== 'fail';
-    },
-
-    /** ถ่ายใหม่ — ไม่ต้องรออ่านเหตุผลจนหมดเวลา กลับไปที่ภาพสดทันที */
-    camRetake() {
-        clearTimeout(this._camRetryT);
-        if (this.state.screen === 'qr' && this._camStream && !this._camBusy) this.camScan();
     },
 
     async camStart() {
@@ -1547,6 +1576,7 @@ const CFKiosk = {
             ]);
             if (token !== this._camToken) { stream.getTracks().forEach((t) => t.stop()); return; }
             this._camStream = stream;
+            this._exp = this.tuneCamera(stream);
             const v = document.getElementById('cfkCamVideo');
             if (!v) { this.camStop(); return; }
             v.srcObject = stream;
@@ -1574,41 +1604,189 @@ const CFKiosk = {
         return this._jsqrP;
     },
 
+    /**
+     * อ่าน QR จากกล้องหนึ่งเฟรม — สลับสองแบบทีละเฟรม
+     *   คู่ = ทั้งภาพย่อกว้าง 800 (มือถือใกล้ QR ใหญ่ อยู่ตรงไหนก็เจอ)
+     *   คี่ = กลางภาพ 60% ความละเอียดเต็ม (QR บนสลิปเล็ก ย่อทั้งภาพแล้วอ่านไม่ออก)
+     */
+    qrFromVideo(video, tick) {
+        const vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !window.jsQR) return { data: null };
+        const c = this._qrCanvas || (this._qrCanvas = document.createElement('canvas'));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const full = tick % 2 === 0 || vw < 1000;
+        if (full) {
+            const s = Math.min(1, 800 / vw);
+            c.width = Math.round(vw * s); c.height = Math.round(vh * s);
+            g.drawImage(video, 0, 0, c.width, c.height);
+        } else {
+            const cw = Math.round(vw * 0.6), ch = Math.round(vh * 0.6);
+            const s = Math.min(1, 1200 / cw);
+            c.width = Math.round(cw * s); c.height = Math.round(ch * s);
+            g.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+        }
+        const img = g.getImageData(0, 0, c.width, c.height);
+        const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+        return { data: code && code.data ? code.data : null, canvas: c, full };
+    },
+
+    /**
+     * ปรับกล้องสำหรับจอมือถือที่ยื่นมาห่างราว 25 ซม. (กล้องไม่รองรับก็ข้ามเงียบ ๆ)
+     * โฟกัสใกล้ + คืนตัวปรับแสง { update(สถิติภาพ) } — วัดเฉพาะกลางภาพ ไม่งั้นผนังร้านสว่าง
+     * ทำให้จอมือถือจ้าจนตัวหนังสือหาย
+     */
+    tuneCamera(stream) {
+        const none = { update() {} };
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track || !track.getCapabilities) return none;
+        const caps = track.getCapabilities();
+        const cur = track.getSettings ? track.getSettings() : {};
+        const apply = (c) => track.applyConstraints({ advanced: [c] }).catch(() => {});
+
+        const focus = caps.focusMode || [];
+        if (focus.includes('continuous')) apply({ focusMode: 'continuous' });
+        else if (focus.includes('manual') && caps.focusDistance) {
+            apply({ focusMode: 'manual',
+                    focusDistance: Math.min(caps.focusDistance.max, Math.max(caps.focusDistance.min, 0.25)) });
+        }
+
+        // ช่องปรับแสงตามที่กล้องมี: ชดเชยแสง → เวลารับแสง → ความสว่าง
+        let ch = null;
+        const ev = caps.exposureCompensation, et = caps.exposureTime, br = caps.brightness;
+        if (ev && ev.min < 0) {
+            const step = ev.step || 0.5;
+            ch = { start: Math.max(ev.min, -1), floor: Math.max(ev.min, -3),
+                   down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ exposureCompensation: v }) };
+        } else if ((caps.exposureMode || []).includes('manual') && et && cur.exposureTime > 0) {
+            const auto = caps.exposureMode.includes('continuous');
+            const start = cur.exposureTime;
+            ch = { start, floor: Math.max(et.min, start / 8),
+                   down: (v) => v * 0.8, up: (v) => (v * 1.25 >= start ? start : v * 1.25),
+                   set: (v) => apply(v >= start && auto ? { exposureMode: 'continuous' }
+                                                       : { exposureMode: 'manual', exposureTime: v }) };
+        } else if (br && typeof cur.brightness === 'number' && br.max > br.min) {
+            const step = Math.max(br.step || 1, (br.max - br.min) / 16);
+            ch = { start: cur.brightness, floor: Math.max(br.min, cur.brightness - (br.max - br.min) / 2),
+                   down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ brightness: v }) };
+        }
+        if (!ch) return none;
+
+        let v = ch.start, lastSeen = 0, lastAdj = 0;
+        const go = (next) => {
+            next = Math.min(ch.start, Math.max(ch.floor, next));
+            if (next !== v) { v = next; ch.set(v); }
+        };
+        if (ev && ev.min < 0) ch.set(v);          // จอมือถือสว่างในตัว เริ่มที่ -1
+        return {
+            update(st) {
+                const now = Date.now();
+                if (!st || st.screen < 0.15) {      // ไม่เห็นมือถือเกิน 5 วิ → กลับค่าเริ่ม
+                    if (lastSeen && now - lastSeen > 5000) { lastSeen = 0; go(ch.start); }
+                    return;
+                }
+                lastSeen = now;
+                if (now - lastAdj < 1000) return;
+                if (st.glare > 0.04) { lastAdj = now; go(ch.down(v)); }
+                else if (st.glare < 0.005 && v < ch.start) { lastAdj = now; go(ch.up(v)); }
+            },
+        };
+    },
+
+    /** คุณภาพภาพ: sharp = ความคม · glare = จุดขาวจ้ากลางภาพ · screen = พื้นสว่างกลางภาพ (มีมือถือยกมาไหม) */
+    frameStats(canvas) {
+        const w = 400, h = Math.round(400 * canvas.height / canvas.width);
+        const s = document.createElement('canvas');
+        s.width = w; s.height = h;
+        const x = s.getContext('2d', { willReadFrequently: true });
+        x.drawImage(canvas, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        let sum = 0, sq = 0, n = 0;
+        for (let y = 1; y < h - 1; y++) {
+            for (let xx = 1; xx < w - 1; xx++) {
+                const i = y * w + xx;
+                const lap = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+                sum += lap; sq += lap * lap; n++;
+            }
+        }
+        const mean = sum / n;
+        let clip = 0, bright = 0, c = 0;
+        for (let y = Math.floor(h / 4); y < Math.floor(h * 3 / 4); y++) {
+            for (let xx = Math.floor(w / 4); xx < Math.floor(w * 3 / 4); xx++) {
+                const v = g[y * w + xx];
+                if (v >= 250) clip++;
+                if (v >= 170) bright++;
+                c++;
+            }
+        }
+        return { sharp: sq / n - mean * mean, glare: clip / c, screen: bright / c };
+    },
+
+    /** บอกลูกค้าทันทีว่าทำไมยังอ่านไม่ได้ — ราววินาทีละครั้ง เป็นแบบเดิมติดกัน 2 ครั้งจึงเปลี่ยนข้อความ */
+    liveHint(canvas) {
+        this._hintTick = (this._hintTick || 0) + 1;
+        if (this._hintTick % 5) return;
+        const st = this.frameStats(canvas);
+        if (this._exp) this._exp.update(st);
+        const kind = st.screen < 0.15 ? null : st.glare > 0.12 ? 'glare' : st.sharp < 40 ? 'blur' : null;
+        if (kind !== this._hintPrev) { this._hintPrev = kind; return; }
+        const text = kind === 'glare' ? this.t('มีแสงสะท้อน เอียงมือถือเล็กน้อย')
+            : kind === 'blur' ? this.t('ภาพยังไม่ชัด ถือนิ่ง ๆ ห่างกล้องราว 1 คืบ')
+            : this.t('วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง');
+        this.camSet('scan', text, kind ? 'alert' : 'camera');
+    },
+
     camScan() {
         clearInterval(this._camT);
-        this._camHits = 0;
+        this._hintPrev = null;
         this.camSet('scan', this.t('วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง'), 'camera');
 
-        const cv = document.createElement('canvas');
-        const g = cv.getContext('2d', { willReadFrequently: true });
+        let tick = 0, lastWrong = 0;
         this._camT = setInterval(() => {
             const v = document.getElementById('cfkCamVideo');
             const box = document.getElementById('cfkCam');
             if (!v || !box) { this.camStop(); return; }
             if (box.dataset.state !== 'scan' || !v.videoWidth) return;
 
-            // ย่อก่อนหา — ความละเอียดเต็มช้าเกินไปสำหรับรอบละ ~300ms
-            const s = Math.min(1, 960 / v.videoWidth);
-            cv.width = Math.round(v.videoWidth * s);
-            cv.height = Math.round(v.videoHeight * s);
-            g.drawImage(v, 0, 0, cv.width, cv.height);
-            const img = g.getImageData(0, 0, cv.width, cv.height);
-            const r = window.jsQR ? jsQR(img.data, cv.width, cv.height,
-                { inversionAttempts: 'dontInvert' }) : null;
-
+            const code = this.qrFromVideo(v, tick++);
             // QR ของร้านเองสะท้อนเข้ากล้องได้ (หรือลูกค้ายกจอ QR ขึ้นมาผิด) — ไม่นับ
-            if (r && r.data && r.data !== this._qrPayload) {
-                this._camHits++;
-                box.classList.add('is-found');
-                if (this._camHits >= this.CAM_HITS) this.camSnap();
-            } else {
-                this._camHits = 0;
-                box.classList.remove('is-found');
+            const data = code.data !== this._qrPayload ? code.data : null;
+            const isSlip = data && (!window.CFSlipRules || CFSlipRules.parseSlipQr(data));
+            box.classList.toggle('is-found', !!isSlip);
+            if (isSlip) { this.camSnap(); return; }
+            if (data) {
+                if (Date.now() - lastWrong > 3000) {
+                    lastWrong = Date.now();
+                    this.camSet('scan', this.t('QR นี้ไม่ใช่สลิป — เปิดหน้าสลิปหลังโอนสำเร็จ'), 'alert');
+                }
+                return;
             }
+            if (code.full && Date.now() - lastWrong > 3000) this.liveHint(code.canvas);
         }, this.CAM_SCAN_MS);
     },
 
-    /** ถ่ายเฟรมเต็มความละเอียดแล้วส่งตรวจ — เรียกจากตัวจับอัตโนมัติ หรือปุ่ม "ถ่ายภาพ" */
+    /**
+     * ตอนอ่าน QR ได้ มือลูกค้ามักยังขยับ — เก็บต่อราว 0.4 วิ แล้วเลือกเฟรมที่คมและแสงสะท้อนน้อยที่สุด
+     */
+    async captureBest(video, ms = 400) {
+        let best = null, bestScore = -1;
+        const until = Date.now() + ms;
+        do {
+            const c = document.createElement('canvas');
+            const scale = Math.min(1, 1600 / video.videoWidth);
+            c.width = Math.round(video.videoWidth * scale);
+            c.height = Math.round(video.videoHeight * scale);
+            c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+            const st = this.frameStats(c);
+            const score = st.sharp * (1 - Math.min(0.8, st.glare * 3));
+            if (score > bestScore) { best = c; bestScore = score; }
+            await new Promise((r) => setTimeout(r, 70));
+        } while (Date.now() < until);
+        return best;
+    },
+
+    /** ถ่ายแล้วส่งตรวจ — เรียกจากตัวจับอัตโนมัติ */
     async camSnap() {
         const v = document.getElementById('cfkCamVideo');
         const box = document.getElementById('cfkCam');
@@ -1617,18 +1795,17 @@ const CFKiosk = {
         clearInterval(this._camT);
         box.classList.remove('is-found');
 
-        const cv = document.createElement('canvas');
-        cv.width = v.videoWidth;
-        cv.height = v.videoHeight;
-        cv.getContext('2d').drawImage(v, 0, 0);
-        const shot = document.getElementById('cfkCamShot');
-        if (shot) shot.src = cv.toDataURL('image/jpeg', 0.6);
-
         // หยุดนับถอยหลังระหว่างตรวจ — ลูกค้าจ่ายแล้วต้องไม่หมดเวลาเพราะรอ OCR
         clearInterval(this._qr);
         this.camSet('checking', this.t('กำลังตรวจสอบการชำระเงิน…'), 'timer');
+        this.slipLoading(true);
 
+        let photo = '';
         try {
+            const cv = await this.captureBest(v);
+            photo = cv.toDataURL('image/jpeg', 0.6);
+            const shot = document.getElementById('cfkCamShot');
+            if (shot) shot.src = photo;
             const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
             const r = await CFApi.upload('/api/orders/' +
                 encodeURIComponent(this.state.orderId) + '/slip', blob, 'slip.jpg');
@@ -1637,43 +1814,93 @@ const CFKiosk = {
             if (r.outcome === 'PAID') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
             if (r.outcome === 'REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
 
-            // RETRY — บอกเหตุผลที่อ่านง่าย แล้วกลับไปจับใหม่เอง
+            // RETRY — โชว์ภาพที่ถ่ายได้กับเหตุผล ลูกค้าเห็นเองว่าเบลอหรือหลุดกรอบตรงไหน
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
                 || (r.checks || []).find((c) => !c.ok);
-            // บอกให้ตรงจุด: ลูกค้าจะได้รู้ว่าต้องขยับมือถืออย่างไร
             const got = r.parsed || {};
-            const why = r.verdict === 'FAIL' && bad ? bad.msg
+            const wrong = r.verdict === 'FAIL' && bad;
+            const why = wrong ? bad.msg
                 : got.amount == null ? this.t('อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด')
                 : !got.txAt ? this.t('ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย')
+                : got.receiverSeen === false ? this.t('ไม่เห็นชื่อผู้รับเงิน ระวังนิ้วหรือแสงสะท้อนบังกลางสลิป')
                 : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
-            this.camRetry(why + (r.triesLeft ? `<br><small>${this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft })}</small>` : ''));
+            this.slipDialog({
+                tone: wrong ? 'fail' : 'retake',
+                title: wrong ? this.t('สลิปไม่ตรงกับออเดอร์') : this.t('ภาพสลิปยังอ่านไม่ครบ'),
+                why, image: photo,
+                hint: r.triesLeft ? this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft }) : '',
+                staffReason: (wrong ? 'สลิปไม่ตรง: ' + bad.msg : 'ภาพสลิปอ่านไม่ครบ ลูกค้าขอให้พนักงานตรวจ'),
+            });
         } catch (err) {
             if (this.state.screen !== 'qr') return;
             const st = err.data && err.data.orderStatus;
             // แคชเชียร์ยืนยันไปก่อนแล้ว (ลูกค้าเดินไปเคาน์เตอร์) — ถือว่าจบ
             if (st === 'PAID' || st === 'SENT_TO_KITCHEN') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
             if (st === 'PAYMENT_REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
-            this.camRetry(CFApp.esc(err.message || this.t('ส่งสลิปไม่สำเร็จ')));
+            this.slipDialog({
+                tone: 'retake', title: this.t('ส่งสลิปไม่สำเร็จ'), why: err.message || '', image: photo,
+                staffReason: 'ส่งสลิปไม่สำเร็จ ลูกค้าขอให้พนักงานตรวจ',
+            });
         } finally {
             this._camBusy = false;
+            this.slipLoading(false);
         }
     },
 
-    camRetry(msgHtml) {
-        this.camSet('fail', msgHtml, 'alert');
+    /**
+     * กล่องกลางจอเมื่อสแกนไม่ผ่าน (ลูกค้าที่ก้มมองมือถือตัวเองไม่เห็นข้อความใต้กล้อง)
+     * ระหว่างเปิดกล่อง กล้องหยุดอ่านและเวลา QR หยุดนับ · มีสองทางเสมอ: ถ่ายใหม่ หรือแจ้งพนักงาน
+     *   tone 'fail' แดง (สลิปไม่ตรง) · 'retake' เหลือง (ภาพไม่ชัด — ลูกค้าไม่ได้ทำผิด)
+     */
+    slipDialog({ tone, title, why, image, hint, staffReason }) {
+        const e = CFApp.esc;
+        this.closeSlipDialog();
+        this.camSet('fail', e(title), 'alert');
         this.cue('slip_retry');
-        if (this._qrLeft > 0) this.startQr(this._qrLeft);
-        clearTimeout(this._camRetryT);
-        this._camRetryT = setTimeout(() => {
-            if (this.state.screen === 'qr' && this._camStream) this.camScan();
-        }, this.CAM_RETRY_MS);
+        this._dlgReason = staffReason;
+        this.stage.insertAdjacentHTML('beforeend', `
+        <div class="cfk-sheet" id="cfkSlipDlg" role="alertdialog" aria-modal="true">
+            <div class="cfk-sheet-box cfk-slipdlg is-${tone}">
+                <div class="cfk-slipdlg-head">${CFKioskArt.icon('alert')}<b>${e(title)}</b></div>
+                ${image ? `<img class="cfk-slipdlg-img" src="${image}" alt="${e(this.t('ภาพสลิปที่ถ่ายได้'))}">` : ''}
+                <div class="cfk-slipdlg-body">
+                    <div class="cfk-slipdlg-why">${e(why)}</div>
+                    ${hint ? `<p>${e(hint)}</p>` : ''}
+                </div>
+                <div class="cfk-actionbar">
+                    <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.slipDialogStaff()">${this.t('แจ้งพนักงาน')}</button>
+                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.slipDialogRetry()">
+                        ${CFKioskArt.icon('camera')} ${this.t('ถ่ายใหม่')}</button>
+                </div>
+            </div>
+        </div>`);
+        this._dlgT = setTimeout(() => this.slipDialogStaff(), this.CAM_DIALOG_MS);
+    },
+
+    closeSlipDialog() {
+        clearTimeout(this._dlgT);
+        const d = document.getElementById('cfkSlipDlg');
+        if (d) d.remove();
+    },
+
+    slipDialogRetry() {
+        this.closeSlipDialog();
+        if (this.state.screen !== 'qr') return;
+        this.startQr(Math.max(this._qrLeft || 0, 30));    // เผื่อเวลาให้ยกสลิปใหม่
+        if (this._camStream) this.camScan();
+    },
+
+    slipDialogStaff() {
+        if (!document.getElementById('cfkSlipDlg')) return;
+        this.closeSlipDialog();
+        this.qrTimeout(this._dlgReason);
     },
 
     /** ปิดกล้องจริง ๆ (ไฟกล้องต้องดับ) — ทุกทางที่ออกจากหน้านี้ต้องผ่านที่นี่ */
     camStop() {
         this._camToken = null;
         clearInterval(this._camT);
-        clearTimeout(this._camRetryT);
+        clearTimeout(this._dlgT);
         if (this._camStream) {
             this._camStream.getTracks().forEach((t) => t.stop());
             this._camStream = null;
@@ -1811,28 +2038,29 @@ const CFKiosk = {
             this.opts.onDone(this.state.orderId, kind);
         }
 
-        const banner = {
-            CASH: ['cash', 'cfk-note-warn', this.t('กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์', { amt: CFApp.money(o.total) })],
-            PAID: ['chef', 'cfk-note-ok', this.t('ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข')],
-            TIMEOUT: ['alert', 'cfk-note-warn', this.t('หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์')],
-            REVIEW: ['timer', 'cfk-note-warn', this.t('พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย')],
+        // [ไอคอน, สีวงกลม, หัวข้อ, สิ่งที่ลูกค้าต้องทำต่อ]
+        const [icon, tone, title, text] = {
+            CASH: ['cash', 'ok', this.t('ชำระที่เคาน์เตอร์'), this.t('แจ้งหมายเลขนี้กับแคชเชียร์ ชำระแล้วออเดอร์เข้าครัวทันที')],
+            PAID: ['check', 'ok', this.t('ชำระเงินแล้ว'), this.state.tableLabel     // มีเลขโต๊ะ/ป้าย = พนักงานยกไปเสิร์ฟ
+                ? this.t('ออเดอร์เข้าครัวแล้ว รออาหารมาเสิร์ฟ')
+                : this.t('ออเดอร์เข้าครัวแล้ว รอเรียกหมายเลขที่จอ แล้วรับอาหารที่เคาน์เตอร์')],
+            TIMEOUT: ['alert', 'warn', this.t('รอพนักงานตรวจสอบ'), this.t('หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์')],
+            REVIEW: ['timer', 'warn', this.t('รอตรวจสลิป'), this.t('พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย')],
         }[kind];
 
         return `
-        <div class="cfk-top"><div class="cfk-top-title"><b>${this.t('รับออเดอร์เรียบร้อย')}</b>
-            <span>${e(this.diningLabel())}</span></div></div>
+        ${this.brandTopHtml()}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
-            <div class="cfk-center">
-                <div class="cfk-done-ico ${kind === 'TIMEOUT' || kind === 'REVIEW' ? 'warn' : 'ok'}">
-                    ${CFKioskArt.icon(kind === 'TIMEOUT' ? 'alert' : kind === 'REVIEW' ? 'timer' : 'check')}
-                </div>
-                <div class="cfk-done-label">${this.t('หมายเลขออเดอร์ของคุณ')}</div>
+            <div class="cfk-center cfk-donepage">
+                <div class="cfk-done-ico ${tone}">${CFKioskArt.icon(icon)}</div>
+                <h2>${title}</h2>
+                <div class="cfk-done-label">${this.t('หมายเลขของคุณ')}</div>
                 <div class="cfk-done-no">${e(o.orderNo)}</div>
-                <div class="cfk-note ${banner[1]}">${CFKioskArt.icon(banner[0])}<span>${banner[2]}</span></div>
-                <div class="cfk-done-timer">${this.t('กลับหน้าแรกใน {sec} วินาที', { sec: `<b id="cfkDoneLeft">${sec}</b>` })}</div>
+                <p>${text}</p>
+                ${kind === 'CASH' ? `<p class="cfk-donepage-amt">${this.t('ยอดที่ต้องชำระ')} <b>${this.bahtShort(o.total)}</b></p>` : ''}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')}</button>
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')} (<b id="cfkDoneLeft">${sec}</b>)</button>
             </div>
         </div>`;
     },

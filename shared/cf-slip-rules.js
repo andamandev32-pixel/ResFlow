@@ -189,7 +189,8 @@
     }
 
     function findRef(lines) {
-        const KEY = /เลขที่รายการ|รหัสอ้างอิง|เลขอ้างอิง|หมายเลขอ้างอิง|เลขที่อ้างอิง|transaction\s*(?:id|no)|ref(?:erence)?\s*(?:no|id)?/i;
+        // "ที่รายการ" ไม่เอาคำว่าเลข — OCR อ่าน "เลขที่" เป็น "เลยที่" บ่อย
+        const KEY = /(?:เล.)?ที่รายการ|รหัสอ้างอิง|เลขอ้างอิง|หมายเลขอ้างอิง|เลขที่อ้างอิง|transaction\s*(?:id|no)|ref(?:erence)?\s*(?:no|id)?/i;
         const TOKEN = /[A-Za-z0-9]{10,}/;
         for (let i = 0; i < lines.length; i++) {
             if (!KEY.test(lines[i])) continue;
@@ -244,7 +245,8 @@
     function parse(text, qr, now) {
         now = now || new Date();
         const clean = fixDigits(String(text || '')).replace(/\r/g, '');
-        const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean);
+        const lines = stripBanner(clean.normalize('NFC').replace(/ํา/g, 'ำ')
+            .split('\n').map((l) => l.trim()).filter(Boolean));
         const fromQr = parseSlipQr(qr);
 
         const txAt = findDateTime(clean, now) || refDateTime(fromQr, now);
@@ -255,19 +257,186 @@
             ref: fromQr ? fromQr.ref : textRef,
             bank: (fromQr && fromQr.bank) || findBank(clean),
             source: fromQr ? 'BARCODE' : 'TEXT',
+            receiver: findParties(lines).receiver,
         };
+    }
+
+    /* ══════════════════════════════════════════════════════════════
+       คนโอน / ผู้รับ (ยกมาจาก cafeflow)
+       ══════════════════════════════════════════════════════════════
+       สลิปไทยมีสองแบบ: ชื่อ → เลขบัญชีปิดบางหลัก (คู่แรก = คนโอน · คู่ที่สอง = ผู้รับ)
+       หรือมีคำว่า "จาก" / "ไปยัง" กำกับ · เลขบัญชีเชื่อได้กว่าชื่อ */
+
+    const BANK_NAMES = [
+        ['กสิกรไทย', 'กสิกร', 'kbank', 'k plus', 'make'], ['กรุงไทย', 'krungthai', 'ktb'],
+        ['ไทยพาณิชย์', 'scb'], ['กรุงเทพ', 'bangkok bank', 'bbl'], ['กรุงศรี', 'krungsri'],
+        ['ทีทีบี', 'ttb'], ['ออมสิน', 'gsb', 'mymo'], ['ธ.ก.ส.', 'baac'], ['ซีไอเอ็มบี', 'cimb'],
+        ['ยูโอบี', 'uob'], ['เกียรตินาคินภัทร', 'kkp'], ['แลนด์ แอนด์ เฮ้าส์', 'lh bank'],
+        ['พร้อมเพย์', 'promptpay', 'prompt'], ['ทรูมันนี่', 'truemoney'],
+    ];
+    // วรรณยุกต์/สระบนล่างหายหรือผิดบ่อยใน OCR — ตัดทิ้งก่อนเทียบคำ
+    const bare = (s) => String(s || '').toLowerCase().replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e.\s]/g, '');
+    const BANK_BARE = BANK_NAMES.map((names) => ({ name: names[0], keys: names.map(bare).filter((k) => k.length >= 3) }));
+
+    function bankOf(line) {
+        const b = bare(line).replace(/^ธ/, '');
+        if (b.length < 3) return null;
+        const hit = BANK_BARE.find((x) => x.keys.some((k) => b === k || (b.includes(k) && b.length <= k.length + 4)));
+        return hit ? hit.name : null;
+    }
+
+    /** เลขบัญชี/พร้อมเพย์ที่ปิดบางหลัก เช่น xxx-x-x8204-x · XXX-X-X2811-x · ****** 5706 */
+    const MASKED = /[xX×*]{2,}|(?:[xX×*][-\s]?){3,}/;
+    function tailOf(line) {
+        if (!MASKED.test(line)) return null;
+        const d = String(line).replace(/\D/g, '');
+        return d.length >= 3 && d.length <= 6 ? d : null;
+    }
+
+    const NAME_PREFIX = /^(นาย|นางสาว|นาง|น\.ส\.?|ด\.ช\.|ด\.ญ\.|บจก\.?|บริษัท|หจก\.?|ร้าน)/;
+    const NOT_NAME = /สำเร็จ|รายการ|จำนวน|ค่าธรรม|บันทึก|สแกน|อ้างอิง|พร้อมเพย์|biller|รหัส|เลขที่|by kbank|ตรวจสอบ|แชร์|บาท|จาก|ไปยัง|ผู้รับเงิน/i;
+
+    /** บรรทัดนี้หน้าตาเป็นชื่อคน/ร้านไหม — มีอักษรไทย ≥3 ตัว ไม่ใช่ป้ายหรือชื่อธนาคาร */
+    function nameish(line) {
+        const s = String(line || '').trim();
+        if (!s || NOT_NAME.test(s) || bankOf(s) || tailOf(s)) return false;
+        if (/\d{3,}/.test(s)) return false;
+        return (s.match(/[\u0e01-\u0e2e]/g) || []).length >= 3;
+    }
+    const cleanName = (s) => String(s || '').replace(/\s*[*•]+\s*$/, '').replace(/\s+/g, ' ').trim();
+
+    /** หาชื่อที่ใกล้เลขบัญชีที่สุด — ให้ชื่อที่มีคำนำหน้า (นาย/น.ส./ร้าน) ก่อน · ห้ามข้ามเส้นแบ่ง */
+    function nameNear(txt, i, lo, hi) {
+        let best = null;
+        for (let k = i - 1; k >= Math.max(lo, i - 5); k--) {
+            if (!nameish(txt[k])) continue;
+            if (NAME_PREFIX.test(txt[k].trim())) return cleanName(txt[k]);
+            if (!best) best = cleanName(txt[k]);
+        }
+        if (best) return best;
+        for (let k = i + 1; k <= Math.min(hi, i + 2); k++) if (nameish(txt[k])) return cleanName(txt[k]);
+        return null;
+    }
+
+    function bankNear(txt, lo, hi) {
+        for (let k = lo; k <= hi; k++) { const b = bankOf(txt[k]); if (b) return b; }
+        return null;
+    }
+
+    function findParties(txt) {
+        const n = txt.length;
+        const iFrom = txt.findIndex((l) => /^จาก\b|^จาก$|^from$/i.test(String(l).trim()));
+        const iTo = txt.findIndex((l) => /^ไปยัง|^ไป$|^to$/i.test(String(l).trim()));
+        const party = (lo, hi) => {
+            let tail = null, tailAt = -1;
+            for (let k = lo; k <= hi; k++) { const t = tailOf(txt[k]); if (t) { tail = t; tailAt = k; break; } }
+            let name = null;
+            if (tailAt >= 0) name = nameNear(txt, tailAt, lo, hi);
+            if (!name) for (let k = lo; k <= hi; k++) if (nameish(txt[k])) { name = cleanName(txt[k]); break; }
+            if (!name && !tail) return null;
+            return { name, tail, bank: bankNear(txt, lo, hi) };
+        };
+
+        // แบบ ข. — มีป้าย จาก / ไปยัง
+        if (iFrom >= 0 && iTo > iFrom) {
+            return { sender: party(iFrom + 1, iTo - 1), receiver: party(iTo + 1, Math.min(n - 1, iTo + 5)) };
+        }
+
+        // แบบ ก. — จับคู่ชื่อกับเลขบัญชีตามลำดับ
+        const tails = [];
+        txt.forEach((l, i) => { if (tailOf(l)) tails.push(i); });
+        const at = (ti, prev, next) => {
+            const lo = prev == null ? Math.max(0, ti - 5) : prev + 1;
+            const hi = next == null ? Math.min(n - 1, ti + 2) : next - 1;
+            return { name: nameNear(txt, ti, lo, hi), tail: tailOf(txt[ti]), bank: bankNear(txt, lo, ti + 1) };
+        };
+        if (tails.length >= 2) {
+            return { sender: at(tails[0], null, tails[1]), receiver: at(tails[1], tails[0], null) };
+        }
+        if (tails.length === 1) {
+            // เจอคู่เดียว (อีกฝั่งหลุดกรอบ) — ถ้าอยู่หลังป้าย "จาก" คือคนโอน ไม่งั้นถือว่าเป็นผู้รับ
+            const p = at(tails[0], null, null);
+            return iFrom >= 0 && iFrom < tails[0] ? { sender: p, receiver: null } : { sender: null, receiver: p };
+        }
+        return { sender: null, receiver: null };
+    }
+
+    /** เทียบชื่อแบบยอมให้ OCR เพี้ยน — ตัดคำนำหน้า วรรณยุกต์ แล้วดูว่าขึ้นต้นตรงกันหรือต่างกันน้อย */
+    function nameMatch(a, b) {
+        const norm = (s) => bare(String(s || '').replace(NAME_PREFIX, ''));
+        const x = norm(a), y = norm(b);
+        if (x.length < 3 || y.length < 3) return false;
+        if (x.includes(y) || y.includes(x)) return true;
+        if (x.length >= 4 && y.startsWith(x.slice(0, Math.max(4, x.length - 1)))) return true;   // ชื่อถูกปิดท้าย "รัชฎา น"
+        if (y.length >= 4 && x.startsWith(y.slice(0, Math.max(4, y.length - 1)))) return true;
+        // ระยะแก้ไข ≤ 20% ของความยาว
+        const d = Array.from({ length: x.length + 1 }, (_, i) => [i]);
+        for (let j = 1; j <= y.length; j++) d[0][j] = j;
+        for (let i = 1; i <= x.length; i++) for (let j = 1; j <= y.length; j++) {
+            d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+        }
+        return d[x.length][y.length] <= Math.max(1, Math.floor(Math.max(x.length, y.length) * 0.2));
+    }
+
+    /**
+     * ผู้รับเงินคือร้านเราไหม
+     *   shop = { name, accounts: ['0801865706', '1234582045'] }  (ไม่ได้ตั้งไว้ → SKIP)
+     * เลขท้ายบัญชีตรง = ผ่าน · เลขมีแต่ไม่ตรงทุกบัญชี = ไม่ผ่าน (ตัวเลขเชื่อได้)
+     * ไม่มีเลข → ใช้ชื่อ: ตรง = ผ่าน · อ่านชื่อได้แต่ไม่ตรง = ไม่ผ่าน · ไม่เห็นผู้รับ = ไม่รู้
+     */
+    function receiverCheck(receiver, shop) {
+        const accounts = ((shop && shop.accounts) || []).map((a) => String(a).replace(/\D/g, '')).filter((a) => a.length >= 4);
+        const shopName = shop && shop.name ? String(shop.name).trim() : '';
+        if (!accounts.length && !shopName) return 'SKIP';
+        if (!receiver || (!receiver.name && !receiver.tail)) return 'UNKNOWN';
+        if (receiver.tail && accounts.length) {
+            if (accounts.some((a) => a.includes(receiver.tail))) return 'PASS';
+            if (shopName && receiver.name) return nameMatch(receiver.name, shopName) ? 'PASS' : 'FAIL';
+            // เลขท้ายไม่ตรงและไม่มีชื่อให้เทียบ — ตัดสินว่าไม่ใช่ร้านได้เฉพาะเมื่อร้านกรอกเลขบัญชีจริงไว้
+            // (พร้อมเพย์/e-wallet จาก QR ไม่โผล่บนสลิป สลิปกสิกรโชว์แต่เลขบัญชีจริง xxx-x-x3118-x · 21/10/2569)
+            const bank = shop.bankAccounts ? shop.bankAccounts.map((a) => String(a).replace(/\D/g, '')).filter((a) => a.length >= 4) : accounts;
+            return bank.length ? 'FAIL' : 'UNKNOWN';
+        }
+        if (receiver.name && shopName) return nameMatch(receiver.name, shopName) ? 'PASS' : 'FAIL';
+        return 'UNKNOWN';
+    }
+
+    /**
+     * ตัดแถบแจ้งเตือนของมือถือที่เด้งทับหัวสลิป — "รับเงินสำเร็จ · ได้รับ +1.00 บาท เข้าพร้อมเพย์ จากบัญชี… · ตอนนี้ · XXX-X-XX118-1"
+     * (เจอจริง 09/10/2569: แอปอีกธนาคารเด้งตอนลูกค้ายื่นสลิป → เลขบัญชีในแถบถูกนับเป็น "คนโอน"
+     *  คนโอนจริงเลื่อนไปเป็น "ผู้รับ" แล้วตัดสินว่าไม่ใช่บัญชีร้าน · และถ้าอ่านคำว่า "จำนวน" ไม่ออก
+     *  ยอดในแถบ (อาจเป็นเงินก้อนอื่นที่เข้าพอดี) จะถูกหยิบเป็นยอดสลิป)
+     * เริ่มตัดเฉพาะเมื่อเจอหัวแจ้งเตือนชัด ๆ (ได้รับ +… / รับเงินสำเร็จ — สลิปโอนจริงไม่มีคำพวกนี้)
+     * แล้วตัดบรรทัดต่อจากนั้นไม่เกิน 3 บรรทัดที่เป็นเนื้อแถบ (เข้าพร้อมเพย์ / จากบัญชี / ตอนนี้) จนถึงเลขบัญชีปิดหลักในแถบ
+     * คำว่า "จากบัญชี" ลำพังไม่ตัด — สลิปบางธนาคารใช้คำนี้ในเนื้อสลิปเอง
+     */
+    const BANNER_HEAD = /ได้รับ\s*\+|^\s*\+\s*[\d,]+\.\d{2}|รับเงินสำเร็จ/;
+    const BANNER_BODY = /ได้รับ\s*\+|เข้าพร้อมเพย์|จากบัญ[ชซ]ี|^\s*(?:ตอนนี้|now|เมื่อสักครู่)\s*$/i;
+    function stripBanner(txt) {
+        const out = [];
+        let until = -1;
+        txt.forEach((ln, i) => {
+            if (BANNER_HEAD.test(ln)) { until = i + 3; return; }
+            if (i <= until) {
+                if (MASKED.test(ln)) { until = -1; return; }      // เลขบัญชีในแถบ = ปลายแถบ
+                if (BANNER_BODY.test(ln)) { until = Math.max(until, i + 2); return; }
+            }
+            out.push(ln);
+        });
+        return out;
     }
 
     const MIN = 60 * 1000;
 
     /**
-     * กฎ 4 ข้อ (§14) — ทุกข้อคืน { key, ok, level, msg } ให้หน้าแคชเชียร์แสดงได้ตรง ๆ
+     * กฎ 4 ข้อ (§14) + ผู้รับเงิน — ทุกข้อคืน { key, ok, level, msg } ให้หน้าแคชเชียร์แสดงได้ตรง ๆ
      *
      * @param ctx.amount       ยอดที่ต้องชำระ
      * @param ctx.qrCreatedAt  เวลาออก QR
      * @param ctx.qrExpiresAt  เวลาหมดอายุ QR
      * @param ctx.refSeen      เลขอ้างอิงนี้เคยใช้กับออเดอร์อื่นแล้วหรือไม่
      * @param ctx.graceSec     ผ่อนเวลาหลังหมดอายุ (คนโอนทันแต่ยกสลิปช้า)
+     * @param ctx.shop         บัญชีร้าน { name, accounts, bankAccounts } — ส่งมาจึงตรวจผู้รับ
      * @param ctx.now
      */
     function check(p, ctx) {
@@ -297,14 +466,26 @@
         else if (ctx.refSeen) add('ref', 'FAIL', 'สลิปนี้เคยใช้ชำระไปแล้ว');
         else add('ref', 'PASS', 'เลขอ้างอิงไม่ซ้ำ');
 
+        // ผ่านได้ทางเดียวคือยืนยันได้ว่าเข้าบัญชีร้าน — ร้านไม่ได้ใส่บัญชีไว้ก็ให้คนตรวจ
+        let receiverState = null;
+        if (ctx.shop) {
+            receiverState = receiverCheck(p.receiver, ctx.shop);
+            const rv = p.receiver || {};
+            const who = [rv.name, rv.tail ? 'บัญชีลงท้าย ' + rv.tail : null].filter(Boolean).join(' · ');
+            if (receiverState === 'PASS') add('receiver', 'PASS', `โอนเข้าบัญชีร้าน (${who})`);
+            else if (receiverState === 'FAIL') add('receiver', 'FAIL', `ผู้รับเงินคือ ${who} — ไม่ใช่บัญชีร้าน`);
+            else if (receiverState === 'SKIP') add('receiver', 'WARN', 'ร้านยังไม่ได้ใส่บัญชีรับเงิน — ตรวจผู้รับจากภาพ');
+            else add('receiver', 'WARN', who ? `ยืนยันผู้รับไม่ได้ (${who}) — ตรวจจากภาพ` : 'ไม่เห็นชื่อผู้รับเงิน');
+        }
+
         const verdict = checks.some((c) => c.level === 'FAIL') ? 'FAIL'
             : checks.some((c) => c.level === 'WARN') ? 'WARN' : 'PASS';
 
-        // อ่านยอดหรือเวลาไม่ได้ = ภาพใช้ตัดสินไม่ได้ ให้ลูกค้าถ่ายใหม่ก่อน (แบบ cafeflow)
+        // อ่านยอด เวลา หรือผู้รับไม่ได้ = ภาพใช้ตัดสินไม่ได้ ให้ลูกค้าถ่ายใหม่ก่อน (แบบ cafeflow)
         // ลูกค้าไม่ติดวน: ครบ 3 ครั้งหรือกด "แจ้งพนักงาน" ก็ไปให้แคชเชียร์ตรวจ
-        const unreadable = p.amount == null || !p.txAt;
+        const unreadable = p.amount == null || !p.txAt || (receiverState === 'UNKNOWN' && !p.receiver);
         return { verdict, checks, unreadable };
     }
 
-    return { CFSlipRules: { parse, check, parseSlipQr, BANK_CODES } };
+    return { CFSlipRules: { parse, check, parseSlipQr, findParties, receiverCheck, nameMatch, stripBanner, BANK_CODES } };
 });

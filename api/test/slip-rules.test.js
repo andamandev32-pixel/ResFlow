@@ -95,6 +95,11 @@ test('K PLUS: อ่านวันเวลาจากภาพไม่ออ
     assert.strictEqual(p.amount, 1);
 });
 
+test('OCR อ่าน "เลขที่รายการ" เป็น "เลยที่รายการ" ก็ยังได้เลขอ้างอิง', () => {
+    const p = CFSlipRules.parse('จำนวน:\n1.00 บาท\nเลยที่รายการ:\n016341105247BPP02422', null, NOW);
+    assert.strictEqual(p.ref, '016341105247BPP02422');
+});
+
 test('อ่านได้แค่ยอด ไม่ได้วันเวลา → ให้ถ่ายใหม่', () => {
     const r = CFSlipRules.check({ amount: 70, txAt: null, ref: 'ABC1234567890' },
         { amount: 70, qrCreatedAt: NOW, qrExpiresAt: NOW, now: NOW });
@@ -140,4 +145,38 @@ test('อ่านไม่ออก → WARN ไม่ใช่ PASS และ�
     const r = CFSlipRules.check({ amount: null, txAt: null, ref: null }, CTX);
     assert.strictEqual(r.verdict, 'WARN');
     assert.strictEqual(r.unreadable, true);
+});
+
+/* ── ผู้รับเงิน ─────────────────────────────────────────────── */
+// ข้อความจริงจาก OCR ของสลิป K PLUS ที่สแกนที่คีออสก์
+const KPLUS = `✓
+xxX-X-X3118-x
+นายอนุวัฒน์ จันทร์รัศมี
+รหัสพร้อมเพย์
+XXX-XX×-8987
+จำนวน:
+1.00บาท`;
+const SHOP = { name: '', accounts: ['0801868987'], bankAccounts: [] };
+
+test('ผู้รับ: เลขท้ายตรงพร้อมเพย์ร้าน → PASS', () => {
+    const p = CFSlipRules.parse(KPLUS, null, NOW);
+    assert.strictEqual(p.receiver.tail, '8987');
+    const r = CFSlipRules.check({ ...GOOD, receiver: p.receiver }, { ...CTX, shop: SHOP });
+    assert.strictEqual(r.verdict, 'PASS', JSON.stringify(r.checks));
+});
+
+test('ผู้รับ: โอนให้คนอื่น → FAIL แม้ยอดและเวลาตรง', () => {
+    const r = CFSlipRules.check({ ...GOOD, receiver: { name: 'นายสมชาย ใจดี', tail: '1234' } },
+        { ...CTX, shop: { name: 'สุกี้ช้างเผือก', accounts: ['0801868987'], bankAccounts: [] } });
+    assert.strictEqual(r.verdict, 'FAIL');
+});
+
+test('ผู้รับ: ยืนยันไม่ได้หรือร้านไม่ได้ใส่บัญชี → ไม่ PASS', () => {
+    const other = { name: 'นายสมชาย ใจดี', tail: '3118' };
+    assert.strictEqual(CFSlipRules.check({ ...GOOD, receiver: other }, { ...CTX, shop: SHOP }).verdict, 'WARN');
+    assert.strictEqual(CFSlipRules.check({ ...GOOD, receiver: other },
+        { ...CTX, shop: { name: '', accounts: [], bankAccounts: [] } }).verdict, 'WARN');
+    const none = CFSlipRules.check({ ...GOOD, receiver: null }, { ...CTX, shop: SHOP });
+    assert.strictEqual(none.verdict, 'WARN');
+    assert.strictEqual(none.unreadable, true);
 });

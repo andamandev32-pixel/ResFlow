@@ -54,3 +54,17 @@ body[data-page="dashboard"] .cf-dash-grid { grid-template-areas: "hours live"; }
     .cf-dash-row3 { grid-template-columns: 1fr; }
     body[data-page="dashboard"] .cf-dash-grid { grid-template-areas: "hours" "live"; }
 }
+
+/* ปุ่มเริ่มงาน — ใหญ่ กดง่ายบนจอสัมผัส */
+.cf-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.cf-quick-btn { display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 14px 16px; border-radius: 12px;
+    background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); text-decoration: none; color: var(--text); }
+.cf-quick-btn:hover, .cf-quick-btn:focus-visible { border-color: var(--primary); background: var(--primary-bg); }
+.cf-quick-ico { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px;
+    background: var(--primary); color: #fff; }
+.cf-quick-ico svg { width: 24px; height: 24px; }
+.cf-quick-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cf-quick-text b { font-size: 18px; }
+.cf-quick-text small { font-size: 13px; color: var(--text-muted, #6b7280); }
+.cf-quick-btn em { min-width: 28px; padding: 2px 8px; border-radius: 999px; text-align: center; font-style: normal;
+    font-weight: 700; background: var(--status-warning-soft); border: 1px solid var(--status-warning); }

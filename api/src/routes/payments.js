@@ -169,6 +169,16 @@ function reasonOf(checks, prefix) {
     return prefix + (bad.length ? ': ' + bad.join(' · ') : '');
 }
 
+/**
+ * บัญชีที่ถือว่าเป็นของร้าน · พร้อมเพย์ใช้จับคู่ให้ผ่านอย่างเดียว
+ * เลขบัญชีจริง (bankAccounts) เท่านั้นที่ใช้ตัดสินว่า "ไม่ใช่บัญชีร้าน" จากเลขท้ายได้
+ */
+function shopAccount(settings) {
+    const bankAccounts = String(settings.shopAccountNos || '').split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+    const accounts = settings.promptpayId ? bankAccounts.concat(settings.promptpayId) : bankAccounts;
+    return { name: settings.shopAccountName || '', accounts, bankAccounts };
+}
+
 async function checkSlip(deps, orderId, buf, ctx) {
     const { pool, tx, branchId } = deps;
     const br = branchId();
@@ -217,6 +227,7 @@ async function checkSlip(deps, orderId, buf, ctx) {
     const settings = await settingsOf(pool, br);
     const result = CFSlipRules.check(parsed, {
         amount: Number(o.total), qrCreatedAt: qr.created_at, qrExpiresAt: qr.expires_at, refSeen,
+        shop: shopAccount(settings),
     });
     if (ocrErr) {
         result.checks.unshift({ key: 'ocr', ok: false, level: 'WARN',
@@ -305,7 +316,8 @@ async function checkSlip(deps, orderId, buf, ctx) {
 
     return {
         ...out, verdict: result.verdict, checks: result.checks, mode,
-        parsed: { amount: parsed.amount, txAt: parsed.txAt, ref: parsed.ref, bank: parsed.bank },
+        parsed: { amount: parsed.amount, txAt: parsed.txAt, ref: parsed.ref, bank: parsed.bank,
+                  receiverSeen: !!parsed.receiver },
         expected: Number(o.total),
         status: out.outcome === 'PAID' ? 'PAID'
             : out.outcome === 'REVIEW' ? 'PAYMENT_REVIEW' : o.status,

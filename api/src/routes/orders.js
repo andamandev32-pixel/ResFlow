@@ -482,6 +482,7 @@ async function closeSession(c, orderId) {
  * เรียกซ้ำได้ปลอดภัย (poller ถามซ้ำ / webhook มาซ้ำ) — บิลที่จ่ายแล้วคืน { already: true }
  * ลูกค้าจ่ายช้าหลัง QR หมดเวลา (PAYMENT_TIMEOUT) ยังรับเงินได้ผ่าน PAYMENT_REVIEW — เงินเข้าแล้วห้ามทิ้ง
  */
+const AWAITING_TRANSFER = ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW'];
 const PAID_OR_LATER = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'];
 async function settlePaid(c, branchId, orderId, pay, ctx) {
     const o = (await c.query('SELECT status, service_mode FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
@@ -827,7 +828,15 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             // เปลี่ยนสถานะก่อน (ตรวจผังและเหตุผล) แล้วค่อยคืนเงินที่ Beam ในทรานแซกชันเดียวกัน
             // Beam คืนไม่สำเร็จ → ทั้งก้อนย้อนกลับ บิลไม่เป็น REFUNDED ทั้งที่เงินยังไม่ได้คืน
             // key ของการคืนผูกกับ payment — กดซ้ำหลังพังกลางทางไม่คืนเงินสองรอบ
-            const r = await transition(c, branchId(), req.params.id, to, req.body || {}, ctx);
+            let body = req.body || {};
+            // พนักงานกดว่า "จ่ายแล้ว" กับบิลที่รอเงินโอน = ยืนยันแทนระบบเสมอ (ต้องมีเหตุผล · ไม่เกินเพดาน)
+            // ไม่เชื่อว่าหน้าเว็บจะส่ง override มาเอง · รับเงินสดแทน (method CASH) ไปนับในลิ้นชักตอนปิดรอบอยู่แล้ว
+            if (to === 'PAID' && body.method !== 'CASH') {
+                const cur = (await c.query('SELECT status FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
+                    [req.params.id, branchId()])).rows[0];
+                if (cur && AWAITING_TRANSFER.includes(cur.status)) body = { ...body, override: true };
+            }
+            const r = await transition(c, branchId(), req.params.id, to, body, ctx);
             if (to === 'REFUNDED') {
                 const refundId = await require('../payments').refundIfBeam(c, branchId(), req.params.id, (req.body || {}).reason);
                 if (refundId) {

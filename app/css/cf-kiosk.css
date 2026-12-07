@@ -44,6 +44,11 @@ body.cf-kiosk {
     --gap: calc(var(--u) * 1.3);
     --pad: calc(var(--u) * 2);
     --r:   calc(var(--u) * 1.2);
+    --top-h: calc(var(--u) * 11);     /* แถบหัวสูงเท่ากันทุกหน้า รวมหน้าแรก */
+    --foot-btn: calc(var(--u) * 10);  /* แถบล่างสูงเท่ากันทุกหน้า: ปุ่มสูงเท่านี้ + ช่องว่างบนล่าง */
+    --foot-gap: calc(var(--u) * 1.5);
+    --foot-h: calc(var(--foot-btn) + var(--foot-gap) * 2);
+    --foot-font: calc(var(--u) * 3);
     --r-lg: calc(var(--u) * 1.8);     /* การ์ด/แผงใหญ่ — ค่าเดียวกับ cafeflow */
 }
 #cfkStage *, #cfkStage *::before, #cfkStage *::after { box-sizing: border-box; }
@@ -68,9 +73,8 @@ body.cfk-frame.cfk-portrait #cfkStage {
 /* แถบหัว — ปุ่มย้อนกลับตำแหน่งตายตัวทุกหน้า */
 .cfk-top {
     display: flex; align-items: center; gap: var(--gap);
-    padding: var(--pad); background: #fff;
-    border-bottom: 0.8px solid var(--brand-border);
-    min-height: calc(var(--u) * 7);
+    height: var(--top-h); padding: 0 var(--pad); background: #fff;
+    border-bottom: calc(var(--u) * .3) solid var(--primary);
 }
 .cfk-top-title { flex: 1; min-width: 0; }
 .cfk-top-title b {
@@ -120,8 +124,12 @@ body.cfk-frame.cfk-portrait #cfkStage {
 
 /* แถบปุ่มล่าง — อยู่ครึ่งล่างเสมอ */
 .cfk-actionbar {
-    display: flex; gap: var(--gap); padding: var(--pad);
+    display: flex; gap: var(--gap); height: var(--foot-h); padding: var(--foot-gap) var(--pad);
     background: #fff; border-top: 0.8px solid var(--brand-border);
+}
+.cfk-actionbar .cfk-btn {
+    height: var(--foot-btn); min-height: 0; min-width: 0; padding: 0 calc(var(--u) * 2);
+    border-radius: var(--r-lg); font-size: var(--foot-font); line-height: 1.2;
 }
 
 .cfk-note {
@@ -154,82 +162,78 @@ body.cfk-noart .cfk-media { display: none; }
    1. ATTRACT
    ══════════════════════════════════════════════════════════ */
 .cfk-attract {
-    grid-row: 1 / -1; display: grid; cursor: pointer;
-    border: 0; padding: 0; font-family: inherit; text-align: center;
-    background: #fff; width: 100%; height: 100%;
+    grid-row: 1 / -1; display: flex; flex-direction: column;
+    background: #fff; width: 100%; height: 100%; min-height: 0; text-align: center;
 }
-body.cfk-portrait  .cfk-attract { grid-template-rows: 1fr auto; }
-body.cfk-landscape .cfk-attract { grid-template-columns: 1fr 1fr; align-items: center; }
-
-/* แถบสีแบรนด์ครึ่งบน — โลโก้วางคร่อมขอบล่างของแถบ
-   แนวนอน: ครึ่งซ้ายเป็นแดงทั้งผืน ข้อความกับปุ่มกลับสีเป็นขาว */
-.cfk-attract-hero {
-    position: absolute; top: 0; left: 0; right: 0; height: 42%;
-    background: var(--primary);
+.cfk-attract-top {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    height: var(--top-h); padding: 0 var(--pad); background: #fff;
+    border-bottom: calc(var(--u) * .3) solid var(--primary);
 }
-body.cfk-landscape .cfk-attract-mid  { align-self: stretch; }
-body.cfk-landscape .cfk-attract-hero { height: 100%; }
-body.cfk-landscape .cfk-attract-sub  { color: #fff; }
-body.cfk-landscape .cfk-attract-cta  { background: #fff; color: var(--primary-dark); }
-
-.cfk-attract-mid {
-    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: calc(var(--u) * 1.6); padding: var(--pad);
-}
-.cfk-attract-logo {
-    position: relative;
-    width: calc(var(--u) * 30); aspect-ratio: 1; border-radius: 50%;
-    background: #fff; display: grid; place-items: center; overflow: hidden;
-    border: calc(var(--u) * .8) solid #fff;
-}
-.cfk-attract-logo img { width: 92%; height: 92%; object-fit: contain; }
+.cfk-attract-right { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
+.cfk-attract-logo { height: calc(var(--u) * 8.4); display: flex; align-items: center; }
+.cfk-attract-logo img { height: 100%; width: auto; object-fit: contain; }
 .cfk-attract-logo-text { display: none; }
-/* ไม่มีไฟล์โลโก้ → ชื่อร้านตัวใหญ่สีแบรนด์แทน */
+/* ไม่มีไฟล์โลโก้ → ชื่อร้านสีแบรนด์แทน */
 .cfk-attract-logo.is-nologo img { display: none; }
 .cfk-attract-logo.is-nologo .cfk-attract-logo-text {
-    display: block; padding: calc(var(--u) * 2);
-    font-size: calc(var(--u) * 4.4); font-weight: 700; line-height: 1.15;
-    color: var(--primary-dark);
+    display: block; font-size: calc(var(--u) * 4.4); font-weight: 700; color: var(--primary-dark);
 }
-.cfk-attract-sub  { position: relative; font-size: calc(var(--u) * 2.4); color: var(--text-secondary); }
-.cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); color: #fff; animation: none; }
-body.cfk-landscape .cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); color: #fff; }
+/* ที่เหลือทั้งจอคือปุ่มเริ่มสั่ง — แตะตรงไหนก็ได้ */
+.cfk-attract-mid {
+    flex: 1; min-height: 0; width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--u) * 4); padding: var(--pad);
+}
+.cfk-attract-art {
+    width: calc(var(--u) * 52); height: calc(var(--u) * 39); border-radius: calc(var(--u) * 3);
+    background: var(--primary-bg); display: grid; place-items: center; color: rgba(0, 0, 0, .40);
+}
+.cfk-attract-art .cfk-art { width: 62%; height: 82%; }
+.cfk-attract-title { font-size: calc(var(--u) * 7); font-weight: 800; line-height: 1.25; color: #111; }
 .cfk-attract-cta {
-    position: relative;
-    margin-top: calc(var(--u) * 2.4);
-    padding: calc(var(--u) * 2.2) calc(var(--u) * 5.4);
-    background: var(--primary); color: #fff; border-radius: 999px;
-    font-size: calc(var(--u) * 2.8); font-weight: 700;
+    padding: calc(var(--u) * 3.4) calc(var(--u) * 6);
+    background: var(--primary); color: #fff; border-radius: calc(var(--u) * 2.6);
+    font-size: calc(var(--u) * 4.8); font-weight: 800;
     animation: cfk-breathe 2.4s ease-in-out infinite;
 }
-@keyframes cfk-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .62 } }
-
-.cfk-attract-band { overflow: hidden; padding-bottom: calc(var(--u) * 2.4); }
-.cfk-attract-row { display: flex; gap: var(--gap); width: max-content;
-                   animation: cfk-marquee 40s linear infinite; }
-@keyframes cfk-marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
-.cfk-attract-tile {
-    width: calc(var(--u) * 19); aspect-ratio: 1; border-radius: var(--r-lg);
-    overflow: hidden; flex-shrink: 0;
-}
-.cfk-attract-tile .cfk-media { width: 100%; height: 100%; }
-body.cfk-landscape .cfk-attract-band { padding: var(--pad); }
-body.cfk-landscape .cfk-attract-row { animation: none; flex-wrap: wrap; width: auto;
-                                      justify-content: center; }
+.cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); animation: none; }
+@keyframes cfk-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .75 } }
+/* แนวนอนจอเตี้ยกว่า — ย่อรูปกับข้อความให้ไม่ล้น */
+body.cfk-landscape .cfk-attract-mid   { gap: calc(var(--u) * 2.4); }
+body.cfk-landscape .cfk-attract-art   { width: calc(var(--u) * 32); height: calc(var(--u) * 24); }
+body.cfk-landscape .cfk-attract-title { font-size: calc(var(--u) * 5); }
+body.cfk-landscape .cfk-attract-cta   { font-size: calc(var(--u) * 3.6); padding: calc(var(--u) * 2.4) calc(var(--u) * 5); }
 
 @media (prefers-reduced-motion: reduce) {
-    .cfk-attract-cta, .cfk-attract-row { animation: none; }
+    .cfk-attract-cta { animation: none; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   2. ตัวเลือกใหญ่ (กินที่ร้าน/กลับบ้าน · เงินสด/QR)
+   2. ตัวเลือกใหญ่ (ทานที่ร้าน/กลับบ้าน · เงินสด/QR)
    ══════════════════════════════════════════════════════════ */
-.cfk-choices {
-    display: grid; gap: var(--gap); padding: var(--pad);
-    align-content: center; justify-content: stretch; min-height: 0; overflow-y: auto;
+/* เลือกทานที่ร้าน / กลับบ้าน — ปุ่มกลับ · คำถาม · การ์ดคู่ซ้ายขวา */
+.cfk-dining {
+    display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+    padding: calc(var(--u) * 3) var(--pad); background: #fff;
 }
-body.cfk-portrait  .cfk-choices { grid-auto-rows: max-content; }
-body.cfk-landscape .cfk-choices { grid-template-columns: 1fr 1fr; align-items: center; }
+.cfk-dining-back {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: calc(var(--u) * .8); cursor: pointer;
+    font: 700 calc(var(--u) * 2.4) var(--font-main); color: var(--text-secondary); background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r);
+    padding: calc(var(--u) * 1) calc(var(--u) * 2.2);
+}
+.cfk-dining-back .cfk-ic { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+.cfk-dining-title {
+    margin: calc(var(--u) * 5) 0 calc(var(--u) * 5); text-align: center;
+    font-size: calc(var(--u) * 5); font-weight: 800; line-height: 1.3; color: #111;
+}
+.cfk-dining-two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); }
+.cfk-dining-two .cfk-bigchoice { min-width: 0; gap: calc(var(--u) * 2.4); }
+.cfk-dining-two .cfk-bigchoice .cfk-media { width: 100%; height: auto; aspect-ratio: 1; }
+.cfk-dining-two .cfk-bigchoice b { font-size: calc(var(--u) * 4); }
+body.cfk-landscape .cfk-dining-title { margin: calc(var(--u) * 1) 0 calc(var(--u) * 2.4); font-size: calc(var(--u) * 3.6); }
+body.cfk-landscape .cfk-dining-two   { width: 100%; max-width: calc(var(--u) * 90); margin: 0 auto; }
 
 .cfk-bigchoice {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -258,10 +262,22 @@ body.cfk-landscape .cfk-choices { grid-template-columns: 1fr 1fr; align-items: c
    แนวตั้ง: [ราง | เมนู] + แถบตะกร้าเต็มความกว้างด้านล่าง · แนวนอน: [ราง | เมนู | แผงตะกร้า] */
 body.cfk-portrait  .cfk-menu { display: grid; grid-template-columns: calc(var(--u) * 17) 1fr;
                                grid-template-rows: 1fr auto; min-height: 0; }
-body.cfk-portrait  .cfk-menu > .cfk-cartbar { grid-column: 1 / -1; }
 body.cfk-landscape .cfk-menu { display: grid;
     grid-template-columns: calc(var(--u) * 17) 1fr calc(var(--u) * 33);
-    min-height: 0; }
+    grid-template-rows: 1fr auto; min-height: 0; }
+/* ปุ่มกลับ = การ์ดแยกมุมซ้ายล่าง ใต้รางหมวด · แนวนอน เมนูกับแผงตะกร้ายาวเต็มความสูง */
+.cfk-rail      { grid-column: 1; grid-row: 1; }
+.cfk-menu-back { grid-column: 1; grid-row: 2; }
+body.cfk-landscape .cfk-menu > .cfk-gridwrap  { grid-column: 2; grid-row: 1 / -1; }
+body.cfk-landscape .cfk-menu > .cfk-cartpanel { grid-column: 3; grid-row: 1 / -1; }
+.cfk-menu-back {
+    display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); cursor: pointer;
+    margin: var(--foot-gap) 0 var(--foot-gap) var(--pad); height: var(--foot-btn);
+    font: 800 var(--foot-font) var(--font-main); color: var(--text-secondary); background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r-lg);
+}
+.cfk-menu-back:active { background: var(--brand-bg); }
+.cfk-menu-back .cfk-ic { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); }
 
 /* รางหมวด — ปุ่มละรูป + ชื่อ เรียงลงมา เห็นทุกหมวดพร้อมกัน (ไม่ต้องเลื่อนซ้ายขวาหาแบบแถบเดิม) */
 .cfk-rail {
@@ -297,8 +313,7 @@ body.cfk-landscape .cfk-menu { display: grid;
     font-size: calc(var(--u) * 2.1); font-weight: 800; color: var(--text);
 }
 .cfk-grid { display: grid; gap: var(--gap); padding: 0 var(--pad) var(--pad); }
-body.cfk-portrait  .cfk-grid { grid-template-columns: repeat(2, 1fr); }
-body.cfk-landscape .cfk-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 21), 1fr)); }
+.cfk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .cfk-card {
     position: relative; display: flex; flex-direction: column; cursor: pointer;
@@ -313,18 +328,16 @@ body.cfk-landscape .cfk-card .cfk-media { aspect-ratio: 4 / 3; }
 
 .cfk-card-body {
     flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * .3);
-    padding: calc(var(--u) * 1.3) calc(var(--u) * 1.4) calc(var(--u) * 1.4);
-    background: #fff; border-top: 0.8px solid rgba(0, 0, 0, .05);
+    padding: calc(var(--u) * 1) calc(var(--u) * 1.2) calc(var(--u) * 1.2);
+    background: #fff;
 }
-body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); }
+body.cfk-noart .cfk-card-body { min-height: calc(var(--u) * 13); }
 .cfk-card-name {
-    font-size: calc(var(--u) * 2.3); font-weight: 700; color: #111; line-height: 1.3;
+    font-size: calc(var(--u) * 2.2); font-weight: 700; color: #111; line-height: 1.3;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.cfk-card-en { font-size: calc(var(--u) * 1.7); color: var(--text-light);
-               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfk-card-foot {
-    margin-top: auto; padding-top: calc(var(--u) * .9);
+    margin-top: auto; padding-top: calc(var(--u) * .6);
     display: flex; align-items: center; justify-content: space-between;
     gap: calc(var(--u) * .6); flex-wrap: wrap;
 }
@@ -335,8 +348,8 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
     border-radius: 999px; font-size: calc(var(--u) * 1.7);
     font-weight: 700; color: var(--text-muted);
 }
-.cfk-price { font-size: calc(var(--u) * 2.4); font-weight: 800;
-             color: var(--primary-dark); white-space: nowrap; }
+.cfk-price { font-size: calc(var(--u) * 3); font-weight: 800;
+             color: var(--primary); white-space: nowrap; }
 .cfk-price small { font-size: calc(var(--u) * 1.7); font-weight: 700; color: var(--text-muted); }
 
 .cfk-card:disabled { cursor: not-allowed; }
@@ -352,39 +365,25 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
 /* ══════════════════════════════════════════════════════════
    4. ตะกร้า — อยู่ที่เดิมเสมอ ไม่เคยหาย
    ══════════════════════════════════════════════════════════ */
+/* แถบตะกร้าสีเข้มลอยมุมมน — ซ้ายจำนวน · ขวายอดรวม + ปุ่มดูตะกร้า */
 .cfk-cartbar {
-    display: flex; align-items: center; gap: var(--gap); padding: var(--pad);
-    background: #fff; border-top: 0.8px solid var(--brand-border);
+    display: flex; align-items: center; gap: calc(var(--u) * 1.6);
+    height: var(--foot-btn); margin: var(--foot-gap) var(--pad); padding: 0 calc(var(--u) * 1.2) 0 calc(var(--u) * 2);
+    background: #111; color: #fff; border-radius: var(--r-lg);
 }
-.cfk-cartbar.is-empty {
-    justify-content: center; min-height: calc(var(--u) * 11);
-    font-size: calc(var(--u) * 1.8); font-weight: 600; color: var(--text-muted);
+.cfk-cartsum { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 1.4);
+               font-size: calc(var(--u) * 2.5); font-weight: 700; white-space: nowrap; }
+/* จอแคบ: "ตะกร้า" กับจำนวนรายการขึ้นสองบรรทัดเอง */
+.cfk-cartsum-label { display: flex; flex-wrap: wrap; column-gap: calc(var(--u) * 1); line-height: 1.25; }
+.cfk-cartsum .cfk-ic { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); flex-shrink: 0; }
+.cfk-cartsum-total { font-size: calc(var(--u) * 3.6); font-weight: 800; font-variant-numeric: tabular-nums; }
+.cfk-cartgo {
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); cursor: pointer;
+    height: calc(var(--foot-btn) - var(--u) * 2.4); padding: 0 calc(var(--u) * 2.2); border: 0; border-radius: var(--r);
+    font: 800 var(--foot-font) var(--font-main); white-space: nowrap; background: var(--primary); color: #fff;
 }
-.cfk-cartbar.is-empty .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
-.cfk-cartbtn-n {
-    position: relative; display: grid; place-items: center; flex-shrink: 0;
-    width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4);
-    border-radius: var(--r); background: rgba(255, 255, 255, .18);
-}
-.cfk-cartbtn-n .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
-.cfk-cartbtn-n i {
-    position: absolute; top: calc(var(--u) * -.7); right: calc(var(--u) * -.7);
-    min-width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); padding: 0 calc(var(--u) * .5);
-    display: grid; place-items: center; border-radius: 999px;
-    background: #fff; color: var(--primary-dark); font-style: normal;
-    font-size: calc(var(--u) * 1.4); font-weight: 800;
-}
-
-/* แถบตะกร้าแบบตู้ฟาสต์ฟู้ด — ซ้ายจำนวน + ยอดรวม (แตะดูตะกร้า) · ขวาปุ่มชำระเงิน */
-.cfk-cartsum {
-    flex: 1; display: flex; align-items: center; gap: calc(var(--u) * 1.6); min-width: 0;
-    padding: 0; background: none; border: 0; font: inherit; cursor: pointer; text-align: left;
-}
-.cfk-cartsum .cfk-cartbtn-n { background: var(--primary-bg); color: var(--primary-dark); }
-.cfk-cartsum .cfk-cartbtn-n i { background: var(--primary); color: #fff; }
-.cfk-cartsum-txt small { display: block; font-size: calc(var(--u) * 1.8); color: var(--text-muted); }
-.cfk-cartsum-txt b { font-size: calc(var(--u) * 3.2); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
-.cfk-cartgo { flex: 0 0 46%; min-height: calc(var(--u) * 7.6); font-size: calc(var(--u) * 2.6); }
+.cfk-cartgo .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
+.cfk-cartgo:disabled { background: #6b6b6b; color: #ddd; cursor: default; }
 
 /* แผงตะกร้าขวา (แนวนอน) */
 .cfk-cartpanel {
@@ -416,6 +415,36 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
 .cfk-cartline-amt  { font-size: calc(var(--u) * 2.2); font-weight: 700; color: #111;
                      font-variant-numeric: tabular-nums; }
 .cfk-cartline-act  { display: flex; gap: calc(var(--u) * .6); margin-top: calc(var(--u) * .8); }
+
+/* หน้าตะกร้า — พื้นขาว หัวข้อกลาง รายการเป็นแถวเรียบ ยอดรวมและปุ่มติดขอบล่าง */
+.cfk-cartpage { display: grid; grid-template-rows: auto 1fr auto auto; min-height: 0; background: #fff; }
+.cfk-cartpage-head { display: flex; flex-direction: column; padding: calc(var(--u) * 1.6) var(--pad) 0; text-align: center; }
+.cfk-cartpage-head h2 { margin: calc(var(--u) * 2) 0 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-cartpage-head p { margin: 0 0 calc(var(--u) * 1); font-size: calc(var(--u) * 2); color: var(--text-muted); }
+.cfk-cartpage-list { overflow-y: auto; min-height: 0; padding: 0 var(--pad); }
+.cfk-cartrow { border-bottom: 0.8px solid var(--brand-border); }
+.cfk-cartrow-main {
+    display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * .4) var(--gap); width: 100%;
+    padding: calc(var(--u) * 2) 0; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left;
+}
+.cfk-cartrow-name, .cfk-cartrow-main b { font-size: calc(var(--u) * 2.8); font-weight: 800; color: #111;
+                                        font-variant-numeric: tabular-nums; }
+.cfk-cartrow-main small { grid-column: 1 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+.cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.6); flex-wrap: wrap; }
+.cfk-cartclear { margin: calc(var(--u) * 1.6) 0; }
+.cfk-cartpage-total { display: flex; align-items: baseline; justify-content: space-between;
+                      padding: var(--pad); font-weight: 800; color: #111; }
+.cfk-cartpage-total span { font-size: calc(var(--u) * 3.6); }
+.cfk-cartpage-total strong { font-size: calc(var(--u) * 3.8); font-weight: 800; font-variant-numeric: tabular-nums; }
+.cfk-cartpage-act { display: flex; gap: var(--gap); height: var(--foot-h); padding: var(--foot-gap) var(--pad); }
+.cfk-cartmore, .cfk-cartpay {
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); cursor: pointer;
+    height: var(--foot-btn); border-radius: var(--r-lg); font-family: var(--font-main); font-size: var(--foot-font); font-weight: 800;
+}
+.cfk-cartmore { padding: 0 calc(var(--u) * 3.4); background: #fff; color: var(--primary-dark);
+                border: calc(var(--u) * .3) solid var(--primary-border); }
+.cfk-cartpay { flex: 1; background: var(--primary); color: #fff; border: 0; }
+.cfk-cartpay .cfk-ic { width: var(--foot-font); height: var(--foot-font); }
 
 .cfk-mini {
     display: inline-flex; align-items: center; gap: calc(var(--u) * .4);
@@ -614,14 +643,26 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 .cfk-key:active { background: var(--primary-bg); border-color: var(--primary); }
 .cfk-key.is-fn { font-size: calc(var(--u) * 2); color: var(--text-secondary); }
 
-.cfk-paytotal {
-    display: flex; align-items: baseline; justify-content: space-between;
-    margin: var(--pad); padding: calc(var(--u) * 2);
-    background: #fff; border: 0.8px solid var(--brand-border); border-radius: var(--r-lg);
+/* หน้าเลือกวิธีชำระ — หัวข้อ + ยอดใหญ่ตรงกลาง แล้วการ์ดวิธีจ่ายเรียงลงมา */
+.cfk-pay { display: flex; flex-direction: column; gap: calc(var(--u) * 2); overflow-y: auto; min-height: 0;
+           padding: calc(var(--u) * 1.6) var(--pad) var(--pad); background: #fff; text-align: center; }
+.cfk-pay > * { flex-shrink: 0; }
+.cfk-pay h2 { margin: 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-pay-total { margin-bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 6); font-weight: 800; color: #111;
+                 font-variant-numeric: tabular-nums; }
+.cfk-paychoice {
+    display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: calc(var(--u) * 2.4);
+    padding: calc(var(--u) * 2.4); cursor: pointer; font-family: inherit; text-align: left; background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r-lg);
 }
-.cfk-paytotal span   { font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
-.cfk-paytotal strong { font-size: calc(var(--u) * 4.4); font-weight: 800; color: #111;
-                       font-variant-numeric: tabular-nums; }
+.cfk-paychoice:active { border-color: var(--primary); background: var(--primary-bg); }
+.cfk-paychoice-ic { grid-row: span 2; display: grid; place-items: center; width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6);
+                    border-radius: var(--r); background: var(--primary-bg); color: var(--primary-dark); }
+.cfk-paychoice-ic .cfk-ic { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+.cfk-paychoice b { align-self: end; font-size: calc(var(--u) * 3.2); font-weight: 800; color: #111; }
+.cfk-paychoice small { align-self: start; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+body.cfk-landscape .cfk-pay > .cfk-paychoice, body.cfk-landscape .cfk-pay > .cfk-note {
+    align-self: center; width: min(100%, calc(var(--u) * 70)); }
 
 .cfk-center {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -657,7 +698,15 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 16); font-weight: 800; color: #111;
     line-height: 1.05; letter-spacing: .02em; font-variant-numeric: tabular-nums;
 }
-.cfk-done-timer { font-size: calc(var(--u) * 2.05); color: var(--text-light); }
+.cfk-donepage { background: #fff; }
+.cfk-donepage .cfk-done-ico { width: calc(var(--u) * 15); height: calc(var(--u) * 15); flex-shrink: 0; }
+.cfk-donepage .cfk-done-ico .cfk-ic { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+.cfk-donepage .cfk-done-ico.ok { background: var(--status-success-strong); color: #fff; }
+.cfk-donepage h2 { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-donepage .cfk-done-label { font-size: calc(var(--u) * 2.8); }
+.cfk-donepage .cfk-done-no { font-size: calc(var(--u) * 18); color: var(--primary); }
+.cfk-donepage p { margin: 0; font-size: calc(var(--u) * 2.6); color: var(--text-muted); }
+.cfk-donepage .cfk-donepage-amt b { color: #111; font-weight: 800; }
 .cfk-countdown { font-size: calc(var(--u) * 2.2); font-weight: 800; color: var(--primary-dark);
                  font-variant-numeric: tabular-nums; }
 
@@ -698,18 +747,17 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 1.5); font-weight: 700; pointer-events: none;
 }
 
-/* ปุ่มเปลี่ยนภาษา (P5) — อยู่ขวาสุดของแถบหัวทุกหน้า · หน้าแรกลอยมุมขวาบน
-   เขียนชื่อภาษาปลายทางด้วยภาษานั้นเอง ("English" / "ภาษาไทย") คนที่อ่านอีกภาษาไม่ออกก็หาเจอ */
+/* ปุ่มเปลี่ยนภาษา (P5) — TH | EN อยู่ขวาสุดของแถบหัวทุกหน้า */
 .cfk-lang {
-    display: inline-flex; align-items: center; gap: calc(var(--u) * .7); flex-shrink: 0;
-    min-height: calc(var(--u) * 5.4); padding: calc(var(--u) * .8) calc(var(--u) * 2);
-    border: 0.8px solid var(--brand-border); border-radius: 999px; background: #fff;
-    font: 700 calc(var(--u) * 1.95) var(--font-main); color: #111; cursor: pointer;
-    transition: background-color .15s, border-color .15s;
+    display: inline-flex; flex-shrink: 0; padding: calc(var(--u) * .5); background: #fff;
+    border: calc(var(--u) * .3) solid var(--primary-border); border-radius: 999px;
 }
-.cfk-lang:hover { border-color: var(--primary); }
-.cfk-lang svg { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); }
-.cfk-lang.is-float { position: absolute; top: calc(var(--u) * 2); right: calc(var(--u) * 2); z-index: 5; }
+.cfk-lang button {
+    border: 0; background: transparent; cursor: pointer; border-radius: 999px;
+    font: 700 calc(var(--u) * 2) var(--font-main); color: var(--text-secondary);
+    min-height: calc(var(--u) * 4.4); padding: calc(var(--u) * .6) calc(var(--u) * 1.8);
+}
+.cfk-lang button.active { background: var(--primary); color: #fff; }
 
 /* เน็ตหลุด (P4) — แถบบางติดขอบบนของจอ ดันเนื้อหาลงแทนการทับหัวหน้า
    ลูกค้ายังเลือกเมนูต่อได้ จึงเป็นแถบบอก ไม่ใช่ม่านกั้น */
@@ -780,6 +828,19 @@ body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 4.6); }
 
 /* ม่านระหว่างรอเซิร์ฟเวอร์ — ต้องกันการกดจริง ไม่ใช่แค่บอกว่ากำลังรอ
    ไม่งั้นลูกค้ากดรัวแล้วได้หลายออเดอร์ */
+/* ม่านตรวจสลิป — วงหมุน + ข้อความ บนพื้นขาวจางที่ยังเห็นหน้าเดิมลาง ๆ */
+.cfk-checking {
+    position: absolute; left: 0; right: 0; bottom: 0; top: var(--top-h); z-index: 45;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--u) * 2); padding: var(--pad); background: rgba(255, 255, 255, .94); text-align: center;
+}
+.cfk-checking i { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%;
+                  border: calc(var(--u) * 1.4) solid var(--primary-border); border-top-color: var(--primary);
+                  animation: cfk-spin 1s linear infinite; }
+.cfk-checking b { font-size: calc(var(--u) * 4.6); font-weight: 800; color: #111; }
+.cfk-checking span { font-size: calc(var(--u) * 2.4); color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .cfk-checking i { animation-duration: 3s; } }
+
 .cfk-busy {
     position: absolute; inset: 0; z-index: 50;
     display: grid; place-items: center;
@@ -823,87 +884,43 @@ body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 4.6); }
    แถวบน: QR | ภาพตัวอย่างวิธียกสลิป · ล่าง: กล้องจริง + ปุ่มถ่าย/ถ่ายใหม่
    แนวนอน: แถวบนอยู่ซ้าย กล้องอยู่ขวา
    ══════════════════════════════════════════════════════════ */
-.cfk-paygrid.has-cam { justify-content: flex-start; gap: calc(var(--u) * 1.4); }
 .cfk-paycol {
     display: flex; flex-direction: column; align-items: center;
     gap: calc(var(--u) * 1.1); width: 100%;
 }
 .cfk-payrow { display: contents; }
-.cfk-paygrid.has-cam .cfk-payrow {
-    display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 1.4);
-    width: 100%; align-items: stretch;
-}
-.cfk-paygrid.has-cam .cfk-payrow > .cfk-paycol { width: auto; justify-content: center; }
-.cfk-paygrid.has-cam .cfk-qr-img { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
-.cfk-paygrid.has-cam .cfk-qr:not(.has-qr) { width: calc(var(--u) * 20); }
 .cfk-payamt { font-size: calc(var(--u) * 5); }
-.cfk-paygrid.has-cam .cfk-payamt { font-size: calc(var(--u) * 4); }
 
-body.cfk-landscape .cfk-paygrid.has-cam {
-    display: grid; grid-template-columns: 1.1fr 1fr; align-items: center;
-}
+/* หน้าสแกนจ่าย: หัวข้อ → QR → ชื่อร้าน/ยอด/เวลา → การ์ดยกสลิป → กล้อง (กินพื้นที่ที่เหลือ) */
+.cfk-qrpage { display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); min-height: 0; overflow-y: auto;
+              padding: calc(var(--u) * 1.4) var(--pad); background: #fff; text-align: center; }
+.cfk-qrpage-pay { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .8); flex-shrink: 0; }
+.cfk-qrpage:not(.has-cam) .cfk-qrpage-pay { margin: auto 0; }
+.cfk-qrpage h2 { margin: 0; font-size: calc(var(--u) * 4); font-weight: 800; color: #111; line-height: 1.3; }
+.cfk-qrpage p { margin: 0; font-size: calc(var(--u) * 2.1); color: var(--text-muted); }
+.cfk-qrpage .cfk-qr:not(.has-qr) { width: calc(var(--u) * 30); }
+.cfk-qrpage .cfk-qr.has-qr { padding: calc(var(--u) * 1.2); border: calc(var(--u) * .25) solid var(--brand-border);
+                             border-radius: var(--r-lg); background: #fff; }
+.cfk-qrpage .cfk-qr-img { width: calc(var(--u) * 28); height: calc(var(--u) * 28); }
+.cfk-qrpage-total { font-size: calc(var(--u) * 5); font-weight: 800; line-height: 1.15; color: #111;
+                    font-variant-numeric: tabular-nums; }
+.cfk-qrpage-cam { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); min-height: calc(var(--u) * 40); }
+.cfk-qrpage-cam .cfk-cam { flex: 1; aspect-ratio: auto; min-height: calc(var(--u) * 24); }
+body.cfk-landscape .cfk-qrpage.has-cam { display: grid; grid-template-columns: 1fr 1.2fr; align-items: stretch; }
+body.cfk-landscape .cfk-qrpage.has-cam .cfk-qrpage-pay { justify-content: center; }
 
-/* ── การ์ดตัวอย่างข้าง QR ── */
-.cfk-guide {
-    position: relative; overflow: hidden;
-    display: flex; flex-direction: column; align-items: center;
-    gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.4);
-    border-radius: calc(var(--u) * 1.6);
-    background: radial-gradient(circle at 50% 110%, #4b5563 0 45%, transparent 46%),
-                linear-gradient(#4b5563, #2b3036);
-    color: #fff;
+/* การ์ดเข้ม: รูปมือถือสลิป + สิ่งที่ลูกค้าต้องทำ */
+.cfk-slipcard {
+    display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: calc(var(--u) * 2);
+    padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: var(--r-lg);
+    background: #1f242b; color: #fff; text-align: left; flex-shrink: 0;
 }
-.cfk-guide-title { font-size: calc(var(--u) * 2.05); font-weight: 800; text-align: center; }
-.cfk-guide-stage {
-    position: relative; flex: 1; width: 100%; min-height: calc(var(--u) * 20);
-    display: grid; place-items: center;
-}
-.cfk-guide-aim { position: absolute; inset: 2% 18%; }
-.cfk-guide-aim i {
-    position: absolute; width: 20%; height: 16%;
-    border: 4px solid rgba(255, 255, 255, .7);
-}
-.cfk-guide-aim i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
-.cfk-guide-aim i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
-.cfk-guide-aim i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
-.cfk-guide-aim i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
-.cfk-guide-phone {
-    position: relative; height: calc(var(--u) * 19); width: auto;
-    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .45));
-    animation: cfk-guide-in 3.2s ease-in-out infinite;
-}
+.cfk-slipcard-art { grid-row: span 2; overflow: hidden; }
+.cfk-slipcard-art svg { display: block; height: calc(var(--u) * 13); width: auto; }
+.cfk-slipcard b { align-self: end; font-size: calc(var(--u) * 2.7); font-weight: 800; line-height: 1.35; }
+.cfk-slipcard small { align-self: start; font-size: calc(var(--u) * 2); opacity: .8; }
 .cfk-guide-qr { animation: cfk-guide-qr 1.6s ease-in-out infinite; transform-origin: 89px 157px; }
-.cfk-guide-tips { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .5); }
-.cfk-guide-tips span {
-    padding: calc(var(--u) * .4) calc(var(--u) * 1); border-radius: 999px;
-    background: rgba(255, 255, 255, .92); color: #111;
-    font-size: calc(var(--u) * 1.7); font-weight: 700; white-space: nowrap;
-}
-/* ยกมือถือเข้ามาในกรอบ → ค้าง → ถอยออก วนซ้ำ */
-@keyframes cfk-guide-in {
-    0%   { transform: translate(-30%, 18%) rotate(-10deg) scale(.86); opacity: 0; }
-    25%  { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-    75%  { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-    100% { transform: translate(-30%, 18%) rotate(-10deg) scale(.86); opacity: 0; }
-}
 @keyframes cfk-guide-qr { 50% { transform: scale(1.12); } }
-
-/* ── ตัวชี้ลอยเหนือกล้อง ── */
-.cfk-cam-point {
-    display: flex; flex-direction: column; align-items: center;
-    margin-bottom: calc(var(--u) * -0.8);
-    font-size: calc(var(--u) * 1.9); font-weight: 800;
-    animation: cfk-point 1.2s ease-in-out infinite;
-}
-.cfk-cam-point span {
-    padding: calc(var(--u) * .5) calc(var(--u) * 1.3); border-radius: 999px;
-    background: var(--primary); color: #fff;
-}
-.cfk-cam-point svg { width: calc(var(--u) * 3); height: calc(var(--u) * 3); color: var(--primary); }
-@keyframes cfk-point {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(calc(var(--u) * .9)); }
-}
 
 /* ── กล้องจริง — สถานะอยู่ที่ data-state: starting · scan · checking · fail · nocam · demo ── */
 .cfk-cam {
@@ -960,12 +977,25 @@ body.cfk-landscape .cfk-paygrid.has-cam {
 .cfk-cam[data-state="demo"] .cfk-cam-msg .cfk-ic,
 .cfk-cam[data-state="starting"] .cfk-cam-msg .cfk-ic { width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
 
-/* ปุ่มใต้กล้อง — ระบบถ่ายเองอยู่แล้ว ปุ่มนี้เป็นทางสำรองเมื่อจับเองไม่ได้ */
-.cfk-cam-btns { display: flex; gap: calc(var(--u) * 1); width: 100%; }
-.cfk-cam-btns .cfk-btn:disabled { opacity: .45; cursor: default; }
-
 @keyframes cfk-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .cfk-cam-point, .cfk-guide-phone, .cfk-guide-qr,
+    .cfk-guide-qr,
     .cfk-cam[data-state="checking"] .cfk-cam-msg .cfk-ic { animation: none; }
 }
+
+/* ── กล่องสแกนสลิปไม่ผ่าน (กลางจอ) — สลิปไม่ตรง (แดง) · ภาพไม่ชัด (เหลือง) ── */
+.cfk-sheet-box.cfk-slipdlg { max-width: calc(var(--u) * 60); border: 3px solid var(--border); }
+.cfk-sheet-box.cfk-slipdlg.is-fail { border-color: #D92D20; }
+.cfk-sheet-box.cfk-slipdlg.is-retake { border-color: #E0A100; }
+.cfk-slipdlg-head {
+    display: flex; align-items: center; gap: calc(var(--u) * 1);
+    padding: calc(var(--u) * 1.8) calc(var(--u) * 2.2);
+    font-size: calc(var(--u) * 2.6); font-weight: 700;
+}
+.cfk-slipdlg.is-fail .cfk-slipdlg-head { background: #FDECEA; color: #B42318; }
+.cfk-slipdlg.is-retake .cfk-slipdlg-head { background: #FFF6E0; color: #8A5A00; }
+.cfk-slipdlg-head .cfk-ic { width: calc(var(--u) * 3); height: calc(var(--u) * 3); flex-shrink: 0; }
+.cfk-slipdlg-img { display: block; width: 100%; max-height: calc(var(--u) * 34); object-fit: contain; background: #111; }
+.cfk-slipdlg-body { display: grid; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1.8) calc(var(--u) * 2.2); text-align: center; }
+.cfk-slipdlg-why { font-size: calc(var(--u) * 2.4); font-weight: 600; }
+.cfk-slipdlg-body p { margin: 0; font-size: calc(var(--u) * 2); color: var(--text-muted); }

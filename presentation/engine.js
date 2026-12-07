@@ -115,7 +115,7 @@
     gatewayCreate(id, kind) {
       const o = this.get(id);
       this.choosePay(id, kind);
-      o.gw = { kind, state: 'PENDING', step: 1, exp: Date.now() + 5 * MIN };
+      o.gw = { kind, state: 'PENDING', step: 1, exp: Date.now() + 1 * MIN };
       this.emit('update', o); return o;
     }
     gatewayStep(id, step) { const o = this.get(id); o.gw.step = step; this.emit('gw', o); return o; }
@@ -125,7 +125,7 @@
       else { o.gw.state = 'FAIL'; this.log('บัตรไม่อนุมัติ', o); this.emit('update', o); }
       return o;
     }
-    gatewayExpire(id) { const o = this.get(id); this.go(o, 'PAYMENT_TIMEOUT'); o.gw.state = 'EXPIRED'; this.go(o, 'CANCELLED'); o.reason = 'QR หมดเวลา'; this.log('QR หมดเวลา ยกเลิก', o); this.emit('update', o); return o; }
+    gatewayExpire(id) { const o = this.get(id); this.go(o, 'PAYMENT_TIMEOUT'); o.gw.state = 'EXPIRED'; this.log('QR หมดเวลา รอพนักงานตรวจ', o); this.emit('update', o); return o; }
     cancel(id, reason) { const o = this.get(id); this.go(o, 'CANCELLED'); o.reason = reason || 'ลูกค้ายกเลิก'; this.log('ยกเลิก', o); this.emit('update', o); return o; }
     takeCash(id) { const o = this.get(id); this.log('รับเงินสด', o); this.settle(o); return o; }
     /** settlePaid(): ทุกช่องทางจบที่นี่ → ชำระแล้ว → ส่งครัว แยกใบตามสถานี */

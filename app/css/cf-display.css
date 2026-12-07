@@ -21,22 +21,18 @@ body.cf-display {
 }
 .cfd-stage { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 
-/* ── แถบหัว ───────────────────────────────────────────── */
+/* ── แถบหัว: โลโก้บนพื้นขาว · หัวข้อกับวันเวลาบนแถบสีร้าน ─ */
 .cfd-top {
-    flex: 0 0 auto;
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 2vmin; padding: 1.8vmin 3vmin;
-    background: #fff; border-bottom: 0.8px solid var(--brand-border);
+    flex: 0 0 auto; display: flex; align-items: stretch; height: 11vmin;
+    background: var(--primary); color: #fff;
 }
-.cfd-brand {
-    font-size: 3.4vmin; font-weight: 800; color: #111;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.cfd-right { display: flex; align-items: center; gap: 2vmin; }
-.cfd-clock {
-    font-size: 3.6vmin; font-weight: 800; color: var(--primary-dark);
-    font-variant-numeric: tabular-nums; letter-spacing: .04em;
-}
+.cfd-brand { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+             padding: 0 3vmin; background: #fff; border-bottom: 0.8px solid var(--brand-border); }
+.cfd-logo { height: 9.4vmin; width: auto; }
+.cfd-title { flex: 1; min-width: 0; align-self: center; margin: 0; padding: 0 3vmin; color: #fff;
+             font-size: 4.4vmin; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfd-right { display: flex; align-items: center; gap: 2vmin; padding-right: 3vmin; }
+.cfd-clock { font-size: 3.2vmin; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cfd-sound {
     font-family: inherit; font-size: 1.8vmin; font-weight: 700; cursor: pointer;
     padding: 1vmin 2vmin; border-radius: 999px;
@@ -44,58 +40,43 @@ body.cf-display {
     border: 0.8px solid #FDE68A;
 }
 
-/* ── ตัวจอ: คิว 60% · โฆษณา 40% (§22) ─────────────────── */
-.cfd-body {
-    flex: 1; min-height: 0; display: grid; grid-template-columns: 62fr 38fr;
-    gap: 2vmin; padding: 2vmin;
-}
-.cfd-queue { display: grid; grid-template-columns: 1fr 1fr; gap: 2vmin; min-height: 0; }
+/* ── ตัวจอ: กำลังเตรียม | พร้อมรับ | เมนูแนะนำ — สามช่องชิดกัน คั่นด้วยเส้น ─ */
+.cfd-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 62fr 38fr; }
+.cfd-queue { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; background: #fff; }
 
-.cfd-col {
-    display: flex; flex-direction: column; min-height: 0;
-    background: #fff; border: 0.8px solid var(--brand-border); border-radius: 2vmin;
-    overflow: hidden;
-}
+.cfd-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-right: 0.8px solid var(--brand-border); }
 .cfd-col-head {
-    flex: 0 0 auto; margin: 0; padding: 2vmin 2.4vmin;
-    font-size: 3vmin; font-weight: 800; color: var(--text-secondary);
-    display: flex; align-items: center; justify-content: space-between; gap: 1vmin;
-    border-bottom: 0.8px solid var(--brand-border);
+    flex: 0 0 auto; margin: 0; padding: 2.2vmin 1vmin; text-align: center;
+    font-size: 3.6vmin; font-weight: 800; color: #111; border-bottom: 0.8px solid var(--brand-border);
 }
-.cfd-col-count {
-    font-size: 2.2vmin; font-weight: 800; padding: .4vmin 1.6vmin; border-radius: 999px;
-    background: var(--surface-1); color: var(--text-muted);
-}
-.cfd-col.is-ready { border-color: var(--primary-border); }
-.cfd-col.is-ready .cfd-col-head { color: var(--primary-dark); background: var(--primary-bg); }
-.cfd-col.is-ready .cfd-col-count { background: #fff; color: var(--primary-dark); }
+/* "พร้อมรับ" เป็นเขียวตามความหมายสีสถานะ */
+.cfd-col.is-ready .cfd-col-head { color: var(--status-success-strong); background: var(--status-success-soft); }
 
 .cfd-nums {
     flex: 1; min-height: 0; overflow: hidden;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(17vmin, 1fr));
-    align-content: start; gap: 1.6vmin; padding: 2vmin;
+    display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2vmin; padding: 2.4vmin 2vmin;
 }
+.cfd-col.is-ready .cfd-nums { grid-template-columns: 1fr; }
+.cfd-col.is-ready .cfd-nums.is-many { grid-template-columns: 1fr 1fr; }
 
 /* ★ เลขคิวคือสิ่งเดียวที่ลูกค้ามองหา — ต้องใหญ่ที่สุดในจอ */
 .cfd-num {
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 1.6vmin 1vmin;
-    font-size: 6vmin; font-weight: 800; line-height: 1;
-    font-variant-numeric: tabular-nums; text-align: center;
-    background: var(--surface-1); color: #23282D;
-    border: 0.8px solid var(--brand-border); border-radius: 1.6vmin;
+    padding: .8vmin; font-size: 6.4vmin; font-weight: 800; line-height: 1.1;
+    font-variant-numeric: tabular-nums; text-align: center; color: #23282D; border-radius: 1.6vmin;
 }
 .cfd-col.is-ready .cfd-num {
-    font-size: 7vmin;
-    background: var(--primary); color: #fff; border-color: var(--primary);
+    padding: 2vmin 1vmin; font-size: 11vmin;
+    background: var(--status-success-soft); color: var(--status-success-strong);
 }
+.cfd-col.is-ready .cfd-nums.is-many .cfd-num { font-size: 7vmin; padding: 1.4vmin .6vmin; }
 .cfd-away {
     display: inline-block; margin-top: .8vmin; padding: .3vmin 1.2vmin; border-radius: 999px;
     font-size: 1.5vmin; font-weight: 700; line-height: 1.3;
     background: rgba(0, 0, 0, .07);
 }
-.cfd-col.is-ready .cfd-away { background: rgba(255, 255, 255, .25); }
+.cfd-col.is-ready .cfd-away { background: rgba(255, 255, 255, .8); }
 .cfd-empty {
     grid-column: 1 / -1; align-self: center; text-align: center;
     padding: 6vmin 2vmin; font-size: 2.6vmin; font-weight: 600; color: var(--text-muted);
@@ -107,7 +88,7 @@ body.cf-display {
     50%      { transform: scale(1.07); }
 }
 .cfd-num.is-new {
-    animation: cfd-pop 1s ease-in-out 6;
+    animation: cfd-pop 1s ease-in-out infinite;
     outline: .6vmin solid var(--brand-amber, #F59E0B);
     outline-offset: .4vmin;
 }
@@ -117,23 +98,19 @@ body.cf-display {
 
 /* ── พื้นที่โฆษณา / เมนูแนะนำ ─────────────────────────── */
 .cfd-ad {
-    display: flex; flex-direction: column; gap: 1.4vmin; padding: 2.4vmin;
-    background: #fff; border: 0.8px solid var(--brand-border); border-radius: 2vmin;
-    min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vmin;
+    padding: 2.4vmin 4vmin; background: var(--primary-bg); min-height: 0; overflow: hidden; text-align: center;
 }
-.cfd-ad-label {
-    font-size: 1.8vmin; font-weight: 800; letter-spacing: .1em;
-    color: var(--primary-dark); text-transform: uppercase;
-}
+.cfd-ad-label { font-size: 2.6vmin; font-weight: 800; color: var(--primary-dark); }
 .cfd-ad-media {
-    flex: 1; min-height: 0; width: 100%; border-radius: 1.6vmin; overflow: hidden;
-    background: var(--surface-1); display: grid; place-items: center;
+    flex: 0 1 52vmin; min-height: 0; width: 100%; border-radius: 2vmin; overflow: hidden;
+    background: #fff; display: grid; place-items: center;
 }
 .cfd-ad-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cfd-ad-noimg { font-size: 12vmin; }
-.cfd-ad-name  { font-size: 3.6vmin; font-weight: 800; color: #111; line-height: 1.2; }
-.cfd-ad-en    { font-size: 2vmin; color: var(--text-muted); margin-top: -.6vmin; }
-.cfd-ad-price { font-size: 3vmin; font-weight: 800; color: var(--primary-dark); }
+.cfd-ad-name  { font-size: 4.4vmin; font-weight: 800; color: #111; line-height: 1.2; }
+.cfd-ad-price { font-size: 4.2vmin; font-weight: 800; color: var(--primary); }
+.cfd-ad-price small { font-size: 2.4vmin; color: var(--text-muted); }
 .cfd-ad-dots  { display: flex; gap: .8vmin; }
 .cfd-ad-dots span {
     width: 1vmin; height: 1vmin; border-radius: 999px;
@@ -190,7 +167,7 @@ body.cfd-offline .cfd-offline-bar { display: block; }
 
 /* ── ไม่มีเมนูแนะนำ: คิวเต็มจอ เลขใหญ่ขึ้น ─────────────── */
 .cfd-body.is-full { grid-template-columns: 1fr; }
-.cfd-body.is-full .cfd-nums { grid-template-columns: repeat(auto-fill, minmax(24vmin, 1fr)); }
+.cfd-body.is-full .cfd-nums, .cfd-body.is-full .cfd-nums.is-many { grid-template-columns: repeat(auto-fill, minmax(26vmin, 1fr)); }
 .cfd-body.is-full .cfd-num { font-size: 9vmin; padding: 2.2vmin 1vmin; }
 .cfd-body.is-full .cfd-col.is-ready .cfd-num { font-size: 11vmin; }
 .cfd-body.is-full .cfd-col-head { font-size: 3.6vmin; }
@@ -203,7 +180,7 @@ body.cfd-offline .cfd-offline-bar { display: block; }
 .cfd-ticker {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
     height: 6vmin; display: flex; align-items: center; overflow: hidden;
-    background: var(--primary); color: #fff;
+    background: #111; color: #fff;
 }
 .cfd-ticker-text {
     display: inline-block; white-space: nowrap; padding-left: 100vw;
@@ -226,22 +203,14 @@ body.cf-display.cfd-dark {
     --brand-border: #2C2C30; --surface-1: #232326;
     --text-secondary: #C9C9CE; --text-muted: #9A9AA2;
 }
-.cfd-dark .cfd-top, .cfd-dark .cfd-col, .cfd-dark .cfd-ad, .cfd-dark .cfd-boot-card {
-    background: #151517; border-color: var(--brand-border);
-}
-.cfd-dark .cfd-brand, .cfd-dark .cfd-ad-name, .cfd-dark .cfd-ad-mark,
+.cfd-dark .cfd-queue, .cfd-dark .cfd-ad, .cfd-dark .cfd-boot-card { background: #151517; border-color: var(--brand-border); }
+.cfd-dark .cfd-col-head, .cfd-dark .cfd-ad-name, .cfd-dark .cfd-ad-mark,
 .cfd-dark .cfd-boot-card h2 { color: #fff; }
-.cfd-dark .cfd-clock, .cfd-dark .cfd-ad-label, .cfd-dark .cfd-ad-price { color: #FF6B55; }
-.cfd-dark .cfd-num { background: #232326; color: #fff; border-color: #3A3A3F; }
+.cfd-dark .cfd-ad-label, .cfd-dark .cfd-ad-price { color: #FF6B55; }
+.cfd-dark .cfd-num { color: #fff; }
 .cfd-dark .cfd-away { background: rgba(255, 255, 255, .14); }
-.cfd-dark .cfd-col.is-prep .cfd-col-head { border-bottom-color: var(--primary); }
-.cfd-dark .cfd-col.is-ready { border-color: var(--status-success); }
 .cfd-dark .cfd-col.is-ready .cfd-col-head { color: #6EE7B7; background: rgba(16, 185, 129, .14); }
-.cfd-dark .cfd-col.is-ready .cfd-col-count { background: rgba(16, 185, 129, .25); color: #A7F3D0; }
-.cfd-dark .cfd-col.is-ready .cfd-num {
-    background: var(--status-success-strong); border-color: var(--status-success); color: #fff;
-}
-.cfd-dark .cfd-col-count { background: #232326; color: var(--text-muted); }
+.cfd-dark .cfd-col.is-ready .cfd-num { background: var(--status-success-strong); color: #fff; }
 .cfd-dark .cfd-ad-dots span { background: #3A3A3F; }
 .cfd-dark .cfd-ad-dots span.on { background: var(--primary); }
 .cfd-dark .cfd-pair input { background: #232326; color: #fff; }

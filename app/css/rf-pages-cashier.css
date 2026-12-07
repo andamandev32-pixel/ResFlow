@@ -31,8 +31,8 @@ body[data-page="cashier"] .cf-lc-status.danger { color: var(--status-danger-stro
 body[data-page="cashier"] .cf-lc-status.danger i { background: var(--status-danger); }
 body[data-page="cashier"] .cf-lc-status.warn { color: var(--status-warning-strong); }
 body[data-page="cashier"] .cf-lc-status.warn i { background: var(--status-warning); }
-body[data-page="cashier"] .cf-lc-status.ok { color: var(--primary-dark); }
-body[data-page="cashier"] .cf-lc-status.ok i { background: var(--primary); }
+body[data-page="cashier"] .cf-lc-status.ok { color: var(--status-success-strong); }
+body[data-page="cashier"] .cf-lc-status.ok i { background: var(--status-success); }
 body[data-page="cashier"] .cf-lc-status.info { color: #1E5BC6; }
 body[data-page="cashier"] .cf-lc-status.info i { background: var(--blue); }
 body[data-page="cashier"] .cf-lc-status.muted { color: var(--text-muted); }
@@ -140,8 +140,8 @@ body[data-page="orders"] .cf-lc-status.danger { color: var(--status-danger-stron
 body[data-page="orders"] .cf-lc-status.danger i { background: var(--status-danger); }
 body[data-page="orders"] .cf-lc-status.warn { color: var(--status-warning-strong); }
 body[data-page="orders"] .cf-lc-status.warn i { background: var(--status-warning); }
-body[data-page="orders"] .cf-lc-status.ok { color: var(--primary-dark); }
-body[data-page="orders"] .cf-lc-status.ok i { background: var(--primary); }
+body[data-page="orders"] .cf-lc-status.ok { color: var(--status-success-strong); }
+body[data-page="orders"] .cf-lc-status.ok i { background: var(--status-success); }
 body[data-page="orders"] .cf-lc-status.info { color: #1E5BC6; }
 body[data-page="orders"] .cf-lc-status.info i { background: var(--blue); }
 body[data-page="orders"] .cf-lc-status.muted { color: var(--text-muted); }
@@ -203,24 +203,32 @@ body[data-page="cashier"] #tabs .tab-notif { position: static; min-width: 20px; 
     background: #d92d20; color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 body[data-page="cashier"] #tabs .tab-notif:empty { display: none; }
 
+/* หน้าโล่ง: แถบแท็บสีขาว แล้วรายการบนพื้นเทา (ปิดรอบอยู่ในเมนูข้าง) */
+body[data-page="cashier"] .page-header { display: none; }
+body[data-page="cashier"] .section-card { background: transparent; border: 0; padding: 0; overflow: visible; }
+body[data-page="cashier"] .section-header { padding: 10px !important; border: 1px solid var(--border-light, #d9dde3) !important;
+    border-radius: 12px; background: #fff; }
+body[data-page="cashier"] .card-body { padding: 12px 0 0; }
+
 body[data-page="cashier"] .cf-row-list { display: flex; flex-direction: column; gap: 10px; }
-body[data-page="cashier"] .cf-row-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; cursor: pointer;
+body[data-page="cashier"] .cf-row-card { display: flex; align-items: center; gap: 18px; padding: 14px 16px; cursor: pointer;
     background: #fff; border: 1px solid var(--border-light, #d9dde3); border-radius: 12px; min-width: 0; }
 body[data-page="cashier"] .cf-row-card:hover { border-color: var(--primary); }
-body[data-page="cashier"] .cf-rc-ico { width: 40px; height: 52px; flex-shrink: 0; border-radius: 8px; background: #fff;
-    border: 3px solid #2b3039; display: inline-flex; align-items: center; justify-content: center; color: #2b3039; }
-body[data-page="cashier"] .cf-rc-ico svg { width: 18px; height: 18px; }
-body[data-page="cashier"] .cf-rc-no { font-size: 22px; font-weight: 800; flex-shrink: 0; min-width: 64px; }
+body[data-page="cashier"] .cf-rc-no { font-size: 26px; font-weight: 800; flex-shrink: 0; min-width: 80px; color: #111; }
 body[data-page="cashier"] .cf-rc-mid { flex: 1; min-width: 0; }
-body[data-page="cashier"] .cf-rc-amt { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
-body[data-page="cashier"] .cf-rc-sub { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body[data-page="cashier"] .cf-rc-sub.danger { color: var(--status-danger-strong); }
-body[data-page="cashier"] .cf-rc-sub.warn { color: var(--status-warning-strong); }
-body[data-page="cashier"] .cf-row-card .cf-oc-sub { margin-top: 2px; }
-body[data-page="cashier"] .cf-row-card .cf-oc-act { margin: 0; width: auto; flex-shrink: 0; }
+body[data-page="cashier"] .cf-rc-amt { font-size: 19px; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
+body[data-page="cashier"] .cf-rc-sub { font-size: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-page="cashier"] .cf-row-card .cf-oc-sub { margin-top: 4px; }
+/* ปุ่มเงิน/ส่งมอบสีเขียว ตามแบบที่ร้านเลือก */
+body[data-page="cashier"] .cf-row-card .cf-oc-act { margin: 0; width: auto; flex-shrink: 0; min-height: 44px; padding: 0 20px;
+    font-size: 16px; font-weight: 800; border-radius: 10px; color: #fff;
+    background: var(--status-success-strong); border-color: var(--status-success-strong); }
+body[data-page="cashier"] .cf-row-card .cf-oc-act:hover { filter: brightness(.92); }
 body[data-page="cashier"] .cf-row-card .cf-oc-acts { margin: 0; flex-shrink: 0; }
-body[data-page="cashier"] .cf-row-card .cf-oc-recall { display: none; }
+body[data-page="cashier"] .cf-row-card .cf-oc-recallbtn { min-height: 44px; border-radius: 10px; }
 @media (max-width: 640px) {
+    body[data-page="cashier"] #tabs { flex-wrap: wrap; }
+    body[data-page="cashier"] #tabs .ds-tab { flex-basis: calc(50% - 10px); }
     body[data-page="cashier"] .cf-row-card { flex-wrap: wrap; }
     body[data-page="cashier"] .cf-rc-mid { flex-basis: calc(100% - 140px); }
     body[data-page="cashier"] .cf-row-card .cf-oc-act, body[data-page="cashier"] .cf-row-card .cf-oc-acts { margin-left: auto; }

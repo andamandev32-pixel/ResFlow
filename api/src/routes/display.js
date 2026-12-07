@@ -59,6 +59,7 @@ function registerDisplay(app, deps) {
 
         return {
             shopName: branch ? branch.name_th : 'ResFlow',
+            logo: s.brandLogo || '',
             serverTime: new Date().toISOString(),
             preparing, ready,
             voice: {
@@ -88,7 +89,8 @@ function registerDisplay(app, deps) {
 
         const r = await query(
             `SELECT p.id, p.name_th, p.name_en, p.image_url, p.art_key, p.category_id,
-                    (SELECT min(price) FROM product_price WHERE product_id = p.id) AS from_price
+                    (SELECT min(price) FROM product_price WHERE product_id = p.id) AS from_price,
+                    (SELECT count(DISTINCT price)::int FROM product_price WHERE product_id = p.id) AS price_count
                FROM product p
               WHERE p.branch_id = $1 AND p.active AND NOT p.sold_out
                 AND p.deleted_at IS NULL AND p.recommended
@@ -99,6 +101,7 @@ function registerDisplay(app, deps) {
                 id: x.id, nameTh: x.name_th, nameEn: x.name_en,
                 imageUrl: x.image_url, artKey: x.art_key, categoryId: x.category_id,
                 fromPrice: x.from_price == null ? null : Number(x.from_price),
+                priceCount: x.price_count,
             })),
         };
     }));

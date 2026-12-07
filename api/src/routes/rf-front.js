@@ -175,7 +175,7 @@ function registerFront(app, deps) {
                 : ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'].includes(o.status) ? 'TIMEOUT' : null;
             if (!kind) throw new ApiError(409, 'ออเดอร์นี้ไม่มีบัตรคิวให้พิมพ์');
 
-            const { printerFor, enqueue } = require('../print/worker');
+            const { printerFor, enqueue, ticketPayment } = require('../print/worker');
             const { kioskTicket, loadLogo } = require('../print/raster');
             const escpos = require('../print/escpos');
             const printer = await printerFor(c, branchId(), null);
@@ -185,7 +185,7 @@ function registerFront(app, deps) {
             const settings = await settingsOf(c, branchId());
             const doc = kioskTicket({
                 order: o, items: await itemsForStation(c, o.id, null), branch, kind, width,
-                dots: printer.print_dots || undefined, settings, copy: true, logo: await loadLogo(settings.brandLogo),
+                dots: printer.print_dots || undefined, settings, copy: true, payment: await ticketPayment(c, o.id), logo: await loadLogo(settings.brandLogo),
             });
             const jobId = await enqueue(c, branchId(), {
                 orderId: o.id, deviceId: printer.id, docType: 'PAYMENT_TICKET', paperWidth: width,

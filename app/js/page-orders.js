@@ -84,7 +84,7 @@ const OrdersPage = {
             const bits = [n + ' รายการ'];
             if (o.serviceMode === 'OPEN_TABLE') bits.push('เปิดโต๊ะ');
             if (o.diningOption === 'TAKE_AWAY') bits.push('กลับบ้าน');
-            else if (o.diningOption === 'DINE_IN') bits.push('กินที่ร้าน');
+            else if (o.diningOption === 'DINE_IN') bits.push('ทานที่ร้าน');
             return `<div class="cf-lc ${o.id === this.state.selectedId ? 'active' : ''}"
                          onclick="OrdersPage.select('${o.id}')">
                 <div class="cf-lc-r1">
@@ -167,11 +167,11 @@ const OrdersPage = {
         }
 
         /* ── context bar ── */
-        // ไอคอนบอกกินที่ร้าน/กลับบ้าน — เลขออเดอร์ขึ้นต้น "A" ทุกใบ ไม่ได้บอกอะไร
+        // ไอคอนบอกทานที่ร้าน/กลับบ้าน — เลขออเดอร์ขึ้นต้น "A" ทุกใบ ไม่ได้บอกอะไร
         const away = o.diningOption === 'TAKE_AWAY';
         const av = document.getElementById('ctxAvatar');
         av.classList.toggle('cf-av-away', away);
-        av.title = away ? 'กลับบ้าน' : 'กินที่ร้าน';
+        av.title = away ? 'กลับบ้าน' : 'ทานที่ร้าน';
         av.innerHTML = `<i data-lucide="${away ? 'shopping-bag' : 'utensils'}"></i>`;
         document.getElementById('ctxNo').textContent = o.orderNo;
         document.getElementById('ctxChip').innerHTML = CFApp.statusChip(o.status);
@@ -392,6 +392,12 @@ const OrdersPage = {
     setSlipStation(st) { this.state.slipStation = st; },
 
     async go(status) {
+        // บิลรอเงินโอนยืนยันได้ที่กล่องตรวจของแคชเชียร์ที่เดียว (เห็นสลิป · ใส่เหตุผล · ติดเพดานยอด)
+        const o = CFStore.byId('orders', this.state.selectedId);
+        if (status === 'PAID' && o && ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW'].includes(o.status)) {
+            location.href = 'cashier.html?order=' + encodeURIComponent(o.id);
+            return;
+        }
         if (await CFOrders.transition(this.state.selectedId, status)) {
             showToast('เปลี่ยนสถานะเป็น "' + CFApp.statusLabel(status) + '" แล้ว', 'success');
         }

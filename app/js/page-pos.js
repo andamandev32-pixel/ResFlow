@@ -11,13 +11,13 @@ const PosPage = {
     tableLabel: '',
     pending: null,          // { cart, total, uuid } ระหว่างเปิดหน้ารับเงิน — กดซ้ำได้บิลเดิม
 
-    /** หัวบิล: กินที่ร้าน / กลับบ้าน + เลขโต๊ะ อยู่กลุ่มเดียวกัน — เลือกกินที่ร้านแล้วช่องโต๊ะขึ้นติดกันทันที */
+    /** หัวบิล: ทานที่ร้าน / กลับบ้าน + เลขโต๊ะ อยู่กลุ่มเดียวกัน — เลือกทานที่ร้านแล้วช่องโต๊ะขึ้นติดกันทันที */
     headHtml() {
         const tag = (CFStore.settings().tableTagMode || 'OFF') !== 'OFF';
         const dine = this.dining === 'DINE_IN';
         return `<div class="rf-pos-extra">
             <div class="ds-segbar" role="group" aria-label="รูปแบบการรับ">
-                <button type="button" class="ds-seg ${dine ? 'active' : ''}" onclick="PosPage.setDining('DINE_IN')">กินที่ร้าน${dine && this.tableLabel.trim() ? ' · โต๊ะ ' + CFApp.esc(this.tableLabel.trim()) : ''}</button>
+                <button type="button" class="ds-seg ${dine ? 'active' : ''}" onclick="PosPage.setDining('DINE_IN')">ทานที่ร้าน${dine && this.tableLabel.trim() ? ' · โต๊ะ ' + CFApp.esc(this.tableLabel.trim()) : ''}</button>
                 <button type="button" class="ds-seg ${!dine ? 'active' : ''}" onclick="PosPage.setDining('TAKE_AWAY')">กลับบ้าน</button>
             </div>
             ${tag && dine ? `<input class="sip-input" id="posTag" inputmode="numeric" maxlength="4"

@@ -214,7 +214,7 @@ const CFKioskArt = {
     <path d="M44 104h32" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
   </symbol>
 
-  <!-- กินที่ร้าน: จาน + ส้อม + มีด -->
+  <!-- ทานที่ร้าน: จาน + ส้อม + มีด -->
   <symbol id="cfa-dinein" viewBox="0 0 120 120">
     <circle cx="60" cy="60" r="30" fill="var(--art-a)"/>
     <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="4"/>

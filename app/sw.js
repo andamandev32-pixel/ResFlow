@@ -11,13 +11,13 @@
  * ⚠️ ทำงานเฉพาะ HTTPS/localhost หรือ Chrome ที่เปิดด้วย
  *    --unsafely-treat-insecure-origin-as-secure (ดู ops/README.md)
  */
-const CACHE = 'resflow-kiosk-v2';
+const CACHE = 'resflow-kiosk-v3';
 
 // โครงหน้าคีออสก์ — เก็บตั้งแต่ติดตั้ง เพราะไฟล์ที่โหลดก่อน SW พร้อมจะไม่ผ่าน fetch ด้านล่าง
 const SHELL = [
     'kiosk.html',
     'js/cf-config.js',
-    '../shared/cf-consts.js', '../shared/rf-settings.js', '../shared/cf-flow.js',
+    '../shared/cf-consts.js', '../shared/cf-slip-rules.js', '../shared/rf-settings.js', '../shared/cf-flow.js',
     '../shared/cf-pricing.js', '../shared/cf-rules.js', '../shared/cf-perms.js',
     '../shared/rf-i18n.js', '../shared/rf-voice-cues.js', 'js/rf-voice.js',
     'js/cf-data.js', 'js/cf-store.js', 'js/cf-auth.js', 'js/cf-api.js', 'js/cf-boot.js',

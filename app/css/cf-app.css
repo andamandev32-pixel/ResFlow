@@ -195,7 +195,7 @@
 }
 
 /* ป้าย "กลับบ้าน" บนตั๋วครัว — แสดงเฉพาะกรณีที่ต้องทำอะไรเพิ่ม (ใส่ถุง/ปิดฝา)
-   กินที่ร้านเป็นค่าปกติจึงไม่ต้องขึ้น ไม่งั้นทุกใบมีป้ายแล้วป้ายก็ไม่มีความหมาย
+   ทานที่ร้านเป็นค่าปกติจึงไม่ต้องขึ้น ไม่งั้นทุกใบมีป้ายแล้วป้ายก็ไม่มีความหมาย
    จอครัวดูจากระยะยืน ตัวอักษรจึงต้องใหญ่กว่าชิปปกติ */
 .cf-kds-dining {
     align-self: flex-start;
@@ -426,7 +426,7 @@ body[data-page="dashboard"] #kpis > .sip-kpi:first-child .cf-kpi-go { color: #ff
 .cf-live b { font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
 .cf-live.warn { border-color: var(--status-warning); background: var(--status-warning-soft); }
 .cf-live.info { border-color: var(--blue); background: var(--blue-bg); }
-.cf-live.ok   { border-color: var(--primary); background: var(--primary-bg); }
+.cf-live.ok   { border-color: var(--status-success); background: var(--status-success-soft); }
 
 .cf-bill { display: grid; grid-template-columns: 64px 1fr auto 52px; gap: 10px; align-items: center; padding: 8px 0;
            border-bottom: 1px solid var(--border-light); color: var(--text); text-decoration: none; font-size: 14px; }

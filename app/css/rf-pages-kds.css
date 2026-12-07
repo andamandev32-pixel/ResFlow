@@ -86,50 +86,55 @@ body[data-page="reports"] .sip-kpi { padding: 18px 20px; }
 body[data-page="reports"] .sip-kpi .sip-kpi-icon { border-radius: 12px; }
 body[data-page="reports"] .sip-kpi .sip-kpi-value { letter-spacing: -.01em; }
 
-/* ══ KDS แบบกระชับ (ตามภาพ): หัวชื่อหน้า + ปุ่มสถานีทรงเม็ดยา · ตั๋วขอบสีตามอายุ · ปุ่มพร้อมเสิร์ฟเขียวเต็มแถว ══ */
-/* แถวบน: ชื่อหน้า + นาฬิกา · แถวล่าง: ปุ่มสถานีชิดซ้ายใต้ชื่อ "จอครัว" */
-body[data-page="kds"] .cf-kds-bar { padding: 8px 14px; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
-body[data-page="kds"] .cf-kds-title { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; flex-shrink: 0; }
-body[data-page="kds"] .cf-kds-stations { order: 1; flex-basis: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
-body[data-page="kds"] .cf-kds-tab { padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; gap: 5px;
+/* ══ KDS ตามแบบร้าน: หัวแถวเดียว (ชื่อ · ปุ่มสถานีชิดขวา) · ตั๋วแถวละ 3 ขอบเหลืองเมื่อรอนาน · ปุ่มพร้อมเสิร์ฟเขียวเต็มแถว ══ */
+body[data-page="kds"] .cf-kds-page { padding: 0 0 20px; }
+body[data-page="kds"] .cf-kds-bar { position: sticky; top: 0; gap: 12px; padding: 10px 16px; background: #fff;
+    border: 0; border-bottom: 1px solid var(--border-light, #d9dde3); border-radius: 0; }
+body[data-page="kds"] .cf-kds-title { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+body[data-page="kds"] .cf-kds-stations { flex: 1; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+body[data-page="kds"] .cf-kds-tab { gap: 6px; min-height: 38px; padding: 4px 14px; border-radius: 10px; font-size: 15px; font-weight: 600;
     border: 1px solid var(--border-light, #cfd3d9); color: var(--text-secondary); background: #fff; }
-body[data-page="kds"] .cf-kds-tab-n { background: transparent; padding: 0; min-width: 0; font-size: inherit; color: inherit; }
-body[data-page="kds"] .cf-kds-tab-n.has { background: transparent; color: inherit; }
-body[data-page="kds"] .cf-kds-tab.active { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); font-weight: 800; }
-body[data-page="kds"] .cf-kds-tab.active .cf-kds-tab-n { background: transparent; color: inherit; }
+body[data-page="kds"] .cf-kds-tab-n, body[data-page="kds"] .cf-kds-tab-n.has,
+body[data-page="kds"] .cf-kds-tab.active .cf-kds-tab-n { background: transparent; color: inherit; padding: 0; min-width: 0; font-size: inherit; }
+body[data-page="kds"] .cf-kds-tab.active { background: var(--status-success-soft); border-color: var(--status-success);
+    color: var(--status-success-strong); font-weight: 800; }
 body[data-page="kds"] .cf-kds-info { gap: 10px; flex-shrink: 0; }
-body[data-page="kds"] .cf-kds-clock { font-size: 15px; }
-body[data-page="kds"] .cf-kds-page .cf-kds-board { padding: 10px; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+body[data-page="kds"] .cf-kds-clock { font-size: 16px; }
+body[data-page="kds"] .cf-kds-allday { margin: 12px 16px 0; border: 1px solid #F3E3B3; border-radius: 12px; padding: 8px 14px; }
 
-body[data-page="kds"] .cf-kds-card { border: 1.5px solid #e8c34a !important; border-top: 1.5px solid #e8c34a !important; border-radius: 12px; padding: 12px 12px 10px; gap: 2px; background: #fff; }
-body[data-page="kds"] .cf-kds-card.warn, body[data-page="kds"] .cf-kds-card.danger { border-color: #e8c34a !important; border-top-color: #e8c34a !important; animation: none; }
-body[data-page="kds"] .cf-kds-card:not(.warn):not(.danger) { border-color: var(--border-light, #d9dde3) !important; border-top-color: var(--border-light, #d9dde3) !important; }
-body[data-page="kds"] .cf-kds-no { font-size: 22px; color: var(--text); }
-body[data-page="kds"] .cf-kds-timer { font-size: 14px; font-weight: 500; color: var(--text-muted); }
-body[data-page="kds"] .cf-kds-card.warn .cf-kds-timer, body[data-page="kds"] .cf-kds-card.danger .cf-kds-timer { color: var(--text-muted); }
-body[data-page="kds"] .cf-kds-stline { font-size: 13px; font-weight: 700; color: #3b5bdb; margin-bottom: 4px; }
-body[data-page="kds"] .cf-kds-li { padding: 2px 0; margin: 0; }
-body[data-page="kds"] .cf-kds-item { font-size: 15px; font-weight: 500; }
-body[data-page="kds"] .cf-kds-mods { font-size: 12.5px; color: var(--text-muted); }
-body[data-page="kds"] .cf-kds-wait { font-size: 12px; color: var(--status-warning-strong); margin-top: 4px; }
-body[data-page="kds"] .cf-kds-acts { display: flex; gap: 6px; margin-top: 8px; }
-body[data-page="kds"] .cf-kds-slip { width: 36px; padding: 0; justify-content: center; flex-shrink: 0; }
-body[data-page="kds"] .cf-kds-ready { flex: 1; justify-content: center; background: var(--status-success, #15803d); border-color: var(--status-success, #15803d); color: #fff; font-weight: 800; }
-body[data-page="kds"] .cf-kds-ready:hover { filter: brightness(.94); }
-body[data-page="kds"].cf-kitchen-mode .cf-kds-no { font-size: 32px; }
-body[data-page="kds"].cf-kitchen-mode .cf-kds-stline { font-size: 17px; }
-body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 20px; }
-
-/* ══ KDS: แถบบนเป็นวิดเจ็ต (การ์ดมนลอยในหน้า) แทนแถบเต็มความกว้าง ══ */
-body[data-page="kds"] .cf-kds-page { padding: 24px 32px 32px; gap: 16px; }
-body[data-page="kds"] .cf-kds-bar { position: static; border: 1px solid var(--border-light, #d9dde3); border-radius: 14px; padding: 10px 16px; }
-body[data-page="kds"] .cf-kds-allday { border: 1px solid #F3E3B3; border-radius: 12px; }
-body[data-page="kds"] .cf-kds-page .cf-kds-board { padding: 0; gap: 14px; }
-body[data-page="kds"].cf-kitchen-mode .cf-kds-page { padding: 20px 24px 24px; }
-@media (max-width: 640px) { body[data-page="kds"] .cf-kds-page { padding: 12px; } }
-
-/* จอครัว: แถวละ 4 ตั๋ว (จอเล็กลดเหลือ 2 / 1) */
 body[data-page="kds"] .cf-kds-page .cf-kds-board,
-body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 1100px) { body[data-page="kds"] .cf-kds-page .cf-kds-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px)  { body[data-page="kds"] .cf-kds-page .cf-kds-board { grid-template-columns: 1fr; } }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; align-items: stretch; gap: 12px; padding: 12px 16px 0; }
+body[data-page="kds"] .cf-kds-card { display: flex; flex-direction: column; gap: 2px; padding: 14px; background: #fff;
+    border: 2px solid var(--border-light, #d9dde3) !important; border-radius: 14px; }
+body[data-page="kds"] .cf-kds-card.warn, body[data-page="kds"] .cf-kds-card.danger { border-color: #e8c34a !important; animation: none; }
+body[data-page="kds"] .cf-kds-card.is-pending { border-color: var(--primary) !important; background: var(--primary-bg); }
+body[data-page="kds"] .cf-kds-no { font-size: 30px; color: var(--text); }
+body[data-page="kds"] .cf-kds-timer,
+body[data-page="kds"] .cf-kds-card.warn .cf-kds-timer, body[data-page="kds"] .cf-kds-card.danger .cf-kds-timer {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+body[data-page="kds"] .cf-kds-slip { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; cursor: pointer;
+    border: 1px solid var(--border-light, #d9dde3); border-radius: 8px; background: #fff; color: var(--text-muted); }
+body[data-page="kds"] .cf-kds-stline { font-size: 14px; font-weight: 700; color: #3b5bdb; margin-bottom: 6px; }
+body[data-page="kds"] .cf-kds-items { margin-bottom: 0; }
+body[data-page="kds"] .cf-kds-li { padding: 3px 0; margin: 0; }
+body[data-page="kds"] .cf-kds-item { font-size: 18px; font-weight: 600; }
+body[data-page="kds"] .cf-kds-mods { font-size: 14px; color: var(--text-muted); }
+body[data-page="kds"] .cf-kds-wait { font-size: 13px; color: var(--status-warning-strong); margin-top: 4px; }
+/* ปุ่มชิดล่างเสมอ ตั๋วในแถวเดียวกันจะกดที่ระดับเดียวกัน */
+body[data-page="kds"] .cf-kds-acts, body[data-page="kds"] .cf-kds-undo { margin-top: auto; }
+body[data-page="kds"] .cf-kds-acts { display: flex; padding-top: 10px; }
+body[data-page="kds"] .cf-kds-ready, body[data-page="kds"].cf-kitchen-mode .cf-kds-card .cf-kds-ready {
+    flex: 1; justify-content: center; min-height: 48px; font-size: 18px; font-weight: 800; border-radius: 10px;
+    background: var(--status-success-strong); border-color: var(--status-success-strong); color: #fff; }
+body[data-page="kds"] .cf-kds-ready:hover { filter: brightness(.94); }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-no { font-size: 36px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-stline { font-size: 17px; }
+body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 19px; }
+
+@media (max-width: 900px) { body[data-page="kds"] .cf-kds-page .cf-kds-board, body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+    body[data-page="kds"] .cf-kds-stations { order: 1; flex-basis: 100%; justify-content: flex-start; }
+    body[data-page="kds"] .cf-kds-info { margin-left: auto; width: auto; }
+    body[data-page="kds"] .cf-kds-page .cf-kds-board, body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: 1fr; }
+}

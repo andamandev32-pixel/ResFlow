@@ -196,7 +196,7 @@ class Kiosk {
         ${this.slipState === 'check' ? `<div class="ov"><div class="spin"></div><div class="pt">กำลังตรวจสลิป...</div><div class="ps">ใช้กฎตรวจสลิปชุดเดียวกับระบบจริง</div></div>` : ''}`;
     } else if (s === 'beamqr') {
       h = `<div class="ttl" style="margin:16px 0 14px">สแกนจ่าย ระบบยืนยันเอง</div><div class="qrb">${qr('beam-' + (o && o.id))}<div class="amt">${baht(o.total)}</div>
-        <div class="tm">${ic('timer')}QR หมดอายุใน <b class="tmv">5:00</b></div><div class="tm"><span class="spin sm"></span>รอยืนยันจากธนาคาร</div></div>
+        <div class="tm">${ic('timer')}QR หมดอายุใน <b class="tmv">1:00</b></div><div class="tm"><span class="spin sm"></span>รอยืนยันจากธนาคาร</div></div>
         <div class="msg warn" style="margin-top:22px">${ic('info')}<span>QR นี้สร้างใหม่ทุกออเดอร์ ยอดเงินฝังอยู่ใน QR ไม่ต้องตรวจสลิป</span></div>`;
     } else if (s === 'edc') {
       h = `<div class="ttl" style="margin-top:36px">แตะบัตรที่เครื่องข้างจอ</div><div class="tap">${ic('credit-card')}</div><div class="amt" style="text-align:center">${baht(o.total)}</div>
@@ -208,7 +208,7 @@ class Kiosk {
     if (s === 'done') h += ov('', 'check', 'ชำระเงินแล้ว', 'ออเดอร์เข้าครัวแล้ว รอเรียกหมายเลขที่จอ แล้วรับอาหารที่เคาน์เตอร์');
     if (s === 'review') h += ov('w', 'hourglass', 'ส่งสลิปให้พนักงานตรวจ', 'สลิปอ่านไม่ชัด พนักงานยืนยันให้ภายในไม่กี่วินาที ออเดอร์เข้าครัวทันทีที่ยืนยัน');
     if (s === 'cash') h += ov('', 'banknote', 'ชำระที่เคาน์เตอร์', 'แจ้งหมายเลขนี้กับแคชเชียร์ ชำระแล้วออเดอร์เข้าครัวทันที');
-    if (s === 'expired') h += `<div class="ov"><div class="okc bad">${ic('x')}</div><div class="pt">QR หมดเวลา</div><div class="ps">ออเดอร์ถูกยกเลิกอัตโนมัติ ไม่มีรายการเข้าครัว</div></div>`;
+    if (s === 'expired') h += `<div class="ov"><div class="okc bad">${ic('x')}</div><div class="pt">QR หมดเวลา</div><div class="ps">กรุณาติดต่อพนักงาน ยังไม่มีรายการเข้าครัว</div></div>`;
     if (s === 'cancelled') h += `<div class="ov"><div class="okc bad">${ic('x')}</div><div class="pt">ยกเลิกออเดอร์แล้ว</div></div>`;
     this.n.innerHTML = `<div class="kh"><img src="${IMG.logo}" alt="สุกี้ช้างเผือก"><div class="lg"><span class="on">TH</span><span>EN</span></div></div><div class="km">${h}</div>`;
   }
@@ -654,7 +654,7 @@ const SCRIPTS = {
     a.N = 8; E.clear(); $('#trayG').innerHTML = '';
     a.tell('ลูกค้าสั่งที่ตู้', 'สุกี้ทะเลน้ำ เส้นวุ้นเส้น');
     await a.order(k, [['P-SS1', { style: 0 }]], '#fGk');
-    a.tell('เลือก QR พร้อมเพย์', 'ตู้ขอ QR จาก Beam ยอดเงินฝังอยู่ใน QR และหมดอายุใน 5 นาที');
+    a.tell('เลือก QR พร้อมเพย์', 'ตู้ขอ QR จาก Beam ยอดเงินฝังอยู่ใน QR และมีเวลาจำกัด');
     await a.tap(k.n, '[data-pay=BEAM_QR]'); a.hot('#fGp'); await a.pause(1500);
     a.hot('#fGv'); a.tell('ลูกค้าสแกนและยืนยันในแอป', 'ธนาคารแจ้ง Beam แล้ว Beam แจ้งระบบสาขา ตู้ไปต่อเอง ไม่ต้องมีคนตรวจ');
     await a.tap(bank, '[data-a=scan]'); await a.tap(bank, '[data-a=pay]', 700); a.hot('#fGp'); await a.until(() => k.screen === 'done'); await a.pause(2000);

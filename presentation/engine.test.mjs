@@ -58,10 +58,10 @@ t('Beam QR สำเร็จ → เข้าครัวโดยไม่ผ�
   assert.equal(o.status, 'SENT_TO_KITCHEN'); assert.equal(o.gw.step, 6);
 });
 
-t('Beam QR หมดเวลา → ยกเลิก', () => {
+t('Beam QR หมดเวลา → รอพนักงานตรวจ ไม่ยกเลิกเอง', () => {
   const E = new Engine(), o = one(E);
   E.gatewayCreate(o.id, 'BEAM_QR'); E.gatewayExpire(o.id);
-  assert.equal(o.status, 'CANCELLED');
+  assert.equal(o.status, 'PAYMENT_TIMEOUT');
 });
 
 t('EDC ไม่อนุมัติแล้วแตะใหม่ → อนุมัติ', () => {

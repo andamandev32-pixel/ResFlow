@@ -2,7 +2,9 @@
 
 /* ออเดอร์ที่ยังไม่จบ — ต้องตรงกับรายการสถานะใน closeShift (api/src/routes/admin.js)
    บิลเปิดโต๊ะไม่มีปุ่มเคลียร์: ของที่ลูกค้ากินไปแล้วต้องปิดบิลที่หน้าโต๊ะ ไม่ใช่ยกเลิกตอนปิดรอบ */
-const CLOSE_UNPAID = ['DRAFT', 'ORDER_CONFIRMED', 'WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'];
+const CLOSE_UNPAID = ['DRAFT', 'ORDER_CONFIRMED', 'WAITING_CASH', 'PAYMENT_FAILED'];
+/* รอ QR: ลูกค้าอาจกำลังโอนหรือโอนแล้ว — ไม่อยู่ในปุ่มยกเลิกทั้งหมด ต้องดูทีละใบ */
+const CLOSE_WAIT   = ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT'];
 const CLOSE_REVIEW = ['PAYMENT_REVIEW'];
 const CLOSE_PAID   = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED'];
 const CLOSE_TAB    = ['OPEN_TAB', 'BILL_REQUESTED'];
@@ -21,6 +23,7 @@ const ClosingPage = {
         return {
             tabs: list.filter((o) => this.isTab(o)),
             unpaid: pf.filter((o) => CLOSE_UNPAID.includes(o.status)),
+            wait: pf.filter((o) => CLOSE_WAIT.includes(o.status)),
             review: pf.filter((o) => CLOSE_REVIEW.includes(o.status)),
             paid: pf.filter((o) => CLOSE_PAID.includes(o.status)),
         };
@@ -28,7 +31,7 @@ const ClosingPage = {
 
     /** ออเดอร์ที่ยังไม่จบทั้งหมด ไม่จำกัดรอบ — ของค้างจากวันก่อนผูกกับรอบที่ปิดไปแล้ว */
     pendingOrders() {
-        const open = CLOSE_UNPAID.concat(CLOSE_REVIEW, CLOSE_PAID, CLOSE_TAB);
+        const open = CLOSE_UNPAID.concat(CLOSE_WAIT, CLOSE_REVIEW, CLOSE_PAID, CLOSE_TAB);
         return CFStore.where('orders', (o) => open.includes(o.status))
             .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
     },
@@ -47,7 +50,7 @@ const ClosingPage = {
             return;
         }
         const sum = (l) => CFApp.baht(l.reduce((a, o) => a + o.total, 0));
-        const { unpaid, review, paid: kitchen, tabs } = this.groups(list);
+        const { unpaid, wait, review, paid: kitchen, tabs } = this.groups(list);
         const dis = this.state.busy ? 'disabled' : '';
         const go = (href, label) => `<a class="btn btn-outline btn-sm" href="${href}">${label} <i data-lucide="arrow-right" class="icon-sm"></i></a>`;
         const group = (l, icon, tone, title, sub, btn) => l.length ? `
@@ -61,12 +64,15 @@ const ClosingPage = {
             </div>` : '';
 
         const rows = list.map((o) => {
+            const check = `<a class="btn btn-outline btn-sm" href="cashier.html?order=${encodeURIComponent(o.id)}">ไปตรวจ</a>`;
             const act = this.isTab(o) ? `<a class="btn btn-outline btn-sm" href="tables.html">ไปหน้าโต๊ะ</a>`
+                : CLOSE_WAIT.includes(o.status)
+                    ? check + ` <button class="btn btn-outline btn-sm btn-danger-soft" ${dis} onclick="ClosingPage.cancelOne('${o.id}')">ยกเลิก</button>`
                 : CLOSE_UNPAID.includes(o.status)
                     ? `<button class="btn btn-outline btn-sm btn-danger-soft" ${dis} onclick="ClosingPage.cancelOne('${o.id}')">ยกเลิก</button>`
                     : CLOSE_PAID.includes(o.status)
                         ? `<button class="btn btn-outline btn-sm" ${dis} onclick="ClosingPage.finishOne('${o.id}')">ปิดรายการ</button>`
-                        : `<a class="btn btn-outline btn-sm" href="cashier.html?order=${encodeURIComponent(o.id)}">ไปตรวจ</a>`;
+                        : check;
             return `<tr>
                 <td class="td-name">${e(o.tableLabel ? 'โต๊ะ ' + o.tableLabel + ' · ' : '')}${e(o.orderNo)}</td>
                 <td class="cf-nowrap td-sub">${CFApp.dateTime(o.createdAt)}</td>
@@ -76,9 +82,10 @@ const ClosingPage = {
         }).join('');
 
         body.innerHTML =
-            group(unpaid, 'circle-slash', 'warn', 'ยังไม่ได้รับเงิน', 'รับเงินที่หน้าแคชเชียร์ หรือยกเลิกทั้งหมดตรงนี้',
+            group(unpaid, 'circle-slash', 'warn', 'ยังไม่ได้รับเงิน', 'รับเงินที่หน้ารับเงิน หรือยกเลิกทั้งหมดตรงนี้',
                 `<button class="btn btn-outline btn-sm btn-danger-soft" ${dis} onclick="ClosingPage.clearGroup('unpaid')"><i data-lucide="trash-2" class="icon-sm"></i> ยกเลิกทั้งหมด</button>`) +
-            group(review, 'scan-text', 'danger', 'รอตรวจการชำระ', 'อาจมีเงินเข้าแล้ว — ตรวจและยืนยันที่หน้าแคชเชียร์', go('cashier.html', 'ไปตรวจ')) +
+            group(wait, 'timer', 'danger', 'รอชำระ QR', 'ลูกค้าอาจกำลังโอนหรือโอนแล้ว — ตรวจเงินเข้าก่อน แล้วยืนยันหรือยกเลิกทีละใบ', go('cashier.html', 'ไปตรวจ')) +
+            group(review, 'scan-text', 'danger', 'รอตรวจการชำระ', 'อาจมีเงินเข้าแล้ว — ตรวจและยืนยันที่หน้ารับเงิน', go('cashier.html', 'ไปตรวจ')) +
             group(tabs, 'utensils', 'info', 'โต๊ะที่ยังไม่ปิดบิล', 'เก็บเงินและปิดโต๊ะที่หน้าโต๊ะก่อน — ไม่ยกเลิกให้อัตโนมัติ เพราะของที่ลูกค้าทานไปแล้วต้องนับเป็นยอดขาย', go('tables.html', 'ไปหน้าโต๊ะ')) +
             group(kitchen, 'package-check', 'info', 'จ่ายแล้ว ยังไม่ส่งมอบ', 'ใช้เมื่อลูกค้ารับของไปแล้ว — ยอดขายนับตามเดิม',
                 `<button class="btn btn-outline btn-sm" ${dis} onclick="ClosingPage.clearGroup('paid')">ปิดรายการทั้งหมด</button>`) +
@@ -312,7 +319,8 @@ const ClosingPage = {
                 message: 'มีออเดอร์ที่ยังไม่จบ ' + stuck.length + ' ออเดอร์ — จัดการให้เสร็จก่อน',
                 lines: [
                     g.unpaid.length ? 'ยังไม่ได้ชำระ ' + g.unpaid.length + ' ใบ → รับเงิน หรือกด "ยกเลิกทั้งหมด"' : '',
-                    g.review.length ? 'รอตรวจการชำระ ' + g.review.length + ' ใบ → ยืนยัน/ปฏิเสธที่หน้าแคชเชียร์' : '',
+                    g.wait.length ? 'รอชำระ QR ' + g.wait.length + ' ใบ → ตรวจเงินเข้า แล้วยืนยันหรือยกเลิกทีละใบ' : '',
+                    g.review.length ? 'รอตรวจการชำระ ' + g.review.length + ' ใบ → ยืนยัน/ปฏิเสธที่หน้ารับเงิน' : '',
                     g.tabs.length ? 'โต๊ะที่ยังไม่ปิดบิล ' + g.tabs.length + ' ใบ → เก็บเงินและปิดโต๊ะที่หน้าโต๊ะ' : '',
                     g.paid.length ? 'ชำระแล้วแต่ยังไม่ส่งมอบ ' + g.paid.length + ' ใบ → ส่งมอบ หรือกด "ปิดรายการทั้งหมด"' : '',
                 ].filter(Boolean),

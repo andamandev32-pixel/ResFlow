@@ -19,7 +19,8 @@ const DisplayPage = {
 
     POLL_MS: 4000,          // สำรองเมื่อ SSE หลุด
     HILIGHT_MS: 7000,       // เปลี่ยนเมนูแนะนำ
-    FLASH_MS: 8000,         // ไฮไลต์คิวที่เพิ่งพร้อม
+    FLASH_MS: 8000,         // ไฮไลต์คิวที่เพิ่งพร้อมอย่างน้อยเท่านี้ — เสียงเรียกยาวกว่าก็กะพริบจนเสียงจบ
+    FLASH_MAX_MS: 60000,    // เบราว์เซอร์บางตัวไม่แจ้งว่าเสียงจบ — ไม่ให้กะพริบค้าง
 
     /* ══════════════════════════════════════════════════════
        BOOT
@@ -116,6 +117,7 @@ const DisplayPage = {
         this.applyDisplay(d.display);
 
         this.state.shopName = d.shopName;
+        this.state.logo = d.logo || '';
         this.state.voice = d.voice || null;
         this.state.preparing = d.preparing;
         this.state.ready = d.ready;
@@ -129,16 +131,16 @@ const DisplayPage = {
         d.ready.forEach((x) => { this._recalls[x.orderNo] = x.recallAt || null; });
         this.render();
         if (fresh.length && this._booted) {
-            fresh.forEach((x) => this.flash(x.orderNo));
             this.ding();
-            this.callOut(fresh.map((x) => x.orderNo));
+            const nos = fresh.map((x) => x.orderNo);
+            this.flash(nos, this.callOut(nos));
         }
         if (recalled.length && this._booted) {
-            recalled.forEach((x) => this.flash(x.orderNo));
             // กริ่งสองรอบ — ต่างจากเรียกครั้งแรก คนที่ยังไม่มาจะรู้ว่าเรียกซ้ำ แล้วเรียกเสียงพูดอีกรอบ
             this.ding();
             setTimeout(() => this.ding(), 1100);
-            this.callOut(recalled.map((x) => x.orderNo));
+            const nos = recalled.map((x) => x.orderNo);
+            this.flash(nos, this.callOut(nos));
         }
         this._booted = true;
     },
@@ -193,11 +195,13 @@ const DisplayPage = {
         // ไม่ต้องรอปุ่ม "เปิดเสียง" — Chrome ที่เปิดด้วย --autoplay-policy=no-user-gesture-required เล่นได้เลย
         // ไม่มีแฟล็กและยังไม่มีคนกด เบราว์เซอร์จะปฏิเสธเงียบ ๆ (ไม่พัง)
         const langs = v.callLangs === 'EN' ? ['en'] : v.callLangs === 'TH' ? ['th'] : ['th', 'en'];
+        let done;
         nos.forEach((no) => langs.forEach((lang) => {
             const seq = RFVoiceCues.callSequence(no) || [null];      // มีตัวอักษรที่ไม่ได้อัด → อ่านด้วยเสียงสังเคราะห์
-            RFVoice.playSeq(seq, { lang, volume: v.volume / 100, tts: v.tts, interrupt: false },
+            done = RFVoice.playSeq(seq, { lang, volume: v.volume / 100, tts: v.tts, interrupt: false },
                 RFVoiceCues.callText(no, lang));
         }));
+        return done;      // เสียงต่อคิวกัน — ตัวสุดท้ายจบ = จบทั้งหมด
     },
 
     async enableSound() {
@@ -209,11 +213,23 @@ const DisplayPage = {
         } catch { /* เครื่องไม่รองรับเสียงก็ยังแสดงคิวได้ */ }
     },
 
-    flash(orderNo) {
-        const el = document.querySelector('[data-no="' + CSS.escape(orderNo) + '"]');
-        if (!el) return;
-        el.classList.add('is-new');
-        setTimeout(() => el.classList.remove('is-new'), this.FLASH_MS);
+    /** กะพริบจนเสียงเรียกจบ · จำเลขไว้ใน _flashing เพราะ render วาดการ์ดใหม่ทุกรอบที่ดึงข้อมูล */
+    flash(nos, voiceDone) {
+        this._flashing = this._flashing || new Map();
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        const token = {};
+        const cards = (no) => document.querySelectorAll('[data-no="' + CSS.escape(no) + '"]');
+        nos.forEach((no) => {
+            this._flashing.set(no, token);
+            cards(no).forEach((el) => el.classList.add('is-new'));
+        });
+        Promise.all([wait(this.FLASH_MS), Promise.race([voiceDone, wait(this.FLASH_MAX_MS)])]).then(() => {
+            nos.forEach((no) => {
+                if (this._flashing.get(no) !== token) return;       // ถูกเรียกซ้ำระหว่างนี้ — ให้รอบใหม่ปิดเอง
+                this._flashing.delete(no);
+                cards(no).forEach((el) => el.classList.remove('is-new'));
+            });
+        });
     },
 
     /* ══════════════════════════════════════════════════════
@@ -231,11 +247,10 @@ const DisplayPage = {
 
         const col = (title, list, cls) => `
             <section class="cfd-col ${cls}">
-                <h2 class="cfd-col-head">${title}
-                    <span class="cfd-col-count">${list.length}</span></h2>
-                <div class="cfd-nums">${
+                <h2 class="cfd-col-head">${title}</h2>
+                <div class="cfd-nums${list.length > 3 ? ' is-many' : ''}">${
                     list.length
-                        ? list.map((x) => `<div class="cfd-num" data-no="${this.esc(x.orderNo)}">
+                        ? list.map((x) => `<div class="cfd-num${this._flashing && this._flashing.has(x.orderNo) ? ' is-new' : ''}" data-no="${this.esc(x.orderNo)}">
                                 ${this.esc(x.orderNo)}
                                 ${x.takeAway ? '<span class="cfd-away">กลับบ้าน</span>' : ''}
                             </div>`).join('')
@@ -245,7 +260,9 @@ const DisplayPage = {
 
         document.getElementById('cfdStage').innerHTML = `
             <header class="cfd-top">
-                <div class="cfd-brand">${this.esc(s.shopName)}</div>
+                <div class="cfd-brand">
+                    <img class="cfd-logo" src="${this.esc(s.logo || 'img/brand/logo.png')}" alt="${this.esc(s.shopName)}"></div>
+                <h1 class="cfd-title">เรียกรับอาหาร</h1>
                 <div class="cfd-right">
                     ${soundOn ? '' : `<button class="cfd-sound" onclick="DisplayPage.enableSound()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -270,10 +287,10 @@ const DisplayPage = {
 
     renderClock() {
         const el = document.getElementById('cfdClock');
-        if (el) {
-            el.textContent = new Date().toLocaleTimeString('th-TH',
-                { hour: '2-digit', minute: '2-digit', hour12: false });
-        }
+        if (!el) return;
+        const now = new Date();
+        el.textContent = now.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' +
+            now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
     },
 
     renderHighlight() {
@@ -296,9 +313,9 @@ const DisplayPage = {
                     : '<div class="cfd-ad-noimg"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg></div>'}
             </div>
             <div class="cfd-ad-name">${this.esc(it.nameTh)}</div>
-            ${it.nameEn ? `<div class="cfd-ad-en">${this.esc(it.nameEn)}</div>` : ''}
             ${it.fromPrice != null
-                ? `<div class="cfd-ad-price">เริ่ม ฿${it.fromPrice.toFixed(2)}</div>` : ''}
+                ? `<div class="cfd-ad-price">${it.priceCount > 1 ? '<small>เริ่ม </small>' : ''}${
+                    Number.isInteger(it.fromPrice) ? it.fromPrice + '.-' : it.fromPrice.toFixed(2)}</div>` : ''}
             <div class="cfd-ad-dots">${items.map((_, i) =>
                 `<span class="${i === this.state.hi % items.length ? 'on' : ''}"></span>`).join('')}</div>`;
     },

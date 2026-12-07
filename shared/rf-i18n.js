@@ -46,10 +46,11 @@
         'กำลังทำงาน…': 'Working…',
 
         /* ── คีออสก์: หน้าแรก / รูปแบบรับ ── */
-        'สั่งด้วยตนเอง · Self Order': 'Self order · สั่งด้วยตนเอง',
-        'แตะเพื่อเริ่มสั่ง': 'Tap to start your order',
-        'เลือกรูปแบบการรับ': 'Dine in or take away?',
-        'เลือกก่อนเริ่มสั่งอาหาร': 'Choose before you order',
+        'สั่งเอง จ่ายเอง': 'Order and pay here',
+        'ไม่ต้องต่อคิวสั่ง': 'No queue to order',
+        'กลับ': 'Back',
+        'ทานที่ร้าน หรือ สั่งกลับบ้าน?': 'Dine in or take away?',
+        'แตะเพื่อสั่งอาหาร': 'Tap to order',
 
         /* ── เมนู ── */
         'เลือกเมนูที่ต้องการ': 'Choose your dishes',
@@ -77,7 +78,6 @@
 
         /* ── ตะกร้า ── */
         'ล้างตะกร้าทั้งหมด': 'Clear whole order',
-        'ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)': 'Total (VAT included)',
         'สั่งเพิ่ม': 'Add more',
         'แก้ไข': 'Edit',
         'ตะกร้าว่างแล้ว': 'Your order is now empty',
@@ -110,9 +110,19 @@
         'แตะบัตรที่เครื่องข้างจอ': 'Tap on the terminal beside the screen',
         'QR พร้อมเพย์ (ร้าน)': 'PromptPay QR (shop)',
         'สแกนจ่ายด้วยมือถือ': 'Scan with your phone',
+        'เลือกวิธีชำระ': 'Choose payment',
+        'สแกนจ่ายด้วยมือถือ แล้วยื่นสลิปที่กล้อง': 'Scan with your phone, then show the slip to the camera',
         'เงินสด': 'Cash',
         'ชำระที่เคาน์เตอร์': 'Pay at the counter',
-        'เลือกวิธีชำระเงิน': 'How would you like to pay?',
+        'หมายเลขของคุณ': 'Your number',
+        'ชำระเงินแล้ว': 'Payment received',
+        'ออเดอร์เข้าครัวแล้ว รออาหารมาเสิร์ฟ': 'Your order is in the kitchen. We will bring it to you',
+        'ออเดอร์เข้าครัวแล้ว รอเรียกหมายเลขที่จอ แล้วรับอาหารที่เคาน์เตอร์': 'Your order is in the kitchen. Watch the screen for your number, then collect at the counter',
+        'กำลังตรวจสลิป…': 'Checking your slip…',
+        'กรุณารอสักครู่ ระบบกำลังตรวจยอดเงินและเวลาโอน': 'Please wait while we check the amount and transfer time',
+        'แจ้งหมายเลขนี้กับแคชเชียร์ ชำระแล้วออเดอร์เข้าครัวทันที': 'Give this number to the cashier. Your order goes to the kitchen once you pay',
+        'รอพนักงานตรวจสอบ': 'Waiting for staff to check',
+        'รอตรวจสลิป': 'Checking your slip',
         'ยอดที่ต้องชำระ': 'Amount due',
         'ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน': 'No payment method is available right now — please ask our staff',
 
@@ -127,7 +137,9 @@
         'ยังไม่เปิดรับออเดอร์': 'Not taking orders yet',
         'เลือกตัวเลือก': 'Choose options',
         'ยังไม่ได้เลือก': 'Please choose',
-        'แตะเมนูที่ชอบเพื่อเพิ่มลงตะกร้า': 'Tap an item to add it to your cart',
+        'ตะกร้า': 'Cart',
+        'รวมทั้งหมด': 'Total',
+        'แตะรายการเพื่อแก้ไขหรือลบ': 'Tap an item to edit or remove it',
         'แสดง QR ไม่ได้ — กรุณาแจ้งพนักงาน': 'Cannot show the QR — please ask our staff',
         'สแกนเพื่อชำระเงิน': 'Scan to pay',
         'ระบบยืนยันเอง ไม่ต้องยกสลิป': 'Confirmed automatically — no slip needed',
@@ -152,15 +164,12 @@
         'เสร็จสิ้น': 'Done',
 
         /* ── QR ร้าน + กล้องตรวจสลิป ── */
-        'โอนแล้ว ยกสลิปแบบนี้': 'Paid? Hold your slip like this',
-        'หันจอสลิปเข้ากล้อง': 'Face the slip to the camera',
-        'ห่างราว 1 คืบ': 'About a hand\'s length away',
-        'ให้เห็น QR มุมสลิป': 'Keep the slip\'s QR visible',
-        'ยกสลิปตรงนี้': 'Hold your slip here',
+        'พร้อมเพย์ของร้าน': 'Shop PromptPay',
+        'โอนแล้ว ยกสลิปให้กล้องใต้จออ่าน': 'Paid? Show your slip to the camera below the screen',
+        'ระบบตรวจยอดเงิน เวลาโอน และเลขอ้างอิงซ้ำ': 'We check the amount, transfer time and duplicate references',
         'กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน': 'The slip camera works when connected to the shop server',
         'กำลังเปิดกล้อง…': 'Starting camera…',
         'ถ่ายใหม่': 'Retake',
-        'ถ่ายภาพ': 'Take photo',
         'ออเดอร์ {no}': 'Order {no}',
         'QR จำลองสำหรับเดโม': 'Demo QR',
         'เหลือเวลา {sec} วินาที': '{sec} seconds left',
@@ -175,6 +184,13 @@
         'อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ': 'We could not read the slip — move it inside the frame',
         'อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด': 'We cannot read the amount — hold your phone still with the amount in view',
         'ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย': 'We cannot see the date — show the top of the slip too',
+        'ไม่เห็นชื่อผู้รับเงิน ระวังนิ้วหรือแสงสะท้อนบังกลางสลิป': 'We cannot see the receiver name — keep fingers and glare off the middle of the slip',
+        'QR นี้ไม่ใช่สลิป — เปิดหน้าสลิปหลังโอนสำเร็จ': 'This QR is not a slip — open the slip shown after your transfer',
+        'มีแสงสะท้อน เอียงมือถือเล็กน้อย': 'There is glare — tilt your phone a little',
+        'ภาพยังไม่ชัด ถือนิ่ง ๆ ห่างกล้องราว 1 คืบ': 'The image is blurry — hold still, a hand span from the camera',
+        'สลิปไม่ตรงกับออเดอร์': 'This slip does not match your order',
+        'ภาพสลิปยังอ่านไม่ครบ': 'We could not read the whole slip',
+        'ภาพสลิปที่ถ่ายได้': 'Photo of your slip',
         'ลองได้อีก {n} ครั้ง': { one: '{n} try left', other: '{n} tries left' },
         'ส่งสลิปไม่สำเร็จ': 'Could not send the slip',
         'กำลังยืนยันการชำระ…': 'Confirming payment…',
@@ -193,13 +209,8 @@
         'แก้รายการไม่ได้ กรุณาแจ้งพนักงาน': 'Cannot edit — please call our staff',
 
         /* ── จบ ── */
-        'กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์': 'Please pay ฿{amt} at the counter',
-        'ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข': 'Sent to the kitchen — please wait for your number',
         'หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์': 'If you have already paid, please tell our staff at the counter',
         'พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย': 'Our staff are checking your slip — please wait for your number',
-        'รับออเดอร์เรียบร้อย': 'Order received',
-        'หมายเลขออเดอร์ของคุณ': 'Your order number',
-        'กลับหน้าแรกใน {sec} วินาที': 'Back to start in {sec} seconds',
 
         /* ── แผงสั่งอาหาร (มือถือลูกค้า / แท็บเล็ตโต๊ะ) ── */
         'ส่งรายการ': 'Send order',

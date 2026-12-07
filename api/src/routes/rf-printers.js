@@ -267,13 +267,13 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
 
             const { kioskTicket } = require('../print/raster');
             const escpos = require('../print/escpos');
-            const { enqueue } = require('../print/worker');
+            const { enqueue, ticketPayment } = require('../print/worker');
             const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId()])).rows[0];
             const items = await itemsForStation(c, o.id, null);
             const width = printer.paper_width || '80mm';
             const settings = await settingsOf(c, branchId());
             const doc = kioskTicket({ order: { ...o, orderNo: o.order_no }, items, branch, kind, width,
-                                      dots: printer.print_dots, settings,
+                                      dots: printer.print_dots, settings, payment: await ticketPayment(c, o.id),
                                       logo: await require('../print/raster').loadLogo(settings.brandLogo) });
 
             // USB ไม่ได้เลือกเครื่อง = เสียบที่ตัวตู้ — เซิร์ฟเวอร์ส่งไม่ถึง ส่งภาพกลับให้เบราว์เซอร์บนตู้พิมพ์เอง

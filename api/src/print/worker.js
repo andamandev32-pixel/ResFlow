@@ -179,5 +179,14 @@ function startWorker(pool, getBranchId, { intervalMs = 2000, onDone } = {}) {
     return () => { stopped = true; if (timer) clearTimeout(timer); };
 }
 
-module.exports = { sendRaw, sendTo, targetOf, enqueue, printerFor, drain, startWorker,
+/** การรับเงินของบิล สำหรับบรรทัด "ชำระแล้ว · …" บนบัตรคิว */
+async function ticketPayment(c, orderId) {
+    const r = await c.query(
+        `SELECT p.method, p.provider,
+                EXISTS (SELECT 1 FROM payment_slip s WHERE s.order_id = p.order_id) AS "slipChecked"
+           FROM payment p WHERE p.order_id = $1 AND p.status = 'PAID' LIMIT 1`, [orderId]);
+    return r.rows[0] || null;
+}
+
+module.exports = { ticketPayment, sendRaw, sendTo, targetOf, enqueue, printerFor, drain, startWorker,
                    RETRY_MAX, RETRY_DELAY_MS };

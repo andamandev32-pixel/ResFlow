@@ -21,13 +21,13 @@
 
     const CUES = [
         /* ── คีออสก์ — ตามลำดับที่ลูกค้าเจอ ── */
-        { id: 'welcome', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านให้ลูกค้าเลือกกินที่ร้าน/กลับบ้าน)',
+        { id: 'welcome', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านให้ลูกค้าเลือกทานที่ร้าน/กลับบ้าน)',
           th: 'ยินดีต้อนรับครับ เลือกทานที่ร้าน หรือสั่งกลับบ้านได้เลยครับ',
           en: 'Welcome! Please choose dine in or take away.' },
         { id: 'welcome_menu', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านรับแบบเดียว ข้ามไปเมนูเลย)',
           th: 'ยินดีต้อนรับครับ เลือกเมนูที่ต้องการได้เลยครับ',
           en: 'Welcome! Please choose from our menu.' },
-        { id: 'menu', where: 'KIOSK', when: 'เข้าหน้าเมนูหลังเลือกกินที่ร้าน/กลับบ้าน',
+        { id: 'menu', where: 'KIOSK', when: 'เข้าหน้าเมนูหลังเลือกทานที่ร้าน/กลับบ้าน',
           th: 'เลือกเมนูที่ต้องการ แล้วกดชำระเงินเมื่อพร้อมครับ',
           en: 'Choose your dishes, then tap Pay when you are ready.' },
         { id: 'cart', where: 'KIOSK', when: 'เปิดหน้าตะกร้า',

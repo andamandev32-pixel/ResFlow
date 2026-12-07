@@ -70,7 +70,9 @@ const KdsPage = {
                 <div class="cf-kds-top">
                     <div class="cf-kds-no">${title}
                         ${isFlash ? `<span class="cf-kds-new">${flash.kind === 'changed' ? 'แก้ไข' : 'ใหม่'}</span>` : ''}</div>
-                    <div class="cf-kds-timer"><span data-mins="${since}">—</span></div>
+                    <div class="cf-kds-timer"><span data-mins="${since}">—</span>
+                        <button type="button" class="cf-kds-slip" title="ดูสลิปครัว" aria-label="ดูสลิปครัว"
+                                onclick="CFDocs.previewKitchenSlip('${o.id}','${t.st}',${t.roundNo})"><i data-lucide="printer" class="icon-sm"></i></button></div>
                     <i hidden data-since="${since}"></i>
                 </div>
                 <div class="cf-kds-stline"><b>${e(CFApp.stationLabel(t.st))}</b> · <span data-wait="${since}">รอทำ</span>${sub ? ' · ' + sub : ''}
@@ -94,9 +96,6 @@ const KdsPage = {
                         <i data-lucide="undo-2" class="icon-sm"></i> ย้อนกลับ</button>
                 </div>` : `
                 <div class="cf-kds-acts">
-                    <button class="btn btn-outline btn-sm cf-kds-slip" title="ดูสลิปครัว" onclick="CFDocs.previewKitchenSlip('${o.id}','${t.st}',${t.roundNo})">
-                        <i data-lucide="printer" class="icon-sm"></i>
-                    </button>
                     <button class="btn btn-primary cf-kds-ready" onclick="KdsPage.ready('${o.id}', ${t.roundNo}, '${t.st}')">
                         <i data-lucide="bell-ring" class="icon-sm"></i> พร้อมเสิร์ฟ
                     </button>
@@ -217,9 +216,9 @@ const KdsPage = {
         const on = document.body.classList.contains('cf-kitchen-mode');
         const b = document.getElementById('focusBtn');
         if (!b) return;
-        b.innerHTML = on ? '<i data-lucide="minimize-2" class="icon-sm"></i> ออกจากโหมดจอครัว'
-                         : '<i data-lucide="maximize-2" class="icon-sm"></i> โหมดจอครัว';
-        b.title = on ? 'แสดงแถบเมนูกลับมา' : 'ซ่อนแถบเมนู ตั๋วใหญ่ขึ้น — สำหรับจอที่ตั้งในครัว';
+        b.innerHTML = `<i data-lucide="${on ? 'minimize-2' : 'maximize-2'}" class="icon-sm"></i>`;
+        b.title = on ? 'ออกจากโหมดจอครัว — แสดงแถบเมนูกลับมา' : 'โหมดจอครัว — ซ่อนแถบเมนู สำหรับจอที่ตั้งในครัว';
+        b.setAttribute('aria-label', b.title);
     },
 
     /** พร้อมเสิร์ฟ — หน่วง 5 วิก่อนส่งจริง กดพลาดกด "ย้อนกลับ" ได้ · ส่งจริงด้วย roundNo ของตั๋วเสมอ */

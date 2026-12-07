@@ -939,6 +939,11 @@ body.cf-kiosk {
     --gap: calc(var(--u) * 1.3);
     --pad: calc(var(--u) * 2);
     --r:   calc(var(--u) * 1.2);
+    --top-h: calc(var(--u) * 11);     /* แถบหัวสูงเท่ากันทุกหน้า รวมหน้าแรก */
+    --foot-btn: calc(var(--u) * 10);  /* แถบล่างสูงเท่ากันทุกหน้า: ปุ่มสูงเท่านี้ + ช่องว่างบนล่าง */
+    --foot-gap: calc(var(--u) * 1.5);
+    --foot-h: calc(var(--foot-btn) + var(--foot-gap) * 2);
+    --foot-font: calc(var(--u) * 3);
     --r-lg: calc(var(--u) * 1.8);     /* การ์ด/แผงใหญ่ — ค่าเดียวกับ cafeflow */
 }
 #cfkStage *, #cfkStage *::before, #cfkStage *::after { box-sizing: border-box; }
@@ -963,9 +968,8 @@ body.cfk-frame.cfk-portrait #cfkStage {
 /* แถบหัว — ปุ่มย้อนกลับตำแหน่งตายตัวทุกหน้า */
 .cfk-top {
     display: flex; align-items: center; gap: var(--gap);
-    padding: var(--pad); background: #fff;
-    border-bottom: 0.8px solid var(--brand-border);
-    min-height: calc(var(--u) * 7);
+    height: var(--top-h); padding: 0 var(--pad); background: #fff;
+    border-bottom: calc(var(--u) * .3) solid var(--primary);
 }
 .cfk-top-title { flex: 1; min-width: 0; }
 .cfk-top-title b {
@@ -1015,8 +1019,12 @@ body.cfk-frame.cfk-portrait #cfkStage {
 
 /* แถบปุ่มล่าง — อยู่ครึ่งล่างเสมอ */
 .cfk-actionbar {
-    display: flex; gap: var(--gap); padding: var(--pad);
+    display: flex; gap: var(--gap); height: var(--foot-h); padding: var(--foot-gap) var(--pad);
     background: #fff; border-top: 0.8px solid var(--brand-border);
+}
+.cfk-actionbar .cfk-btn {
+    height: var(--foot-btn); min-height: 0; min-width: 0; padding: 0 calc(var(--u) * 2);
+    border-radius: var(--r-lg); font-size: var(--foot-font); line-height: 1.2;
 }
 
 .cfk-note {
@@ -1049,82 +1057,78 @@ body.cfk-noart .cfk-media { display: none; }
    1. ATTRACT
    ══════════════════════════════════════════════════════════ */
 .cfk-attract {
-    grid-row: 1 / -1; display: grid; cursor: pointer;
-    border: 0; padding: 0; font-family: inherit; text-align: center;
-    background: #fff; width: 100%; height: 100%;
+    grid-row: 1 / -1; display: flex; flex-direction: column;
+    background: #fff; width: 100%; height: 100%; min-height: 0; text-align: center;
 }
-body.cfk-portrait  .cfk-attract { grid-template-rows: 1fr auto; }
-body.cfk-landscape .cfk-attract { grid-template-columns: 1fr 1fr; align-items: center; }
-
-/* แถบสีแบรนด์ครึ่งบน — โลโก้วางคร่อมขอบล่างของแถบ
-   แนวนอน: ครึ่งซ้ายเป็นแดงทั้งผืน ข้อความกับปุ่มกลับสีเป็นขาว */
-.cfk-attract-hero {
-    position: absolute; top: 0; left: 0; right: 0; height: 42%;
-    background: var(--primary);
+.cfk-attract-top {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    height: var(--top-h); padding: 0 var(--pad); background: #fff;
+    border-bottom: calc(var(--u) * .3) solid var(--primary);
 }
-body.cfk-landscape .cfk-attract-mid  { align-self: stretch; }
-body.cfk-landscape .cfk-attract-hero { height: 100%; }
-body.cfk-landscape .cfk-attract-sub  { color: #fff; }
-body.cfk-landscape .cfk-attract-cta  { background: #fff; color: var(--primary-dark); }
-
-.cfk-attract-mid {
-    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: calc(var(--u) * 1.6); padding: var(--pad);
-}
-.cfk-attract-logo {
-    position: relative;
-    width: calc(var(--u) * 30); aspect-ratio: 1; border-radius: 50%;
-    background: #fff; display: grid; place-items: center; overflow: hidden;
-    border: calc(var(--u) * .8) solid #fff;
-}
-.cfk-attract-logo img { width: 92%; height: 92%; object-fit: contain; }
+.cfk-attract-right { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
+.cfk-attract-logo { height: calc(var(--u) * 8.4); display: flex; align-items: center; }
+.cfk-attract-logo img { height: 100%; width: auto; object-fit: contain; }
 .cfk-attract-logo-text { display: none; }
-/* ไม่มีไฟล์โลโก้ → ชื่อร้านตัวใหญ่สีแบรนด์แทน */
+/* ไม่มีไฟล์โลโก้ → ชื่อร้านสีแบรนด์แทน */
 .cfk-attract-logo.is-nologo img { display: none; }
 .cfk-attract-logo.is-nologo .cfk-attract-logo-text {
-    display: block; padding: calc(var(--u) * 2);
-    font-size: calc(var(--u) * 4.4); font-weight: 700; line-height: 1.15;
-    color: var(--primary-dark);
+    display: block; font-size: calc(var(--u) * 4.4); font-weight: 700; color: var(--primary-dark);
 }
-.cfk-attract-sub  { position: relative; font-size: calc(var(--u) * 2.4); color: var(--text-secondary); }
-.cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); color: #fff; animation: none; }
-body.cfk-landscape .cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); color: #fff; }
+/* ที่เหลือทั้งจอคือปุ่มเริ่มสั่ง — แตะตรงไหนก็ได้ */
+.cfk-attract-mid {
+    flex: 1; min-height: 0; width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--u) * 4); padding: var(--pad);
+}
+.cfk-attract-art {
+    width: calc(var(--u) * 52); height: calc(var(--u) * 39); border-radius: calc(var(--u) * 3);
+    background: var(--primary-bg); display: grid; place-items: center; color: rgba(0, 0, 0, .40);
+}
+.cfk-attract-art .cfk-art { width: 62%; height: 82%; }
+.cfk-attract-title { font-size: calc(var(--u) * 7); font-weight: 800; line-height: 1.25; color: #111; }
 .cfk-attract-cta {
-    position: relative;
-    margin-top: calc(var(--u) * 2.4);
-    padding: calc(var(--u) * 2.2) calc(var(--u) * 5.4);
-    background: var(--primary); color: #fff; border-radius: 999px;
-    font-size: calc(var(--u) * 2.8); font-weight: 700;
+    padding: calc(var(--u) * 3.4) calc(var(--u) * 6);
+    background: var(--primary); color: #fff; border-radius: calc(var(--u) * 2.6);
+    font-size: calc(var(--u) * 4.8); font-weight: 800;
     animation: cfk-breathe 2.4s ease-in-out infinite;
 }
-@keyframes cfk-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .62 } }
-
-.cfk-attract-band { overflow: hidden; padding-bottom: calc(var(--u) * 2.4); }
-.cfk-attract-row { display: flex; gap: var(--gap); width: max-content;
-                   animation: cfk-marquee 40s linear infinite; }
-@keyframes cfk-marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
-.cfk-attract-tile {
-    width: calc(var(--u) * 19); aspect-ratio: 1; border-radius: var(--r-lg);
-    overflow: hidden; flex-shrink: 0;
-}
-.cfk-attract-tile .cfk-media { width: 100%; height: 100%; }
-body.cfk-landscape .cfk-attract-band { padding: var(--pad); }
-body.cfk-landscape .cfk-attract-row { animation: none; flex-wrap: wrap; width: auto;
-                                      justify-content: center; }
+.cfk-attract-cta.cfk-attract-closed { background: var(--gray-400, #9ca3af); animation: none; }
+@keyframes cfk-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .75 } }
+/* แนวนอนจอเตี้ยกว่า — ย่อรูปกับข้อความให้ไม่ล้น */
+body.cfk-landscape .cfk-attract-mid   { gap: calc(var(--u) * 2.4); }
+body.cfk-landscape .cfk-attract-art   { width: calc(var(--u) * 32); height: calc(var(--u) * 24); }
+body.cfk-landscape .cfk-attract-title { font-size: calc(var(--u) * 5); }
+body.cfk-landscape .cfk-attract-cta   { font-size: calc(var(--u) * 3.6); padding: calc(var(--u) * 2.4) calc(var(--u) * 5); }
 
 @media (prefers-reduced-motion: reduce) {
-    .cfk-attract-cta, .cfk-attract-row { animation: none; }
+    .cfk-attract-cta { animation: none; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   2. ตัวเลือกใหญ่ (กินที่ร้าน/กลับบ้าน · เงินสด/QR)
+   2. ตัวเลือกใหญ่ (ทานที่ร้าน/กลับบ้าน · เงินสด/QR)
    ══════════════════════════════════════════════════════════ */
-.cfk-choices {
-    display: grid; gap: var(--gap); padding: var(--pad);
-    align-content: center; justify-content: stretch; min-height: 0; overflow-y: auto;
+/* เลือกทานที่ร้าน / กลับบ้าน — ปุ่มกลับ · คำถาม · การ์ดคู่ซ้ายขวา */
+.cfk-dining {
+    display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+    padding: calc(var(--u) * 3) var(--pad); background: #fff;
 }
-body.cfk-portrait  .cfk-choices { grid-auto-rows: max-content; }
-body.cfk-landscape .cfk-choices { grid-template-columns: 1fr 1fr; align-items: center; }
+.cfk-dining-back {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: calc(var(--u) * .8); cursor: pointer;
+    font: 700 calc(var(--u) * 2.4) var(--font-main); color: var(--text-secondary); background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r);
+    padding: calc(var(--u) * 1) calc(var(--u) * 2.2);
+}
+.cfk-dining-back .cfk-ic { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+.cfk-dining-title {
+    margin: calc(var(--u) * 5) 0 calc(var(--u) * 5); text-align: center;
+    font-size: calc(var(--u) * 5); font-weight: 800; line-height: 1.3; color: #111;
+}
+.cfk-dining-two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); }
+.cfk-dining-two .cfk-bigchoice { min-width: 0; gap: calc(var(--u) * 2.4); }
+.cfk-dining-two .cfk-bigchoice .cfk-media { width: 100%; height: auto; aspect-ratio: 1; }
+.cfk-dining-two .cfk-bigchoice b { font-size: calc(var(--u) * 4); }
+body.cfk-landscape .cfk-dining-title { margin: calc(var(--u) * 1) 0 calc(var(--u) * 2.4); font-size: calc(var(--u) * 3.6); }
+body.cfk-landscape .cfk-dining-two   { width: 100%; max-width: calc(var(--u) * 90); margin: 0 auto; }
 
 .cfk-bigchoice {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1153,10 +1157,22 @@ body.cfk-landscape .cfk-choices { grid-template-columns: 1fr 1fr; align-items: c
    แนวตั้ง: [ราง | เมนู] + แถบตะกร้าเต็มความกว้างด้านล่าง · แนวนอน: [ราง | เมนู | แผงตะกร้า] */
 body.cfk-portrait  .cfk-menu { display: grid; grid-template-columns: calc(var(--u) * 17) 1fr;
                                grid-template-rows: 1fr auto; min-height: 0; }
-body.cfk-portrait  .cfk-menu > .cfk-cartbar { grid-column: 1 / -1; }
 body.cfk-landscape .cfk-menu { display: grid;
     grid-template-columns: calc(var(--u) * 17) 1fr calc(var(--u) * 33);
-    min-height: 0; }
+    grid-template-rows: 1fr auto; min-height: 0; }
+/* ปุ่มกลับ = การ์ดแยกมุมซ้ายล่าง ใต้รางหมวด · แนวนอน เมนูกับแผงตะกร้ายาวเต็มความสูง */
+.cfk-rail      { grid-column: 1; grid-row: 1; }
+.cfk-menu-back { grid-column: 1; grid-row: 2; }
+body.cfk-landscape .cfk-menu > .cfk-gridwrap  { grid-column: 2; grid-row: 1 / -1; }
+body.cfk-landscape .cfk-menu > .cfk-cartpanel { grid-column: 3; grid-row: 1 / -1; }
+.cfk-menu-back {
+    display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); cursor: pointer;
+    margin: var(--foot-gap) 0 var(--foot-gap) var(--pad); height: var(--foot-btn);
+    font: 800 var(--foot-font) var(--font-main); color: var(--text-secondary); background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r-lg);
+}
+.cfk-menu-back:active { background: var(--brand-bg); }
+.cfk-menu-back .cfk-ic { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); }
 
 /* รางหมวด — ปุ่มละรูป + ชื่อ เรียงลงมา เห็นทุกหมวดพร้อมกัน (ไม่ต้องเลื่อนซ้ายขวาหาแบบแถบเดิม) */
 .cfk-rail {
@@ -1192,8 +1208,7 @@ body.cfk-landscape .cfk-menu { display: grid;
     font-size: calc(var(--u) * 2.1); font-weight: 800; color: var(--text);
 }
 .cfk-grid { display: grid; gap: var(--gap); padding: 0 var(--pad) var(--pad); }
-body.cfk-portrait  .cfk-grid { grid-template-columns: repeat(2, 1fr); }
-body.cfk-landscape .cfk-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 21), 1fr)); }
+.cfk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .cfk-card {
     position: relative; display: flex; flex-direction: column; cursor: pointer;
@@ -1208,18 +1223,16 @@ body.cfk-landscape .cfk-card .cfk-media { aspect-ratio: 4 / 3; }
 
 .cfk-card-body {
     flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * .3);
-    padding: calc(var(--u) * 1.3) calc(var(--u) * 1.4) calc(var(--u) * 1.4);
-    background: #fff; border-top: 0.8px solid rgba(0, 0, 0, .05);
+    padding: calc(var(--u) * 1) calc(var(--u) * 1.2) calc(var(--u) * 1.2);
+    background: #fff;
 }
-body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); }
+body.cfk-noart .cfk-card-body { min-height: calc(var(--u) * 13); }
 .cfk-card-name {
-    font-size: calc(var(--u) * 2.3); font-weight: 700; color: #111; line-height: 1.3;
+    font-size: calc(var(--u) * 2.2); font-weight: 700; color: #111; line-height: 1.3;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.cfk-card-en { font-size: calc(var(--u) * 1.7); color: var(--text-light);
-               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfk-card-foot {
-    margin-top: auto; padding-top: calc(var(--u) * .9);
+    margin-top: auto; padding-top: calc(var(--u) * .6);
     display: flex; align-items: center; justify-content: space-between;
     gap: calc(var(--u) * .6); flex-wrap: wrap;
 }
@@ -1230,8 +1243,8 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
     border-radius: 999px; font-size: calc(var(--u) * 1.7);
     font-weight: 700; color: var(--text-muted);
 }
-.cfk-price { font-size: calc(var(--u) * 2.4); font-weight: 800;
-             color: var(--primary-dark); white-space: nowrap; }
+.cfk-price { font-size: calc(var(--u) * 3); font-weight: 800;
+             color: var(--primary); white-space: nowrap; }
 .cfk-price small { font-size: calc(var(--u) * 1.7); font-weight: 700; color: var(--text-muted); }
 
 .cfk-card:disabled { cursor: not-allowed; }
@@ -1247,39 +1260,25 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
 /* ══════════════════════════════════════════════════════════
    4. ตะกร้า — อยู่ที่เดิมเสมอ ไม่เคยหาย
    ══════════════════════════════════════════════════════════ */
+/* แถบตะกร้าสีเข้มลอยมุมมน — ซ้ายจำนวน · ขวายอดรวม + ปุ่มดูตะกร้า */
 .cfk-cartbar {
-    display: flex; align-items: center; gap: var(--gap); padding: var(--pad);
-    background: #fff; border-top: 0.8px solid var(--brand-border);
+    display: flex; align-items: center; gap: calc(var(--u) * 1.6);
+    height: var(--foot-btn); margin: var(--foot-gap) var(--pad); padding: 0 calc(var(--u) * 1.2) 0 calc(var(--u) * 2);
+    background: #111; color: #fff; border-radius: var(--r-lg);
 }
-.cfk-cartbar.is-empty {
-    justify-content: center; min-height: calc(var(--u) * 11);
-    font-size: calc(var(--u) * 1.8); font-weight: 600; color: var(--text-muted);
+.cfk-cartsum { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 1.4);
+               font-size: calc(var(--u) * 2.5); font-weight: 700; white-space: nowrap; }
+/* จอแคบ: "ตะกร้า" กับจำนวนรายการขึ้นสองบรรทัดเอง */
+.cfk-cartsum-label { display: flex; flex-wrap: wrap; column-gap: calc(var(--u) * 1); line-height: 1.25; }
+.cfk-cartsum .cfk-ic { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); flex-shrink: 0; }
+.cfk-cartsum-total { font-size: calc(var(--u) * 3.6); font-weight: 800; font-variant-numeric: tabular-nums; }
+.cfk-cartgo {
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * .8); cursor: pointer;
+    height: calc(var(--foot-btn) - var(--u) * 2.4); padding: 0 calc(var(--u) * 2.2); border: 0; border-radius: var(--r);
+    font: 800 var(--foot-font) var(--font-main); white-space: nowrap; background: var(--primary); color: #fff;
 }
-.cfk-cartbar.is-empty .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
-.cfk-cartbtn-n {
-    position: relative; display: grid; place-items: center; flex-shrink: 0;
-    width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4);
-    border-radius: var(--r); background: rgba(255, 255, 255, .18);
-}
-.cfk-cartbtn-n .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
-.cfk-cartbtn-n i {
-    position: absolute; top: calc(var(--u) * -.7); right: calc(var(--u) * -.7);
-    min-width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); padding: 0 calc(var(--u) * .5);
-    display: grid; place-items: center; border-radius: 999px;
-    background: #fff; color: var(--primary-dark); font-style: normal;
-    font-size: calc(var(--u) * 1.4); font-weight: 800;
-}
-
-/* แถบตะกร้าแบบตู้ฟาสต์ฟู้ด — ซ้ายจำนวน + ยอดรวม (แตะดูตะกร้า) · ขวาปุ่มชำระเงิน */
-.cfk-cartsum {
-    flex: 1; display: flex; align-items: center; gap: calc(var(--u) * 1.6); min-width: 0;
-    padding: 0; background: none; border: 0; font: inherit; cursor: pointer; text-align: left;
-}
-.cfk-cartsum .cfk-cartbtn-n { background: var(--primary-bg); color: var(--primary-dark); }
-.cfk-cartsum .cfk-cartbtn-n i { background: var(--primary); color: #fff; }
-.cfk-cartsum-txt small { display: block; font-size: calc(var(--u) * 1.8); color: var(--text-muted); }
-.cfk-cartsum-txt b { font-size: calc(var(--u) * 3.2); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
-.cfk-cartgo { flex: 0 0 46%; min-height: calc(var(--u) * 7.6); font-size: calc(var(--u) * 2.6); }
+.cfk-cartgo .cfk-ic { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); }
+.cfk-cartgo:disabled { background: #6b6b6b; color: #ddd; cursor: default; }
 
 /* แผงตะกร้าขวา (แนวนอน) */
 .cfk-cartpanel {
@@ -1311,6 +1310,36 @@ body.cfk-noart .cfk-card-body { border-top: 0; min-height: calc(var(--u) * 13); 
 .cfk-cartline-amt  { font-size: calc(var(--u) * 2.2); font-weight: 700; color: #111;
                      font-variant-numeric: tabular-nums; }
 .cfk-cartline-act  { display: flex; gap: calc(var(--u) * .6); margin-top: calc(var(--u) * .8); }
+
+/* หน้าตะกร้า — พื้นขาว หัวข้อกลาง รายการเป็นแถวเรียบ ยอดรวมและปุ่มติดขอบล่าง */
+.cfk-cartpage { display: grid; grid-template-rows: auto 1fr auto auto; min-height: 0; background: #fff; }
+.cfk-cartpage-head { display: flex; flex-direction: column; padding: calc(var(--u) * 1.6) var(--pad) 0; text-align: center; }
+.cfk-cartpage-head h2 { margin: calc(var(--u) * 2) 0 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-cartpage-head p { margin: 0 0 calc(var(--u) * 1); font-size: calc(var(--u) * 2); color: var(--text-muted); }
+.cfk-cartpage-list { overflow-y: auto; min-height: 0; padding: 0 var(--pad); }
+.cfk-cartrow { border-bottom: 0.8px solid var(--brand-border); }
+.cfk-cartrow-main {
+    display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * .4) var(--gap); width: 100%;
+    padding: calc(var(--u) * 2) 0; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left;
+}
+.cfk-cartrow-name, .cfk-cartrow-main b { font-size: calc(var(--u) * 2.8); font-weight: 800; color: #111;
+                                        font-variant-numeric: tabular-nums; }
+.cfk-cartrow-main small { grid-column: 1 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+.cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.6); flex-wrap: wrap; }
+.cfk-cartclear { margin: calc(var(--u) * 1.6) 0; }
+.cfk-cartpage-total { display: flex; align-items: baseline; justify-content: space-between;
+                      padding: var(--pad); font-weight: 800; color: #111; }
+.cfk-cartpage-total span { font-size: calc(var(--u) * 3.6); }
+.cfk-cartpage-total strong { font-size: calc(var(--u) * 3.8); font-weight: 800; font-variant-numeric: tabular-nums; }
+.cfk-cartpage-act { display: flex; gap: var(--gap); height: var(--foot-h); padding: var(--foot-gap) var(--pad); }
+.cfk-cartmore, .cfk-cartpay {
+    display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); cursor: pointer;
+    height: var(--foot-btn); border-radius: var(--r-lg); font-family: var(--font-main); font-size: var(--foot-font); font-weight: 800;
+}
+.cfk-cartmore { padding: 0 calc(var(--u) * 3.4); background: #fff; color: var(--primary-dark);
+                border: calc(var(--u) * .3) solid var(--primary-border); }
+.cfk-cartpay { flex: 1; background: var(--primary); color: #fff; border: 0; }
+.cfk-cartpay .cfk-ic { width: var(--foot-font); height: var(--foot-font); }
 
 .cfk-mini {
     display: inline-flex; align-items: center; gap: calc(var(--u) * .4);
@@ -1509,14 +1538,26 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
 .cfk-key:active { background: var(--primary-bg); border-color: var(--primary); }
 .cfk-key.is-fn { font-size: calc(var(--u) * 2); color: var(--text-secondary); }
 
-.cfk-paytotal {
-    display: flex; align-items: baseline; justify-content: space-between;
-    margin: var(--pad); padding: calc(var(--u) * 2);
-    background: #fff; border: 0.8px solid var(--brand-border); border-radius: var(--r-lg);
+/* หน้าเลือกวิธีชำระ — หัวข้อ + ยอดใหญ่ตรงกลาง แล้วการ์ดวิธีจ่ายเรียงลงมา */
+.cfk-pay { display: flex; flex-direction: column; gap: calc(var(--u) * 2); overflow-y: auto; min-height: 0;
+           padding: calc(var(--u) * 1.6) var(--pad) var(--pad); background: #fff; text-align: center; }
+.cfk-pay > * { flex-shrink: 0; }
+.cfk-pay h2 { margin: 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-pay-total { margin-bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 6); font-weight: 800; color: #111;
+                 font-variant-numeric: tabular-nums; }
+.cfk-paychoice {
+    display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: calc(var(--u) * 2.4);
+    padding: calc(var(--u) * 2.4); cursor: pointer; font-family: inherit; text-align: left; background: #fff;
+    border: calc(var(--u) * .25) solid var(--brand-border); border-radius: var(--r-lg);
 }
-.cfk-paytotal span   { font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
-.cfk-paytotal strong { font-size: calc(var(--u) * 4.4); font-weight: 800; color: #111;
-                       font-variant-numeric: tabular-nums; }
+.cfk-paychoice:active { border-color: var(--primary); background: var(--primary-bg); }
+.cfk-paychoice-ic { grid-row: span 2; display: grid; place-items: center; width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6);
+                    border-radius: var(--r); background: var(--primary-bg); color: var(--primary-dark); }
+.cfk-paychoice-ic .cfk-ic { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+.cfk-paychoice b { align-self: end; font-size: calc(var(--u) * 3.2); font-weight: 800; color: #111; }
+.cfk-paychoice small { align-self: start; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+body.cfk-landscape .cfk-pay > .cfk-paychoice, body.cfk-landscape .cfk-pay > .cfk-note {
+    align-self: center; width: min(100%, calc(var(--u) * 70)); }
 
 .cfk-center {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1552,7 +1593,15 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 16); font-weight: 800; color: #111;
     line-height: 1.05; letter-spacing: .02em; font-variant-numeric: tabular-nums;
 }
-.cfk-done-timer { font-size: calc(var(--u) * 2.05); color: var(--text-light); }
+.cfk-donepage { background: #fff; }
+.cfk-donepage .cfk-done-ico { width: calc(var(--u) * 15); height: calc(var(--u) * 15); flex-shrink: 0; }
+.cfk-donepage .cfk-done-ico .cfk-ic { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+.cfk-donepage .cfk-done-ico.ok { background: var(--status-success-strong); color: #fff; }
+.cfk-donepage h2 { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 5); font-weight: 800; color: #111; }
+.cfk-donepage .cfk-done-label { font-size: calc(var(--u) * 2.8); }
+.cfk-donepage .cfk-done-no { font-size: calc(var(--u) * 18); color: var(--primary); }
+.cfk-donepage p { margin: 0; font-size: calc(var(--u) * 2.6); color: var(--text-muted); }
+.cfk-donepage .cfk-donepage-amt b { color: #111; font-weight: 800; }
 .cfk-countdown { font-size: calc(var(--u) * 2.2); font-weight: 800; color: var(--primary-dark);
                  font-variant-numeric: tabular-nums; }
 
@@ -1593,18 +1642,17 @@ body.cfk-landscape .cfk-upgrid { grid-template-columns: repeat(4, 1fr); align-co
     font-size: calc(var(--u) * 1.5); font-weight: 700; pointer-events: none;
 }
 
-/* ปุ่มเปลี่ยนภาษา (P5) — อยู่ขวาสุดของแถบหัวทุกหน้า · หน้าแรกลอยมุมขวาบน
-   เขียนชื่อภาษาปลายทางด้วยภาษานั้นเอง ("English" / "ภาษาไทย") คนที่อ่านอีกภาษาไม่ออกก็หาเจอ */
+/* ปุ่มเปลี่ยนภาษา (P5) — TH | EN อยู่ขวาสุดของแถบหัวทุกหน้า */
 .cfk-lang {
-    display: inline-flex; align-items: center; gap: calc(var(--u) * .7); flex-shrink: 0;
-    min-height: calc(var(--u) * 5.4); padding: calc(var(--u) * .8) calc(var(--u) * 2);
-    border: 0.8px solid var(--brand-border); border-radius: 999px; background: #fff;
-    font: 700 calc(var(--u) * 1.95) var(--font-main); color: #111; cursor: pointer;
-    transition: background-color .15s, border-color .15s;
+    display: inline-flex; flex-shrink: 0; padding: calc(var(--u) * .5); background: #fff;
+    border: calc(var(--u) * .3) solid var(--primary-border); border-radius: 999px;
 }
-.cfk-lang:hover { border-color: var(--primary); }
-.cfk-lang svg { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); }
-.cfk-lang.is-float { position: absolute; top: calc(var(--u) * 2); right: calc(var(--u) * 2); z-index: 5; }
+.cfk-lang button {
+    border: 0; background: transparent; cursor: pointer; border-radius: 999px;
+    font: 700 calc(var(--u) * 2) var(--font-main); color: var(--text-secondary);
+    min-height: calc(var(--u) * 4.4); padding: calc(var(--u) * .6) calc(var(--u) * 1.8);
+}
+.cfk-lang button.active { background: var(--primary); color: #fff; }
 
 /* เน็ตหลุด (P4) — แถบบางติดขอบบนของจอ ดันเนื้อหาลงแทนการทับหัวหน้า
    ลูกค้ายังเลือกเมนูต่อได้ จึงเป็นแถบบอก ไม่ใช่ม่านกั้น */
@@ -1675,6 +1723,19 @@ body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 4.6); }
 
 /* ม่านระหว่างรอเซิร์ฟเวอร์ — ต้องกันการกดจริง ไม่ใช่แค่บอกว่ากำลังรอ
    ไม่งั้นลูกค้ากดรัวแล้วได้หลายออเดอร์ */
+/* ม่านตรวจสลิป — วงหมุน + ข้อความ บนพื้นขาวจางที่ยังเห็นหน้าเดิมลาง ๆ */
+.cfk-checking {
+    position: absolute; left: 0; right: 0; bottom: 0; top: var(--top-h); z-index: 45;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--u) * 2); padding: var(--pad); background: rgba(255, 255, 255, .94); text-align: center;
+}
+.cfk-checking i { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%;
+                  border: calc(var(--u) * 1.4) solid var(--primary-border); border-top-color: var(--primary);
+                  animation: cfk-spin 1s linear infinite; }
+.cfk-checking b { font-size: calc(var(--u) * 4.6); font-weight: 800; color: #111; }
+.cfk-checking span { font-size: calc(var(--u) * 2.4); color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .cfk-checking i { animation-duration: 3s; } }
+
 .cfk-busy {
     position: absolute; inset: 0; z-index: 50;
     display: grid; place-items: center;
@@ -1718,87 +1779,43 @@ body.cfk-is-offline #cfkStage { padding-top: calc(var(--u) * 4.6); }
    แถวบน: QR | ภาพตัวอย่างวิธียกสลิป · ล่าง: กล้องจริง + ปุ่มถ่าย/ถ่ายใหม่
    แนวนอน: แถวบนอยู่ซ้าย กล้องอยู่ขวา
    ══════════════════════════════════════════════════════════ */
-.cfk-paygrid.has-cam { justify-content: flex-start; gap: calc(var(--u) * 1.4); }
 .cfk-paycol {
     display: flex; flex-direction: column; align-items: center;
     gap: calc(var(--u) * 1.1); width: 100%;
 }
 .cfk-payrow { display: contents; }
-.cfk-paygrid.has-cam .cfk-payrow {
-    display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 1.4);
-    width: 100%; align-items: stretch;
-}
-.cfk-paygrid.has-cam .cfk-payrow > .cfk-paycol { width: auto; justify-content: center; }
-.cfk-paygrid.has-cam .cfk-qr-img { width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
-.cfk-paygrid.has-cam .cfk-qr:not(.has-qr) { width: calc(var(--u) * 20); }
 .cfk-payamt { font-size: calc(var(--u) * 5); }
-.cfk-paygrid.has-cam .cfk-payamt { font-size: calc(var(--u) * 4); }
 
-body.cfk-landscape .cfk-paygrid.has-cam {
-    display: grid; grid-template-columns: 1.1fr 1fr; align-items: center;
-}
+/* หน้าสแกนจ่าย: หัวข้อ → QR → ชื่อร้าน/ยอด/เวลา → การ์ดยกสลิป → กล้อง (กินพื้นที่ที่เหลือ) */
+.cfk-qrpage { display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); min-height: 0; overflow-y: auto;
+              padding: calc(var(--u) * 1.4) var(--pad); background: #fff; text-align: center; }
+.cfk-qrpage-pay { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .8); flex-shrink: 0; }
+.cfk-qrpage:not(.has-cam) .cfk-qrpage-pay { margin: auto 0; }
+.cfk-qrpage h2 { margin: 0; font-size: calc(var(--u) * 4); font-weight: 800; color: #111; line-height: 1.3; }
+.cfk-qrpage p { margin: 0; font-size: calc(var(--u) * 2.1); color: var(--text-muted); }
+.cfk-qrpage .cfk-qr:not(.has-qr) { width: calc(var(--u) * 30); }
+.cfk-qrpage .cfk-qr.has-qr { padding: calc(var(--u) * 1.2); border: calc(var(--u) * .25) solid var(--brand-border);
+                             border-radius: var(--r-lg); background: #fff; }
+.cfk-qrpage .cfk-qr-img { width: calc(var(--u) * 28); height: calc(var(--u) * 28); }
+.cfk-qrpage-total { font-size: calc(var(--u) * 5); font-weight: 800; line-height: 1.15; color: #111;
+                    font-variant-numeric: tabular-nums; }
+.cfk-qrpage-cam { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); min-height: calc(var(--u) * 40); }
+.cfk-qrpage-cam .cfk-cam { flex: 1; aspect-ratio: auto; min-height: calc(var(--u) * 24); }
+body.cfk-landscape .cfk-qrpage.has-cam { display: grid; grid-template-columns: 1fr 1.2fr; align-items: stretch; }
+body.cfk-landscape .cfk-qrpage.has-cam .cfk-qrpage-pay { justify-content: center; }
 
-/* ── การ์ดตัวอย่างข้าง QR ── */
-.cfk-guide {
-    position: relative; overflow: hidden;
-    display: flex; flex-direction: column; align-items: center;
-    gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.4);
-    border-radius: calc(var(--u) * 1.6);
-    background: radial-gradient(circle at 50% 110%, #4b5563 0 45%, transparent 46%),
-                linear-gradient(#4b5563, #2b3036);
-    color: #fff;
+/* การ์ดเข้ม: รูปมือถือสลิป + สิ่งที่ลูกค้าต้องทำ */
+.cfk-slipcard {
+    display: grid; grid-template-columns: auto 1fr; align-content: center; column-gap: calc(var(--u) * 2);
+    padding: calc(var(--u) * 1.4) calc(var(--u) * 2); border-radius: var(--r-lg);
+    background: #1f242b; color: #fff; text-align: left; flex-shrink: 0;
 }
-.cfk-guide-title { font-size: calc(var(--u) * 2.05); font-weight: 800; text-align: center; }
-.cfk-guide-stage {
-    position: relative; flex: 1; width: 100%; min-height: calc(var(--u) * 20);
-    display: grid; place-items: center;
-}
-.cfk-guide-aim { position: absolute; inset: 2% 18%; }
-.cfk-guide-aim i {
-    position: absolute; width: 20%; height: 16%;
-    border: 4px solid rgba(255, 255, 255, .7);
-}
-.cfk-guide-aim i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
-.cfk-guide-aim i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
-.cfk-guide-aim i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
-.cfk-guide-aim i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
-.cfk-guide-phone {
-    position: relative; height: calc(var(--u) * 19); width: auto;
-    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, .45));
-    animation: cfk-guide-in 3.2s ease-in-out infinite;
-}
+.cfk-slipcard-art { grid-row: span 2; overflow: hidden; }
+.cfk-slipcard-art svg { display: block; height: calc(var(--u) * 13); width: auto; }
+.cfk-slipcard b { align-self: end; font-size: calc(var(--u) * 2.7); font-weight: 800; line-height: 1.35; }
+.cfk-slipcard small { align-self: start; font-size: calc(var(--u) * 2); opacity: .8; }
 .cfk-guide-qr { animation: cfk-guide-qr 1.6s ease-in-out infinite; transform-origin: 89px 157px; }
-.cfk-guide-tips { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .5); }
-.cfk-guide-tips span {
-    padding: calc(var(--u) * .4) calc(var(--u) * 1); border-radius: 999px;
-    background: rgba(255, 255, 255, .92); color: #111;
-    font-size: calc(var(--u) * 1.7); font-weight: 700; white-space: nowrap;
-}
-/* ยกมือถือเข้ามาในกรอบ → ค้าง → ถอยออก วนซ้ำ */
-@keyframes cfk-guide-in {
-    0%   { transform: translate(-30%, 18%) rotate(-10deg) scale(.86); opacity: 0; }
-    25%  { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-    75%  { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-    100% { transform: translate(-30%, 18%) rotate(-10deg) scale(.86); opacity: 0; }
-}
 @keyframes cfk-guide-qr { 50% { transform: scale(1.12); } }
-
-/* ── ตัวชี้ลอยเหนือกล้อง ── */
-.cfk-cam-point {
-    display: flex; flex-direction: column; align-items: center;
-    margin-bottom: calc(var(--u) * -0.8);
-    font-size: calc(var(--u) * 1.9); font-weight: 800;
-    animation: cfk-point 1.2s ease-in-out infinite;
-}
-.cfk-cam-point span {
-    padding: calc(var(--u) * .5) calc(var(--u) * 1.3); border-radius: 999px;
-    background: var(--primary); color: #fff;
-}
-.cfk-cam-point svg { width: calc(var(--u) * 3); height: calc(var(--u) * 3); color: var(--primary); }
-@keyframes cfk-point {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(calc(var(--u) * .9)); }
-}
 
 /* ── กล้องจริง — สถานะอยู่ที่ data-state: starting · scan · checking · fail · nocam · demo ── */
 .cfk-cam {
@@ -1855,15 +1872,28 @@ body.cfk-landscape .cfk-paygrid.has-cam {
 .cfk-cam[data-state="demo"] .cfk-cam-msg .cfk-ic,
 .cfk-cam[data-state="starting"] .cfk-cam-msg .cfk-ic { width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
 
-/* ปุ่มใต้กล้อง — ระบบถ่ายเองอยู่แล้ว ปุ่มนี้เป็นทางสำรองเมื่อจับเองไม่ได้ */
-.cfk-cam-btns { display: flex; gap: calc(var(--u) * 1); width: 100%; }
-.cfk-cam-btns .cfk-btn:disabled { opacity: .45; cursor: default; }
-
 @keyframes cfk-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .cfk-cam-point, .cfk-guide-phone, .cfk-guide-qr,
+    .cfk-guide-qr,
     .cfk-cam[data-state="checking"] .cfk-cam-msg .cfk-ic { animation: none; }
 }
+
+/* ── กล่องสแกนสลิปไม่ผ่าน (กลางจอ) — สลิปไม่ตรง (แดง) · ภาพไม่ชัด (เหลือง) ── */
+.cfk-sheet-box.cfk-slipdlg { max-width: calc(var(--u) * 60); border: 3px solid var(--border); }
+.cfk-sheet-box.cfk-slipdlg.is-fail { border-color: #D92D20; }
+.cfk-sheet-box.cfk-slipdlg.is-retake { border-color: #E0A100; }
+.cfk-slipdlg-head {
+    display: flex; align-items: center; gap: calc(var(--u) * 1);
+    padding: calc(var(--u) * 1.8) calc(var(--u) * 2.2);
+    font-size: calc(var(--u) * 2.6); font-weight: 700;
+}
+.cfk-slipdlg.is-fail .cfk-slipdlg-head { background: #FDECEA; color: #B42318; }
+.cfk-slipdlg.is-retake .cfk-slipdlg-head { background: #FFF6E0; color: #8A5A00; }
+.cfk-slipdlg-head .cfk-ic { width: calc(var(--u) * 3); height: calc(var(--u) * 3); flex-shrink: 0; }
+.cfk-slipdlg-img { display: block; width: 100%; max-height: calc(var(--u) * 34); object-fit: contain; background: #111; }
+.cfk-slipdlg-body { display: grid; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1.8) calc(var(--u) * 2.2); text-align: center; }
+.cfk-slipdlg-why { font-size: calc(var(--u) * 2.4); font-weight: 600; }
+.cfk-slipdlg-body p { margin: 0; font-size: calc(var(--u) * 2); color: var(--text-muted); }
 
 /* ===== rf-brand.css ===== */
 /* ============================================================
@@ -2057,19 +2087,19 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
 
     /** รูปแบบการรับสินค้า — ป้าย/ภาพอยู่ที่เดียว หน้าอื่นจะได้ไม่เขียนสตริงซ้ำ */
     const CF_DINING = {
-        DINE_IN:   { label: 'กินที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-SUKI' },
+        DINE_IN:   { label: 'ทานที่ร้าน', en: 'Dine in',   icon: 'store', art: 'dinein',   tint: 'C-SUKI' },
         TAKE_AWAY: { label: 'กลับบ้าน',   en: 'Take away', icon: 'cart',  art: 'takeaway', tint: 'C-SIDE' },
     };
     /** โหมดที่ตั้งได้จากหลังบ้าน — ร้านกลับบ้านอย่างเดียวไม่ต้องให้ลูกค้าตอบคำถามที่มีคำตอบเดียว */
     const CF_DINING_MODES = [
         { v: 'ASK',       label: 'ให้ลูกค้าเลือก' },
-        { v: 'DINE_IN',   label: 'กินที่ร้านอย่างเดียว' },
+        { v: 'DINE_IN',   label: 'ทานที่ร้านอย่างเดียว' },
         { v: 'TAKE_AWAY', label: 'กลับบ้านอย่างเดียว' },
     ];
 
     /**
      * อ่านโหมดจาก settings พร้อมรองรับฐานข้อมูลรุ่นก่อน — ทางเดียวที่ควรอ่านค่านี้
-     * เครื่องที่บันทึก kioskDiningStep:false ไว้ เคยได้พฤติกรรม "บังคับกินที่ร้าน"
+     * เครื่องที่บันทึก kioskDiningStep:false ไว้ เคยได้พฤติกรรม "บังคับทานที่ร้าน"
      * จึงต้องแปลงเป็น DINE_IN ไม่ใช่ ASK ไม่งั้นค่าที่ผู้จัดการตั้งไว้เปลี่ยนเองเงียบ ๆ
      * (ด้วยเหตุนี้ kioskDiningMode จึงห้ามอยู่ใน CF_KIOSK_DEFAULTS — ค่า default
      *  จะถูก merge ทับจนแยกไม่ออกว่า "ตั้งเป็น ASK" กับ "ยังไม่เคยตั้ง" ต่างกันตรงไหน)
@@ -2459,10 +2489,11 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'กำลังทำงาน…': 'Working…',
 
         /* ── คีออสก์: หน้าแรก / รูปแบบรับ ── */
-        'สั่งด้วยตนเอง · Self Order': 'Self order · สั่งด้วยตนเอง',
-        'แตะเพื่อเริ่มสั่ง': 'Tap to start your order',
-        'เลือกรูปแบบการรับ': 'Dine in or take away?',
-        'เลือกก่อนเริ่มสั่งอาหาร': 'Choose before you order',
+        'สั่งเอง จ่ายเอง': 'Order and pay here',
+        'ไม่ต้องต่อคิวสั่ง': 'No queue to order',
+        'กลับ': 'Back',
+        'ทานที่ร้าน หรือ สั่งกลับบ้าน?': 'Dine in or take away?',
+        'แตะเพื่อสั่งอาหาร': 'Tap to order',
 
         /* ── เมนู ── */
         'เลือกเมนูที่ต้องการ': 'Choose your dishes',
@@ -2490,7 +2521,6 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
 
         /* ── ตะกร้า ── */
         'ล้างตะกร้าทั้งหมด': 'Clear whole order',
-        'ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)': 'Total (VAT included)',
         'สั่งเพิ่ม': 'Add more',
         'แก้ไข': 'Edit',
         'ตะกร้าว่างแล้ว': 'Your order is now empty',
@@ -2523,9 +2553,19 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'แตะบัตรที่เครื่องข้างจอ': 'Tap on the terminal beside the screen',
         'QR พร้อมเพย์ (ร้าน)': 'PromptPay QR (shop)',
         'สแกนจ่ายด้วยมือถือ': 'Scan with your phone',
+        'เลือกวิธีชำระ': 'Choose payment',
+        'สแกนจ่ายด้วยมือถือ แล้วยื่นสลิปที่กล้อง': 'Scan with your phone, then show the slip to the camera',
         'เงินสด': 'Cash',
         'ชำระที่เคาน์เตอร์': 'Pay at the counter',
-        'เลือกวิธีชำระเงิน': 'How would you like to pay?',
+        'หมายเลขของคุณ': 'Your number',
+        'ชำระเงินแล้ว': 'Payment received',
+        'ออเดอร์เข้าครัวแล้ว รออาหารมาเสิร์ฟ': 'Your order is in the kitchen. We will bring it to you',
+        'ออเดอร์เข้าครัวแล้ว รอเรียกหมายเลขที่จอ แล้วรับอาหารที่เคาน์เตอร์': 'Your order is in the kitchen. Watch the screen for your number, then collect at the counter',
+        'กำลังตรวจสลิป…': 'Checking your slip…',
+        'กรุณารอสักครู่ ระบบกำลังตรวจยอดเงินและเวลาโอน': 'Please wait while we check the amount and transfer time',
+        'แจ้งหมายเลขนี้กับแคชเชียร์ ชำระแล้วออเดอร์เข้าครัวทันที': 'Give this number to the cashier. Your order goes to the kitchen once you pay',
+        'รอพนักงานตรวจสอบ': 'Waiting for staff to check',
+        'รอตรวจสลิป': 'Checking your slip',
         'ยอดที่ต้องชำระ': 'Amount due',
         'ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน': 'No payment method is available right now — please ask our staff',
 
@@ -2540,7 +2580,9 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'ยังไม่เปิดรับออเดอร์': 'Not taking orders yet',
         'เลือกตัวเลือก': 'Choose options',
         'ยังไม่ได้เลือก': 'Please choose',
-        'แตะเมนูที่ชอบเพื่อเพิ่มลงตะกร้า': 'Tap an item to add it to your cart',
+        'ตะกร้า': 'Cart',
+        'รวมทั้งหมด': 'Total',
+        'แตะรายการเพื่อแก้ไขหรือลบ': 'Tap an item to edit or remove it',
         'แสดง QR ไม่ได้ — กรุณาแจ้งพนักงาน': 'Cannot show the QR — please ask our staff',
         'สแกนเพื่อชำระเงิน': 'Scan to pay',
         'ระบบยืนยันเอง ไม่ต้องยกสลิป': 'Confirmed automatically — no slip needed',
@@ -2565,15 +2607,12 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'เสร็จสิ้น': 'Done',
 
         /* ── QR ร้าน + กล้องตรวจสลิป ── */
-        'โอนแล้ว ยกสลิปแบบนี้': 'Paid? Hold your slip like this',
-        'หันจอสลิปเข้ากล้อง': 'Face the slip to the camera',
-        'ห่างราว 1 คืบ': 'About a hand\'s length away',
-        'ให้เห็น QR มุมสลิป': 'Keep the slip\'s QR visible',
-        'ยกสลิปตรงนี้': 'Hold your slip here',
+        'พร้อมเพย์ของร้าน': 'Shop PromptPay',
+        'โอนแล้ว ยกสลิปให้กล้องใต้จออ่าน': 'Paid? Show your slip to the camera below the screen',
+        'ระบบตรวจยอดเงิน เวลาโอน และเลขอ้างอิงซ้ำ': 'We check the amount, transfer time and duplicate references',
         'กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน': 'The slip camera works when connected to the shop server',
         'กำลังเปิดกล้อง…': 'Starting camera…',
         'ถ่ายใหม่': 'Retake',
-        'ถ่ายภาพ': 'Take photo',
         'ออเดอร์ {no}': 'Order {no}',
         'QR จำลองสำหรับเดโม': 'Demo QR',
         'เหลือเวลา {sec} วินาที': '{sec} seconds left',
@@ -2588,6 +2627,13 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ': 'We could not read the slip — move it inside the frame',
         'อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด': 'We cannot read the amount — hold your phone still with the amount in view',
         'ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย': 'We cannot see the date — show the top of the slip too',
+        'ไม่เห็นชื่อผู้รับเงิน ระวังนิ้วหรือแสงสะท้อนบังกลางสลิป': 'We cannot see the receiver name — keep fingers and glare off the middle of the slip',
+        'QR นี้ไม่ใช่สลิป — เปิดหน้าสลิปหลังโอนสำเร็จ': 'This QR is not a slip — open the slip shown after your transfer',
+        'มีแสงสะท้อน เอียงมือถือเล็กน้อย': 'There is glare — tilt your phone a little',
+        'ภาพยังไม่ชัด ถือนิ่ง ๆ ห่างกล้องราว 1 คืบ': 'The image is blurry — hold still, a hand span from the camera',
+        'สลิปไม่ตรงกับออเดอร์': 'This slip does not match your order',
+        'ภาพสลิปยังอ่านไม่ครบ': 'We could not read the whole slip',
+        'ภาพสลิปที่ถ่ายได้': 'Photo of your slip',
         'ลองได้อีก {n} ครั้ง': { one: '{n} try left', other: '{n} tries left' },
         'ส่งสลิปไม่สำเร็จ': 'Could not send the slip',
         'กำลังยืนยันการชำระ…': 'Confirming payment…',
@@ -2606,13 +2652,8 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'แก้รายการไม่ได้ กรุณาแจ้งพนักงาน': 'Cannot edit — please call our staff',
 
         /* ── จบ ── */
-        'กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์': 'Please pay ฿{amt} at the counter',
-        'ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข': 'Sent to the kitchen — please wait for your number',
         'หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์': 'If you have already paid, please tell our staff at the counter',
         'พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย': 'Our staff are checking your slip — please wait for your number',
-        'รับออเดอร์เรียบร้อย': 'Order received',
-        'หมายเลขออเดอร์ของคุณ': 'Your order number',
-        'กลับหน้าแรกใน {sec} วินาที': 'Back to start in {sec} seconds',
 
         /* ── แผงสั่งอาหาร (มือถือลูกค้า / แท็บเล็ตโต๊ะ) ── */
         'ส่งรายการ': 'Send order',
@@ -2705,13 +2746,13 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
 
     const CUES = [
         /* ── คีออสก์ — ตามลำดับที่ลูกค้าเจอ ── */
-        { id: 'welcome', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านให้ลูกค้าเลือกกินที่ร้าน/กลับบ้าน)',
+        { id: 'welcome', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านให้ลูกค้าเลือกทานที่ร้าน/กลับบ้าน)',
           th: 'ยินดีต้อนรับครับ เลือกทานที่ร้าน หรือสั่งกลับบ้านได้เลยครับ',
           en: 'Welcome! Please choose dine in or take away.' },
         { id: 'welcome_menu', where: 'KIOSK', when: 'แตะจอเริ่มสั่ง (ร้านรับแบบเดียว ข้ามไปเมนูเลย)',
           th: 'ยินดีต้อนรับครับ เลือกเมนูที่ต้องการได้เลยครับ',
           en: 'Welcome! Please choose from our menu.' },
-        { id: 'menu', where: 'KIOSK', when: 'เข้าหน้าเมนูหลังเลือกกินที่ร้าน/กลับบ้าน',
+        { id: 'menu', where: 'KIOSK', when: 'เข้าหน้าเมนูหลังเลือกทานที่ร้าน/กลับบ้าน',
           th: 'เลือกเมนูที่ต้องการ แล้วกดชำระเงินเมื่อพร้อมครับ',
           en: 'Choose your dishes, then tap Pay when you are ready.' },
         { id: 'cart', where: 'KIOSK', when: 'เปิดหน้าตะกร้า',
@@ -3359,7 +3400,7 @@ const CFApp = {
     /**
      * ป้ายรูปแบบการรับสินค้า
      * ครัวต้องเห็นตั้งแต่แรกว่าจะใส่แก้วหรือใส่ถุง — เห็นตอนทำเสร็จแล้วสายเกินไป
-     * ใช้สีเหลืองกับ "กลับบ้าน" เพราะเป็นกรณีที่ต้องทำอะไรเพิ่ม ส่วนกินที่ร้านเป็นค่าปกติ
+     * ใช้สีเหลืองกับ "กลับบ้าน" เพราะเป็นกรณีที่ต้องทำอะไรเพิ่ม ส่วนทานที่ร้านเป็นค่าปกติ
      */
     diningChip(v) {
         const d = (typeof CF_DINING !== 'undefined' && CF_DINING[v]) || null;
@@ -4520,7 +4561,7 @@ const CFKioskArt = {
     <path d="M44 104h32" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
   </symbol>
 
-  <!-- กินที่ร้าน: จาน + ส้อม + มีด -->
+  <!-- ทานที่ร้าน: จาน + ส้อม + มีด -->
   <symbol id="cfa-dinein" viewBox="0 0 120 120">
     <circle cx="60" cy="60" r="30" fill="var(--art-a)"/>
     <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="4"/>
@@ -4759,10 +4800,11 @@ const CFKiosk = {
     modLabel(m) { const o = CFStore.byId('modifierOptions', m.optionId); return o ? this.nm(o) : m.label; },
     setLang(l) { this.state.lang = l === 'en' ? 'en' : 'th'; this.render(); },
     toggleLang() { this.setLang(this.lang() === 'en' ? 'th' : 'en'); },
-    langBtnHtml(cls) {
-        return `<button class="cfk-lang ${cls || ''}" onclick="event.stopPropagation();CFKiosk.toggleLang()"
-                    aria-label="เปลี่ยนภาษา / Change language">${CFKioskArt.icon('globe')}
-                    <span>${this.lang() === 'en' ? 'ภาษาไทย' : 'English'}</span></button>`;
+    /** ปุ่ม TH | EN — ชุดเดียวกันทุกหน้า */
+    langBtnHtml() {
+        const seg = (l, label, name) => `<button class="${this.lang() === l ? 'active' : ''}" aria-pressed="${this.lang() === l}"
+                    aria-label="${name}" onclick="event.stopPropagation();CFKiosk.setLang('${l}')">${label}</button>`;
+        return `<div class="cfk-lang" role="group" aria-label="เปลี่ยนภาษา / Change language">${seg('th', 'TH', 'ภาษาไทย')}${seg('en', 'EN', 'English')}</div>`;
     },
 
     /* ── เสียงบอกขั้นตอน (P5) — บทพูดอยู่ใน shared/rf-voice-cues.js ตัวเล่นคือ rf-voice.js ── */
@@ -5075,30 +5117,40 @@ const CFKiosk = {
     /* ══════════════════════════════════════════════════════
        หน้า 1 — ATTRACT
        ══════════════════════════════════════════════════════ */
-    screen_attract() {
+    /** แถบหัวแบบโลโก้ + TH | EN — หน้าแรกกับหน้าเลือกรูปแบบการรับ */
+    /** แถบหัวโลโก้ร้าน · o.mode = ชิปทานที่ร้าน/กลับบ้าน */
+    brandTopHtml(o = {}) {
         const e = CFApp.esc, s = CFStore.settings();
-        const picks = CFStore.where('products', (p) => p.active && !p.soldOut && p.recommended).slice(0, 6);
-        const tiles = picks.concat(picks)   // ต่อสองชุดให้ marquee วนไม่มีรอยต่อ
-            .map((p) => `<div class="cfk-attract-tile">${CFKioskArt.tile(p, CFApp.serveTypesOf(p)[0])}</div>`)
-            .join('');
-
         return `
-        <button class="cfk-attract" onclick="CFKiosk.start()">
-            <div class="cfk-attract-mid">
-                <span class="cfk-attract-hero" aria-hidden="true"></span>
-                <div class="cfk-attract-logo">
-                    <img src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="${e(s.shopName)}"
-                         onerror="this.parentNode.classList.add('is-nologo')">
-                    <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
-                </div>
-                <div class="cfk-attract-sub">${this.t('สั่งด้วยตนเอง · Self Order')}</div>
-                ${this.shopClosed()
-                    ? `<div class="cfk-attract-cta cfk-attract-closed">${this.t('ยังไม่เปิดรับออเดอร์')}</div>`
-                    : `<div class="cfk-attract-cta">${this.t('แตะเพื่อเริ่มสั่ง')}</div>`}
+        <header class="cfk-attract-top">
+            <div class="cfk-attract-logo">
+                <img src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="${e(s.shopName)}"
+                     onerror="this.parentNode.classList.add('is-nologo')">
+                <span class="cfk-attract-logo-text">${e(s.shopName)}</span>
             </div>
-            <div class="cfk-attract-band"><div class="cfk-attract-row">${tiles}</div></div>
-        </button>
-        ${this.langBtnHtml('is-float')}`;
+            <div class="cfk-attract-right">
+                ${o.mode && this.state.dining ? this.modeChipHtml() : ''}
+                ${this.langBtnHtml()}
+            </div>
+        </header>`;
+    },
+
+    screen_attract() {
+        const t = CFKioskArt.TINT.sukisoup || ['var(--primary-bg)', 'var(--primary-bg)', '#C8452B'];
+
+        // แถบบนอยู่นอกปุ่มใหญ่ — ปุ่มซ้อนปุ่มใน HTML ไม่ได้ และแตะเลือกภาษาต้องไม่เริ่มสั่ง
+        return `
+        <div class="cfk-attract">
+            ${this.brandTopHtml()}
+            <button class="cfk-attract-mid" onclick="CFKiosk.start()">
+                <span class="cfk-attract-art" style="--art-a:${t[2]}" aria-hidden="true">
+                    <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-sukisoup"/></svg></span>
+                <span class="cfk-attract-title">${this.t('สั่งเอง จ่ายเอง')}<br>${this.t('ไม่ต้องต่อคิวสั่ง')}</span>
+                ${this.shopClosed()
+                    ? `<span class="cfk-attract-cta cfk-attract-closed">${this.t('ยังไม่เปิดรับออเดอร์')}</span>`
+                    : `<span class="cfk-attract-cta">${this.t('แตะเพื่อสั่งอาหาร')}</span>`}
+            </button>
+        </div>`;
     },
 
     /** ยังไม่เปิดรอบ = ไม่รับออเดอร์ · ตอนออฟไลน์ไม่รู้สถานะรอบ ให้สั่งได้ แล้วเซิร์ฟเวอร์ตัดสินตอนส่ง */
@@ -5119,7 +5171,7 @@ const CFKiosk = {
     },
 
     /* ══════════════════════════════════════════════════════
-       หน้า 2 — กินที่ร้าน / กลับบ้าน
+       หน้า 2 — ทานที่ร้าน / กลับบ้าน
        ══════════════════════════════════════════════════════ */
     screen_dining() {
         const e = CFApp.esc;
@@ -5132,12 +5184,16 @@ const CFKiosk = {
                     <svg class="cfk-art" viewBox="0 0 120 120"><use href="#cfa-${d.art}"/></svg><img class="cfk-img"
                         src="img/menu/${d.art}.jpg" alt="" decoding="async"
                         onerror="this.closest('.cfk-media').classList.add('is-broken')"></span>
-                <b>${e(this.lang() === 'en' ? d.en : d.label)}</b><small>${e(this.lang() === 'en' ? d.label : d.en)}</small>
+                <b>${e(this.lang() === 'en' ? d.en : d.label)}</b>
             </button>`;
         };
         return `
-        ${this.topHtml({ title: this.t('เลือกรูปแบบการรับ'), sub: this.t('เลือกก่อนเริ่มสั่งอาหาร'), back: 'attract' })}
-        <div class="cfk-choices">${choice('DINE_IN')}${choice('TAKE_AWAY')}</div>`;
+        ${this.brandTopHtml()}
+        <div class="cfk-dining">
+            <button class="cfk-dining-back" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+            <h2 class="cfk-dining-title">${this.t('ทานที่ร้าน หรือ สั่งกลับบ้าน?')}</h2>
+            <div class="cfk-dining-two">${choice('DINE_IN')}${choice('TAKE_AWAY')}</div>
+        </div>`;
     },
 
     setDining(v) { this.state.dining = v; this.go('menu'); },
@@ -5188,12 +5244,20 @@ const CFKiosk = {
         const catsHtml = cats.map((c) => this.catHtml(c)).join('');
 
         return `
-        ${this.topHtml({ title: CFStore.settings().shopName, sub: this.t('เลือกเมนูที่ต้องการ'), back: 'dining', mode: true })}
+        ${this.brandTopHtml({ mode: true })}
         <div class="cfk-menu">
             <div class="cfk-rail">${catsHtml}</div>
             <div class="cfk-gridwrap" id="cfkGrid">${this.gridHtml()}</div>
+            <button class="cfk-menu-back" onclick="CFKiosk.menuBack()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
             ${land ? this.cartPanelHtml() : this.cartBarHtml()}
         </div>`;
+    },
+
+    /** กลับจากเมนู = ขั้นก่อนหน้าเสมอ ไม่ใช่หน้าที่เพิ่งผ่าน (ตะกร้า/ตัวเลือก) · ของในตะกร้ายังอยู่ */
+    menuBack() {
+        const ask = this.diningMode() === 'ASK';
+        this.go(ask ? 'dining' : 'attract');
+        this.state.stack = ask ? ['attract'] : [];
     },
 
     catHtml(c) {
@@ -5229,11 +5293,20 @@ const CFKiosk = {
         });
         if (!groups.length) return '<div class="cfk-empty">' + this.t('ยังไม่มีสินค้าในหมวดนี้') + '</div>';
 
+        // หัวข้อกลุ่มมีแต่ภาษาไทย — โหมดอังกฤษใช้ชื่อหมวดแทน (หลายกลุ่ม = ไม่ใส่หัวข้อ)
+        const head = (g) => (this.lang() !== 'en' ? g.name
+            : groups.length === 1 && g.name ? this.nm(CFStore.byId('categories', this.state.cat)) : '');
         return groups.map((g) => `
-            ${g.name ? `<div class="cfk-groupbar">${e(g.name)}</div>` : ''}
+            ${head(g) ? `<div class="cfk-groupbar">${e(head(g))}</div>` : ''}
             <div class="cfk-grid">${g.items.map((p) => this.cardHtml(p)).join('')}</div>
         `).join('');
     },
+
+    /** ราคาบนการ์ดแบบป้ายร้าน: 59.- (มีเศษสตางค์ค่อยแสดงทศนิยม) */
+    priceTag(n) { return Number.isInteger(Number(n)) ? CFApp.int(n) + '.-' : CFApp.money(n); },
+
+    /** ยอดแบบสั้น ฿148 (มีเศษสตางค์ค่อยแสดงทศนิยม) */
+    bahtShort(n) { return '฿' + (Number.isInteger(Number(n)) ? CFApp.int(n) : CFApp.money(n)); },
 
     cardHtml(p) {
         const e = CFApp.esc;
@@ -5248,10 +5321,9 @@ const CFKiosk = {
             ${CFKioskArt.tile(p, serves[0])}
             <span class="cfk-card-body">
                 <span class="cfk-card-name">${e(this.nm(p))}</span>
-                <span class="cfk-card-en">${e(this.nm2(p))}</span>
                 <span class="cfk-card-foot">
+                    <span class="cfk-price">${multi ? '<small>' + this.t('เริ่ม') + ' </small>' : ''}${this.priceTag(CFApp.minPriceOf(p))}</span>
                     <span class="cfk-serves">${pills}</span>
-                    <span class="cfk-price">${multi ? '<small>' + this.t('เริ่ม') + ' </small>' : ''}฿${CFApp.money(CFApp.minPriceOf(p))}</span>
                 </span>
             </span>
         </button>`;
@@ -5260,20 +5332,12 @@ const CFKiosk = {
     /* ── แถบ/แผงตะกร้า — อยู่ที่เดิมเสมอ ไม่เคยหาย ── */
     cartBarHtml() {
         const n = this.cartCount(), t = this.cartTotal();
-        if (!n) {
-            return `<div class="cfk-cartbar is-empty">
-                ${CFKioskArt.icon('cart')}
-                <span>${this.t('แตะเมนูที่ชอบเพื่อเพิ่มลงตะกร้า')}</span>
-            </div>`;
-        }
-        // ซ้าย = ตะกร้า (จำนวน + ยอดรวม แตะดูรายการ) · ขวา = ปุ่มชำระเงิน
+        // ซ้าย = จำนวนในตะกร้า · ขวา = ยอดรวม + ปุ่มดูตะกร้า (ว่างอยู่ = กดไม่ได้)
         return `<div class="cfk-cartbar">
-            <button class="cfk-cartsum" onclick="CFKiosk.go('cart')" aria-label="${this.t('ดูตะกร้า')}">
-                <span class="cfk-cartbtn-n">${CFKioskArt.icon('cart')}<i>${n}</i></span>
-                <span class="cfk-cartsum-txt"><small>${this.t('ยอดรวม')}</small><b>฿${CFApp.money(t)}</b></span>
-            </button>
-            <button class="cfk-btn cfk-btn-primary cfk-cartgo" onclick="CFKiosk.toCheckout()">
-                ${this.t('ชำระเงิน')} ${CFKioskArt.icon('next')}
+            <span class="cfk-cartsum">${CFKioskArt.icon('cart')}<span class="cfk-cartsum-label"><span>${this.t('ตะกร้า')}</span><span>${this.t('{n} รายการ', { n })}</span></span></span>
+            <b class="cfk-cartsum-total">${this.bahtShort(t)}</b>
+            <button class="cfk-cartgo" ${n ? '' : 'disabled'} onclick="CFKiosk.go('cart')">
+                ${this.t('ดูตะกร้า')} ${CFKioskArt.icon('next')}
             </button>
         </div>`;
     },
@@ -5283,7 +5347,7 @@ const CFKiosk = {
         return `<div class="cfk-cartpanel">
             <div class="cfk-cartpanel-head">${this.t('ตะกร้าของคุณ')}${n ? ' · ' + this.t('{n} รายการ', { n }) : ''}</div>
             <div class="cfk-cartpanel-list">
-                ${n ? this.state.cart.map((l) => this.cartLineHtml(l, true)).join('')
+                ${n ? this.state.cart.map((l) => this.cartLineHtml(l)).join('')
                     : '<div class="cfk-empty">' + this.t('ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม') + '</div>'}
             </div>
             <div class="cfk-cartpanel-foot">
@@ -5506,29 +5570,63 @@ const CFKiosk = {
        หน้า 5 — ตะกร้า
        ══════════════════════════════════════════════════════ */
     screen_cart() {
-        const n = this.cartCount();
-        if (!n) return this.screen_menu();
+        if (!this.cartCount()) return this.screen_menu();
+        const open = this.state.cart.some((l) => l.lineId === this.state.openLine);
 
         return `
-        ${this.topHtml({ title: this.t('ตะกร้าของคุณ'), sub: this.t('{n} รายการ', { n }), back: 'menu', mode: true })}
-        <div style="display:grid;grid-template-rows:1fr auto auto;min-height:0">
-            <div style="overflow-y:auto;min-height:0;padding:0 var(--pad)">
-                ${this.state.cart.map((l) => this.cartLineHtml(l)).join('')}
-                <button class="cfk-mini" style="margin:calc(var(--u)*1.6) 0"
-                        onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>
+        ${this.brandTopHtml({ mode: true })}
+        <div class="cfk-cartpage">
+            <div class="cfk-cartpage-head">
+                <button class="cfk-dining-back" onclick="CFKiosk.go('menu')">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+                <h2>${this.t('ตะกร้าของคุณ')}</h2>
+                <p>${this.t('แตะรายการเพื่อแก้ไขหรือลบ')}</p>
             </div>
-            <div class="cfk-total"><span>${this.t('ยอดรวม (รวมภาษีมูลค่าเพิ่มแล้ว)')}</span>
-                 <strong>฿${CFApp.money(this.cartTotal())}</strong></div>
-            <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.go('menu')">${this.t('สั่งเพิ่ม')}</button>
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toCheckout()">
-                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
-                </button>
+            <div class="cfk-cartpage-list" id="cfkCartList">
+                ${this.state.cart.map((l) => this.cartRowHtml(l)).join('')}
+                ${open ? `<button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
+                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>` : ''}
+            </div>
+            <div class="cfk-cartpage-total"><span>${this.t('รวมทั้งหมด')}</span><strong>${this.bahtShort(this.cartTotal())}</strong></div>
+            <div class="cfk-cartpage-act">
+                <button class="cfk-cartmore" onclick="CFKiosk.go('menu')">${this.t('สั่งเพิ่ม')}</button>
+                <button class="cfk-cartpay" onclick="CFKiosk.toCheckout()">${this.t('ชำระเงิน')} ${CFKioskArt.icon('next')}</button>
             </div>
         </div>`;
     },
 
-    cartLineHtml(l, compact) {
+    /** แถวในหน้าตะกร้า — แตะเพื่อเปิดปุ่มจำนวน/แก้ไข/ลบ (เปิดได้ทีละแถว) */
+    cartRowHtml(l) {
+        const e = CFApp.esc;
+        const p = CFStore.byId('products', l.productId);
+        const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
+        const sv = this.serveShort(l.serveType);
+        const on = this.state.openLine === l.lineId;
+        return `<div class="cfk-cartrow ${on ? 'is-open' : ''}">
+            <button class="cfk-cartrow-main" aria-expanded="${on}" onclick="CFKiosk.toggleLine('${l.lineId}')">
+                <span class="cfk-cartrow-name">${l.qty}× ${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
+                <b>${this.bahtShort(this.lineTotal(l))}</b>
+                ${mods ? `<small>${mods}</small>` : ''}
+            </button>
+            ${on ? `<div class="cfk-cartline-act">
+                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
+                    ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
+                <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')} ${this.t('ลบ')}</button>
+            </div>` : ''}
+        </div>`;
+    },
+
+    toggleLine(lineId) {
+        const y = (document.getElementById('cfkCartList') || {}).scrollTop || 0;
+        this.state.openLine = this.state.openLine === lineId ? null : lineId;
+        this.render();
+        const list = document.getElementById('cfkCartList');
+        if (list) list.scrollTop = y;
+        this.bumpIdle();
+    },
+
+    cartLineHtml(l) {
         const e = CFApp.esc;
         const p = CFStore.byId('products', l.productId);
         const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
@@ -5538,13 +5636,6 @@ const CFKiosk = {
             <div class="cfk-cartline-mid">
                 <div class="cfk-cartline-name">${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</div>
                 ${mods ? `<div class="cfk-cartline-mods">${mods}</div>` : ''}
-                ${compact ? '' : `<div class="cfk-cartline-act">
-                    <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)">${CFKioskArt.icon('minus')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)">${CFKioskArt.icon('plus')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
-                        ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
-                    <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')}</button>
-                </div>`}
             </div>
             <div class="cfk-cartline-end">
                 <div class="cfk-cartline-mods">× ${l.qty}</div>
@@ -5738,23 +5829,24 @@ const CFKiosk = {
         setTimeout(() => this.loadMethods(), 0);
         const m = this.payMethods();
         const btn = (fn, icon, title, sub) => `
-                <button class="cfk-bigchoice" onclick="CFKiosk.${fn}">
-                    ${CFKioskArt.icon(icon)}<b>${title}</b><small>${sub}</small>
+                <button class="cfk-paychoice" onclick="CFKiosk.${fn}">
+                    <span class="cfk-paychoice-ic">${CFKioskArt.icon(icon)}</span><b>${title}</b><small>${sub}</small>
                 </button>`;
         const choices = [
             m.beamQr ? btn("submitBeam('QR')", 'qr', this.t('QR พร้อมเพย์'), this.t('สแกนจ่าย ระบบยืนยันเอง')) : '',
             m.boltCard ? btn("submitBeam('TERMINAL')", 'card', this.t('บัตร / e-wallet'), this.t('แตะบัตรที่เครื่องข้างจอ')) : '',
-            m.staticQr ? btn("submit('QR')", 'qr', m.beamQr ? this.t('QR พร้อมเพย์ (ร้าน)') : this.t('QR พร้อมเพย์'), this.t('สแกนจ่ายด้วยมือถือ')) : '',
+            m.staticQr ? btn("submit('QR')", 'qr', this.t('QR พร้อมเพย์ (ร้าน)'),
+                this.useCam() ? this.t('สแกนจ่ายด้วยมือถือ แล้วยื่นสลิปที่กล้อง') : this.t('สแกนจ่ายด้วยมือถือ')) : '',
             m.cash ? btn("submit('CASH')", 'cash', this.t('เงินสด'), this.t('ชำระที่เคาน์เตอร์')) : '',
         ].join('');
         return `
-        ${this.topHtml({ title: this.t('เลือกวิธีชำระเงิน'), back: 'cart', mode: true })}
-        <div style="display:grid;grid-template-rows:auto 1fr;min-height:0">
-            <div class="cfk-paytotal">
-                <span>${this.t('ยอดที่ต้องชำระ')}</span><strong>฿${CFApp.money(this.cartTotal())}</strong>
-            </div>
-            <div class="cfk-choices">${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
-                <span>${this.t('ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน')}</span></div>`}</div>
+        ${this.brandTopHtml({ mode: true })}
+        <div class="cfk-pay">
+            <button class="cfk-dining-back" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
+            <h2>${this.t('เลือกวิธีชำระ')}</h2>
+            <strong class="cfk-pay-total">${this.bahtShort(this.cartTotal())}</strong>
+            ${choices || `<div class="cfk-note">${CFKioskArt.icon('alert')}
+                <span>${this.t('ตอนนี้ไม่มีช่องทางชำระที่ใช้ได้ — กรุณาแจ้งพนักงาน')}</span></div>`}
         </div>`;
     },
 
@@ -6067,6 +6159,19 @@ const CFKiosk = {
     },
 
     /** ม่านบางกันการกดระหว่างรอเซิร์ฟเวอร์ — ลูกค้าต้องเห็นว่าเครื่องกำลังทำงาน */
+    /** ม่านรอระหว่างตรวจสลิป — คลุมใต้แถบหัว กันแตะปุ่มซ้อนตอนเซิร์ฟเวอร์กำลังอ่าน */
+    slipLoading(on) {
+        const old = document.getElementById('cfkChecking');
+        if (old) old.remove();
+        if (!on) return;
+        this.stage.insertAdjacentHTML('beforeend', `
+            <div class="cfk-checking" id="cfkChecking" role="status">
+                <i></i>
+                <b>${this.t('กำลังตรวจสลิป…')}</b>
+                <span>${this.t('กรุณารอสักครู่ ระบบกำลังตรวจยอดเงินและเวลาโอน')}</span>
+            </div>`);
+    },
+
     setBusy(on, text) {
         let el = document.getElementById('cfkBusy');
         if (on) {
@@ -6083,8 +6188,8 @@ const CFKiosk = {
     },
 
     /* ── QR + นับถอยหลัง + กล้องตรวจสลิป (§14, §16, §17) ──
-       หน้าเดียวจบ: [QR | ภาพตัวอย่างวิธียกสลิป] → กล้องจริง + ปุ่มถ่าย/ถ่ายใหม่
-       ระบบยังจับสลิปและตรวจเองอัตโนมัติ (§17) — ปุ่มเป็นทางสำรองเมื่อจับเองไม่ได้ */
+       หน้าเดียวจบ: QR → ยอด/เวลา → การ์ด "ยกสลิปให้กล้อง" → ภาพกล้องจริง
+       ระบบจับสลิปและตรวจเองอัตโนมัติ (§17) จับไม่ได้ให้กด "แจ้งพนักงาน" */
     screen_qr() {
         const o = CFStore.byId('orders', this.state.orderId) || { orderNo: '—', total: 0 };
         const sec = CFStore.settings().qrTimeoutSec || 60;
@@ -6097,68 +6202,45 @@ const CFKiosk = {
             if (cam) this.camStart();
         }, 0);
 
-        // ภาพตัวอย่างวางข้าง QR — ลูกค้าเห็นท่าที่ถูกตั้งแต่ตอนกำลังสแกนจ่าย
         const guide = showCam ? `
-                    <div class="cfk-guide" aria-hidden="true">
-                        <div class="cfk-guide-title">${this.t('โอนแล้ว ยกสลิปแบบนี้')}</div>
-                        <div class="cfk-guide-stage">
-                            <div class="cfk-guide-aim"><i></i><i></i><i></i><i></i></div>
-                            ${CFKioskArt.slipGuide()}
-                        </div>
-                        <div class="cfk-guide-tips">
-                            <span>${this.t('หันจอสลิปเข้ากล้อง')}</span>
-                            <span>${this.t('ห่างราว 1 คืบ')}</span>
-                            <span>${this.t('ให้เห็น QR มุมสลิป')}</span>
-                        </div>
-                    </div>` : '';
+                <div class="cfk-slipcard">
+                    <span class="cfk-slipcard-art" aria-hidden="true">${CFKioskArt.slipGuide()}</span>
+                    <b>${this.t('โอนแล้ว ยกสลิปให้กล้องใต้จออ่าน')}</b>
+                    <small>${this.t('ระบบตรวจยอดเงิน เวลาโอน และเลขอ้างอิงซ้ำ')}</small>
+                </div>` : '';
 
-        // ตัวชี้ลอยพาสายตาลงมาที่กล้อง — ลูกค้าเพิ่งจ่ายเสร็จ มักมองแต่มือถือตัวเอง
-        const pointer = `
-                <div class="cfk-cam-point" aria-hidden="true">
-                    <span>${this.t('ยกสลิปตรงนี้')}</span>
-                    <svg viewBox="0 0 24 24"><path d="M12 4v15M5 12l7 7 7-7" fill="none" stroke="currentColor"
-                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>`;
-
-        const camBox = demo ? `${pointer}
+        const camBox = demo ? `
                 <div class="cfk-cam" data-state="demo">
                     <div class="cfk-cam-msg">${CFKioskArt.icon('camera')}
                         <span>${this.t('กล้องตรวจสลิปใช้ได้เมื่อต่อเซิร์ฟเวอร์ในร้าน')}</span></div>
                 </div>`
-            : cam ? `${pointer}
+            : cam ? `
                 <div class="cfk-cam" id="cfkCam" data-state="starting">
                     <video id="cfkCamVideo" autoplay muted playsinline></video>
                     <img id="cfkCamShot" alt="">
                     <div class="cfk-cam-aim"><i></i><i></i><i></i><i></i></div>
                     <div class="cfk-cam-msg" id="cfkCamMsg">${CFKioskArt.icon('camera')}
                         <span>${this.t('กำลังเปิดกล้อง…')}</span></div>
-                </div>
-                <div class="cfk-cam-btns">
-                    <button class="cfk-btn cfk-btn-ghost" id="cfkCamRetake" disabled
-                            onclick="CFKiosk.camRetake()">${this.t('ถ่ายใหม่')}</button>
-                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" id="cfkCamSnap" disabled
-                            onclick="CFKiosk.camSnap()">${CFKioskArt.icon('camera')} ${this.t('ถ่ายภาพ')}</button>
                 </div>` : '';
 
         return `
-        ${this.topHtml({ title: this.t('สแกนเพื่อชำระเงิน'), sub: this.t('ออเดอร์ {no}', { no: o.orderNo }) })}
+        ${this.brandTopHtml()}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
-            <div class="cfk-center cfk-paygrid ${showCam ? 'has-cam' : ''}">
-                <div class="cfk-payrow">
-                    <div class="cfk-paycol">
-                        <div class="cfk-qr" id="cfkQrBox">
-                            ${CFKioskArt.icon('qr')}
-                            <span>${this.canQr() ? this.t('กำลังสร้าง QR…') : this.t('QR จำลองสำหรับเดโม')}</span>
-                        </div>
-                        <div class="cfk-done-no cfk-payamt">฿${CFApp.money(o.total)}</div>
-                        <div class="cfk-note cfk-note-ok">
-                            ${CFKioskArt.icon('timer')}
-                            <span>${this.t('เหลือเวลา {sec} วินาที', { sec: `<b class="cfk-countdown" id="cfkLeft">${sec}</b>` })}</span>
-                        </div>
+            <div class="cfk-qrpage ${showCam ? 'has-cam' : ''}">
+                <div class="cfk-qrpage-pay">
+                    <h2>${this.t('สแกนจ่ายด้วยแอปธนาคาร')}</h2>
+                    <div class="cfk-qr" id="cfkQrBox">
+                        ${CFKioskArt.icon('qr')}
+                        <span>${this.canQr() ? this.t('กำลังสร้าง QR…') : this.t('QR จำลองสำหรับเดโม')}</span>
                     </div>
-                    ${guide}
+                    <p>${this.t('พร้อมเพย์ของร้าน')} · ${CFApp.esc(CFStore.settings().shopName)} · ${this.t('ออเดอร์ {no}', { no: CFApp.esc(o.orderNo) })}</p>
+                    <strong class="cfk-qrpage-total">${this.bahtShort(o.total)}</strong>
+                    <div class="cfk-note cfk-note-ok">
+                        ${CFKioskArt.icon('timer')}
+                        <span>${this.t('เหลือเวลา {sec} วินาที', { sec: `<b class="cfk-countdown" id="cfkLeft">${sec}</b>` })}</span>
+                    </div>
                 </div>
-                ${showCam ? `<div class="cfk-paycol cfk-camcol">${camBox}</div>` : ''}
+                ${showCam ? `<div class="cfk-qrpage-cam">${guide}${camBox}</div>` : ''}
             </div>
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost ${cam ? 'cfk-btn-grow' : ''}"
@@ -6218,16 +6300,15 @@ const CFKiosk = {
         }, 1000);
     },
 
-    /* ── กล้องตรวจสลิป ─────────────────────────────────────
-       เบราว์เซอร์ทำแค่ "รู้ว่ามีสลิปอยู่หน้ากล้อง" แล้วถ่ายส่งไป
+    /* ── กล้องตรวจสลิป (วิธีสแกนยกมาจาก cafeflow) ──────────
+       เบราว์เซอร์ทำแค่ "รู้ว่ามีสลิปอยู่หน้ากล้อง" แล้วเลือกภาพที่คมที่สุดส่งไป
        การอ่านยอดและตัดสินว่าจ่ายแล้วอยู่ที่เซิร์ฟเวอร์ทั้งหมด —
        ถ้าคีออสก์เป็นคนบอกว่า "ผ่าน" ใครก็ปลอม request ได้
 
-       จับสลิปจาก mini-QR ที่ทุกธนาคารพิมพ์ไว้บนสลิป: เจอ QR ที่ไม่ใช่ของร้าน
-       ติดกัน 2 เฟรม = สลิปนิ่งและคมพอให้ OCR อ่านได้ → ถ่ายภาพเต็มความละเอียด */
-    CAM_SCAN_MS: 280,
-    CAM_HITS: 2,
-    CAM_RETRY_MS: 5000,         // โชว์เหตุผลที่ไม่ผ่านนานพอให้อ่าน แล้วกลับไปจับเอง (กด "ถ่ายใหม่" ข้ามได้)
+       จับสลิปจาก mini-QR ที่ธนาคารพิมพ์ไว้บนสลิป: เจอ QR ของสลิปเมื่อไรจึงถ่าย
+       ไม่มีปุ่มถ่ายเอง — สลิปที่ไม่มี QR ให้ลูกค้ากด "แจ้งพนักงาน" */
+    CAM_SCAN_MS: 200,
+    CAM_DIALOG_MS: 60000,       // กล่องถ่ายใหม่ไม่มีใครแตะ = ลูกค้าเดินไปแล้ว → แจ้งพนักงานเอง
 
     camSet(state, msg, icon) {
         const box = document.getElementById('cfkCam');
@@ -6235,17 +6316,6 @@ const CFKiosk = {
         box.dataset.state = state;
         const m = document.getElementById('cfkCamMsg');
         if (m) m.innerHTML = (icon ? CFKioskArt.icon(icon) : '') + '<span>' + msg + '</span>';
-        // ถ่ายภาพ: ได้เฉพาะตอนกล้องกำลังมองหา · ถ่ายใหม่: หลังตรวจไม่ผ่าน/ส่งไม่สำเร็จ
-        const snap = document.getElementById('cfkCamSnap');
-        const again = document.getElementById('cfkCamRetake');
-        if (snap) snap.disabled = state !== 'scan';
-        if (again) again.disabled = state !== 'fail';
-    },
-
-    /** ถ่ายใหม่ — ไม่ต้องรออ่านเหตุผลจนหมดเวลา กลับไปที่ภาพสดทันที */
-    camRetake() {
-        clearTimeout(this._camRetryT);
-        if (this.state.screen === 'qr' && this._camStream && !this._camBusy) this.camScan();
     },
 
     async camStart() {
@@ -6265,6 +6335,7 @@ const CFKiosk = {
             ]);
             if (token !== this._camToken) { stream.getTracks().forEach((t) => t.stop()); return; }
             this._camStream = stream;
+            this._exp = this.tuneCamera(stream);
             const v = document.getElementById('cfkCamVideo');
             if (!v) { this.camStop(); return; }
             v.srcObject = stream;
@@ -6292,41 +6363,189 @@ const CFKiosk = {
         return this._jsqrP;
     },
 
+    /**
+     * อ่าน QR จากกล้องหนึ่งเฟรม — สลับสองแบบทีละเฟรม
+     *   คู่ = ทั้งภาพย่อกว้าง 800 (มือถือใกล้ QR ใหญ่ อยู่ตรงไหนก็เจอ)
+     *   คี่ = กลางภาพ 60% ความละเอียดเต็ม (QR บนสลิปเล็ก ย่อทั้งภาพแล้วอ่านไม่ออก)
+     */
+    qrFromVideo(video, tick) {
+        const vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !window.jsQR) return { data: null };
+        const c = this._qrCanvas || (this._qrCanvas = document.createElement('canvas'));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const full = tick % 2 === 0 || vw < 1000;
+        if (full) {
+            const s = Math.min(1, 800 / vw);
+            c.width = Math.round(vw * s); c.height = Math.round(vh * s);
+            g.drawImage(video, 0, 0, c.width, c.height);
+        } else {
+            const cw = Math.round(vw * 0.6), ch = Math.round(vh * 0.6);
+            const s = Math.min(1, 1200 / cw);
+            c.width = Math.round(cw * s); c.height = Math.round(ch * s);
+            g.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+        }
+        const img = g.getImageData(0, 0, c.width, c.height);
+        const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+        return { data: code && code.data ? code.data : null, canvas: c, full };
+    },
+
+    /**
+     * ปรับกล้องสำหรับจอมือถือที่ยื่นมาห่างราว 25 ซม. (กล้องไม่รองรับก็ข้ามเงียบ ๆ)
+     * โฟกัสใกล้ + คืนตัวปรับแสง { update(สถิติภาพ) } — วัดเฉพาะกลางภาพ ไม่งั้นผนังร้านสว่าง
+     * ทำให้จอมือถือจ้าจนตัวหนังสือหาย
+     */
+    tuneCamera(stream) {
+        const none = { update() {} };
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track || !track.getCapabilities) return none;
+        const caps = track.getCapabilities();
+        const cur = track.getSettings ? track.getSettings() : {};
+        const apply = (c) => track.applyConstraints({ advanced: [c] }).catch(() => {});
+
+        const focus = caps.focusMode || [];
+        if (focus.includes('continuous')) apply({ focusMode: 'continuous' });
+        else if (focus.includes('manual') && caps.focusDistance) {
+            apply({ focusMode: 'manual',
+                    focusDistance: Math.min(caps.focusDistance.max, Math.max(caps.focusDistance.min, 0.25)) });
+        }
+
+        // ช่องปรับแสงตามที่กล้องมี: ชดเชยแสง → เวลารับแสง → ความสว่าง
+        let ch = null;
+        const ev = caps.exposureCompensation, et = caps.exposureTime, br = caps.brightness;
+        if (ev && ev.min < 0) {
+            const step = ev.step || 0.5;
+            ch = { start: Math.max(ev.min, -1), floor: Math.max(ev.min, -3),
+                   down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ exposureCompensation: v }) };
+        } else if ((caps.exposureMode || []).includes('manual') && et && cur.exposureTime > 0) {
+            const auto = caps.exposureMode.includes('continuous');
+            const start = cur.exposureTime;
+            ch = { start, floor: Math.max(et.min, start / 8),
+                   down: (v) => v * 0.8, up: (v) => (v * 1.25 >= start ? start : v * 1.25),
+                   set: (v) => apply(v >= start && auto ? { exposureMode: 'continuous' }
+                                                       : { exposureMode: 'manual', exposureTime: v }) };
+        } else if (br && typeof cur.brightness === 'number' && br.max > br.min) {
+            const step = Math.max(br.step || 1, (br.max - br.min) / 16);
+            ch = { start: cur.brightness, floor: Math.max(br.min, cur.brightness - (br.max - br.min) / 2),
+                   down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ brightness: v }) };
+        }
+        if (!ch) return none;
+
+        let v = ch.start, lastSeen = 0, lastAdj = 0;
+        const go = (next) => {
+            next = Math.min(ch.start, Math.max(ch.floor, next));
+            if (next !== v) { v = next; ch.set(v); }
+        };
+        if (ev && ev.min < 0) ch.set(v);          // จอมือถือสว่างในตัว เริ่มที่ -1
+        return {
+            update(st) {
+                const now = Date.now();
+                if (!st || st.screen < 0.15) {      // ไม่เห็นมือถือเกิน 5 วิ → กลับค่าเริ่ม
+                    if (lastSeen && now - lastSeen > 5000) { lastSeen = 0; go(ch.start); }
+                    return;
+                }
+                lastSeen = now;
+                if (now - lastAdj < 1000) return;
+                if (st.glare > 0.04) { lastAdj = now; go(ch.down(v)); }
+                else if (st.glare < 0.005 && v < ch.start) { lastAdj = now; go(ch.up(v)); }
+            },
+        };
+    },
+
+    /** คุณภาพภาพ: sharp = ความคม · glare = จุดขาวจ้ากลางภาพ · screen = พื้นสว่างกลางภาพ (มีมือถือยกมาไหม) */
+    frameStats(canvas) {
+        const w = 400, h = Math.round(400 * canvas.height / canvas.width);
+        const s = document.createElement('canvas');
+        s.width = w; s.height = h;
+        const x = s.getContext('2d', { willReadFrequently: true });
+        x.drawImage(canvas, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+        let sum = 0, sq = 0, n = 0;
+        for (let y = 1; y < h - 1; y++) {
+            for (let xx = 1; xx < w - 1; xx++) {
+                const i = y * w + xx;
+                const lap = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+                sum += lap; sq += lap * lap; n++;
+            }
+        }
+        const mean = sum / n;
+        let clip = 0, bright = 0, c = 0;
+        for (let y = Math.floor(h / 4); y < Math.floor(h * 3 / 4); y++) {
+            for (let xx = Math.floor(w / 4); xx < Math.floor(w * 3 / 4); xx++) {
+                const v = g[y * w + xx];
+                if (v >= 250) clip++;
+                if (v >= 170) bright++;
+                c++;
+            }
+        }
+        return { sharp: sq / n - mean * mean, glare: clip / c, screen: bright / c };
+    },
+
+    /** บอกลูกค้าทันทีว่าทำไมยังอ่านไม่ได้ — ราววินาทีละครั้ง เป็นแบบเดิมติดกัน 2 ครั้งจึงเปลี่ยนข้อความ */
+    liveHint(canvas) {
+        this._hintTick = (this._hintTick || 0) + 1;
+        if (this._hintTick % 5) return;
+        const st = this.frameStats(canvas);
+        if (this._exp) this._exp.update(st);
+        const kind = st.screen < 0.15 ? null : st.glare > 0.12 ? 'glare' : st.sharp < 40 ? 'blur' : null;
+        if (kind !== this._hintPrev) { this._hintPrev = kind; return; }
+        const text = kind === 'glare' ? this.t('มีแสงสะท้อน เอียงมือถือเล็กน้อย')
+            : kind === 'blur' ? this.t('ภาพยังไม่ชัด ถือนิ่ง ๆ ห่างกล้องราว 1 คืบ')
+            : this.t('วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง');
+        this.camSet('scan', text, kind ? 'alert' : 'camera');
+    },
+
     camScan() {
         clearInterval(this._camT);
-        this._camHits = 0;
+        this._hintPrev = null;
         this.camSet('scan', this.t('วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง'), 'camera');
 
-        const cv = document.createElement('canvas');
-        const g = cv.getContext('2d', { willReadFrequently: true });
+        let tick = 0, lastWrong = 0;
         this._camT = setInterval(() => {
             const v = document.getElementById('cfkCamVideo');
             const box = document.getElementById('cfkCam');
             if (!v || !box) { this.camStop(); return; }
             if (box.dataset.state !== 'scan' || !v.videoWidth) return;
 
-            // ย่อก่อนหา — ความละเอียดเต็มช้าเกินไปสำหรับรอบละ ~300ms
-            const s = Math.min(1, 960 / v.videoWidth);
-            cv.width = Math.round(v.videoWidth * s);
-            cv.height = Math.round(v.videoHeight * s);
-            g.drawImage(v, 0, 0, cv.width, cv.height);
-            const img = g.getImageData(0, 0, cv.width, cv.height);
-            const r = window.jsQR ? jsQR(img.data, cv.width, cv.height,
-                { inversionAttempts: 'dontInvert' }) : null;
-
+            const code = this.qrFromVideo(v, tick++);
             // QR ของร้านเองสะท้อนเข้ากล้องได้ (หรือลูกค้ายกจอ QR ขึ้นมาผิด) — ไม่นับ
-            if (r && r.data && r.data !== this._qrPayload) {
-                this._camHits++;
-                box.classList.add('is-found');
-                if (this._camHits >= this.CAM_HITS) this.camSnap();
-            } else {
-                this._camHits = 0;
-                box.classList.remove('is-found');
+            const data = code.data !== this._qrPayload ? code.data : null;
+            const isSlip = data && (!window.CFSlipRules || CFSlipRules.parseSlipQr(data));
+            box.classList.toggle('is-found', !!isSlip);
+            if (isSlip) { this.camSnap(); return; }
+            if (data) {
+                if (Date.now() - lastWrong > 3000) {
+                    lastWrong = Date.now();
+                    this.camSet('scan', this.t('QR นี้ไม่ใช่สลิป — เปิดหน้าสลิปหลังโอนสำเร็จ'), 'alert');
+                }
+                return;
             }
+            if (code.full && Date.now() - lastWrong > 3000) this.liveHint(code.canvas);
         }, this.CAM_SCAN_MS);
     },
 
-    /** ถ่ายเฟรมเต็มความละเอียดแล้วส่งตรวจ — เรียกจากตัวจับอัตโนมัติ หรือปุ่ม "ถ่ายภาพ" */
+    /**
+     * ตอนอ่าน QR ได้ มือลูกค้ามักยังขยับ — เก็บต่อราว 0.4 วิ แล้วเลือกเฟรมที่คมและแสงสะท้อนน้อยที่สุด
+     */
+    async captureBest(video, ms = 400) {
+        let best = null, bestScore = -1;
+        const until = Date.now() + ms;
+        do {
+            const c = document.createElement('canvas');
+            const scale = Math.min(1, 1600 / video.videoWidth);
+            c.width = Math.round(video.videoWidth * scale);
+            c.height = Math.round(video.videoHeight * scale);
+            c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+            const st = this.frameStats(c);
+            const score = st.sharp * (1 - Math.min(0.8, st.glare * 3));
+            if (score > bestScore) { best = c; bestScore = score; }
+            await new Promise((r) => setTimeout(r, 70));
+        } while (Date.now() < until);
+        return best;
+    },
+
+    /** ถ่ายแล้วส่งตรวจ — เรียกจากตัวจับอัตโนมัติ */
     async camSnap() {
         const v = document.getElementById('cfkCamVideo');
         const box = document.getElementById('cfkCam');
@@ -6335,18 +6554,17 @@ const CFKiosk = {
         clearInterval(this._camT);
         box.classList.remove('is-found');
 
-        const cv = document.createElement('canvas');
-        cv.width = v.videoWidth;
-        cv.height = v.videoHeight;
-        cv.getContext('2d').drawImage(v, 0, 0);
-        const shot = document.getElementById('cfkCamShot');
-        if (shot) shot.src = cv.toDataURL('image/jpeg', 0.6);
-
         // หยุดนับถอยหลังระหว่างตรวจ — ลูกค้าจ่ายแล้วต้องไม่หมดเวลาเพราะรอ OCR
         clearInterval(this._qr);
         this.camSet('checking', this.t('กำลังตรวจสอบการชำระเงิน…'), 'timer');
+        this.slipLoading(true);
 
+        let photo = '';
         try {
+            const cv = await this.captureBest(v);
+            photo = cv.toDataURL('image/jpeg', 0.6);
+            const shot = document.getElementById('cfkCamShot');
+            if (shot) shot.src = photo;
             const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
             const r = await CFApi.upload('/api/orders/' +
                 encodeURIComponent(this.state.orderId) + '/slip', blob, 'slip.jpg');
@@ -6355,43 +6573,93 @@ const CFKiosk = {
             if (r.outcome === 'PAID') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
             if (r.outcome === 'REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
 
-            // RETRY — บอกเหตุผลที่อ่านง่าย แล้วกลับไปจับใหม่เอง
+            // RETRY — โชว์ภาพที่ถ่ายได้กับเหตุผล ลูกค้าเห็นเองว่าเบลอหรือหลุดกรอบตรงไหน
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
                 || (r.checks || []).find((c) => !c.ok);
-            // บอกให้ตรงจุด: ลูกค้าจะได้รู้ว่าต้องขยับมือถืออย่างไร
             const got = r.parsed || {};
-            const why = r.verdict === 'FAIL' && bad ? bad.msg
+            const wrong = r.verdict === 'FAIL' && bad;
+            const why = wrong ? bad.msg
                 : got.amount == null ? this.t('อ่านยอดเงินไม่ออก ถือมือถือนิ่ง ๆ ให้เห็นยอด')
                 : !got.txAt ? this.t('ไม่เห็นวันที่บนสลิป ให้เห็นหัวสลิปด้วย')
+                : got.receiverSeen === false ? this.t('ไม่เห็นชื่อผู้รับเงิน ระวังนิ้วหรือแสงสะท้อนบังกลางสลิป')
                 : this.t('อ่านสลิปไม่ชัด ลองขยับให้ตรงกรอบ');
-            this.camRetry(why + (r.triesLeft ? `<br><small>${this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft })}</small>` : ''));
+            this.slipDialog({
+                tone: wrong ? 'fail' : 'retake',
+                title: wrong ? this.t('สลิปไม่ตรงกับออเดอร์') : this.t('ภาพสลิปยังอ่านไม่ครบ'),
+                why, image: photo,
+                hint: r.triesLeft ? this.t('ลองได้อีก {n} ครั้ง', { n: r.triesLeft }) : '',
+                staffReason: (wrong ? 'สลิปไม่ตรง: ' + bad.msg : 'ภาพสลิปอ่านไม่ครบ ลูกค้าขอให้พนักงานตรวจ'),
+            });
         } catch (err) {
             if (this.state.screen !== 'qr') return;
             const st = err.data && err.data.orderStatus;
             // แคชเชียร์ยืนยันไปก่อนแล้ว (ลูกค้าเดินไปเคาน์เตอร์) — ถือว่าจบ
             if (st === 'PAID' || st === 'SENT_TO_KITCHEN') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
             if (st === 'PAYMENT_REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
-            this.camRetry(CFApp.esc(err.message || this.t('ส่งสลิปไม่สำเร็จ')));
+            this.slipDialog({
+                tone: 'retake', title: this.t('ส่งสลิปไม่สำเร็จ'), why: err.message || '', image: photo,
+                staffReason: 'ส่งสลิปไม่สำเร็จ ลูกค้าขอให้พนักงานตรวจ',
+            });
         } finally {
             this._camBusy = false;
+            this.slipLoading(false);
         }
     },
 
-    camRetry(msgHtml) {
-        this.camSet('fail', msgHtml, 'alert');
+    /**
+     * กล่องกลางจอเมื่อสแกนไม่ผ่าน (ลูกค้าที่ก้มมองมือถือตัวเองไม่เห็นข้อความใต้กล้อง)
+     * ระหว่างเปิดกล่อง กล้องหยุดอ่านและเวลา QR หยุดนับ · มีสองทางเสมอ: ถ่ายใหม่ หรือแจ้งพนักงาน
+     *   tone 'fail' แดง (สลิปไม่ตรง) · 'retake' เหลือง (ภาพไม่ชัด — ลูกค้าไม่ได้ทำผิด)
+     */
+    slipDialog({ tone, title, why, image, hint, staffReason }) {
+        const e = CFApp.esc;
+        this.closeSlipDialog();
+        this.camSet('fail', e(title), 'alert');
         this.cue('slip_retry');
-        if (this._qrLeft > 0) this.startQr(this._qrLeft);
-        clearTimeout(this._camRetryT);
-        this._camRetryT = setTimeout(() => {
-            if (this.state.screen === 'qr' && this._camStream) this.camScan();
-        }, this.CAM_RETRY_MS);
+        this._dlgReason = staffReason;
+        this.stage.insertAdjacentHTML('beforeend', `
+        <div class="cfk-sheet" id="cfkSlipDlg" role="alertdialog" aria-modal="true">
+            <div class="cfk-sheet-box cfk-slipdlg is-${tone}">
+                <div class="cfk-slipdlg-head">${CFKioskArt.icon('alert')}<b>${e(title)}</b></div>
+                ${image ? `<img class="cfk-slipdlg-img" src="${image}" alt="${e(this.t('ภาพสลิปที่ถ่ายได้'))}">` : ''}
+                <div class="cfk-slipdlg-body">
+                    <div class="cfk-slipdlg-why">${e(why)}</div>
+                    ${hint ? `<p>${e(hint)}</p>` : ''}
+                </div>
+                <div class="cfk-actionbar">
+                    <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.slipDialogStaff()">${this.t('แจ้งพนักงาน')}</button>
+                    <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.slipDialogRetry()">
+                        ${CFKioskArt.icon('camera')} ${this.t('ถ่ายใหม่')}</button>
+                </div>
+            </div>
+        </div>`);
+        this._dlgT = setTimeout(() => this.slipDialogStaff(), this.CAM_DIALOG_MS);
+    },
+
+    closeSlipDialog() {
+        clearTimeout(this._dlgT);
+        const d = document.getElementById('cfkSlipDlg');
+        if (d) d.remove();
+    },
+
+    slipDialogRetry() {
+        this.closeSlipDialog();
+        if (this.state.screen !== 'qr') return;
+        this.startQr(Math.max(this._qrLeft || 0, 30));    // เผื่อเวลาให้ยกสลิปใหม่
+        if (this._camStream) this.camScan();
+    },
+
+    slipDialogStaff() {
+        if (!document.getElementById('cfkSlipDlg')) return;
+        this.closeSlipDialog();
+        this.qrTimeout(this._dlgReason);
     },
 
     /** ปิดกล้องจริง ๆ (ไฟกล้องต้องดับ) — ทุกทางที่ออกจากหน้านี้ต้องผ่านที่นี่ */
     camStop() {
         this._camToken = null;
         clearInterval(this._camT);
-        clearTimeout(this._camRetryT);
+        clearTimeout(this._dlgT);
         if (this._camStream) {
             this._camStream.getTracks().forEach((t) => t.stop());
             this._camStream = null;
@@ -6529,28 +6797,29 @@ const CFKiosk = {
             this.opts.onDone(this.state.orderId, kind);
         }
 
-        const banner = {
-            CASH: ['cash', 'cfk-note-warn', this.t('กรุณาชำระเงิน ฿{amt} ที่เคาน์เตอร์', { amt: CFApp.money(o.total) })],
-            PAID: ['chef', 'cfk-note-ok', this.t('ส่งเข้าครัวแล้ว กรุณารอเรียกหมายเลข')],
-            TIMEOUT: ['alert', 'cfk-note-warn', this.t('หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์')],
-            REVIEW: ['timer', 'cfk-note-warn', this.t('พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย')],
+        // [ไอคอน, สีวงกลม, หัวข้อ, สิ่งที่ลูกค้าต้องทำต่อ]
+        const [icon, tone, title, text] = {
+            CASH: ['cash', 'ok', this.t('ชำระที่เคาน์เตอร์'), this.t('แจ้งหมายเลขนี้กับแคชเชียร์ ชำระแล้วออเดอร์เข้าครัวทันที')],
+            PAID: ['check', 'ok', this.t('ชำระเงินแล้ว'), this.state.tableLabel     // มีเลขโต๊ะ/ป้าย = พนักงานยกไปเสิร์ฟ
+                ? this.t('ออเดอร์เข้าครัวแล้ว รออาหารมาเสิร์ฟ')
+                : this.t('ออเดอร์เข้าครัวแล้ว รอเรียกหมายเลขที่จอ แล้วรับอาหารที่เคาน์เตอร์')],
+            TIMEOUT: ['alert', 'warn', this.t('รอพนักงานตรวจสอบ'), this.t('หากท่านชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์')],
+            REVIEW: ['timer', 'warn', this.t('รอตรวจสลิป'), this.t('พนักงานกำลังตรวจสอบสลิป — รอเรียกหมายเลขได้เลย')],
         }[kind];
 
         return `
-        <div class="cfk-top"><div class="cfk-top-title"><b>${this.t('รับออเดอร์เรียบร้อย')}</b>
-            <span>${e(this.diningLabel())}</span></div></div>
+        ${this.brandTopHtml()}
         <div style="display:grid;grid-template-rows:1fr auto;min-height:0">
-            <div class="cfk-center">
-                <div class="cfk-done-ico ${kind === 'TIMEOUT' || kind === 'REVIEW' ? 'warn' : 'ok'}">
-                    ${CFKioskArt.icon(kind === 'TIMEOUT' ? 'alert' : kind === 'REVIEW' ? 'timer' : 'check')}
-                </div>
-                <div class="cfk-done-label">${this.t('หมายเลขออเดอร์ของคุณ')}</div>
+            <div class="cfk-center cfk-donepage">
+                <div class="cfk-done-ico ${tone}">${CFKioskArt.icon(icon)}</div>
+                <h2>${title}</h2>
+                <div class="cfk-done-label">${this.t('หมายเลขของคุณ')}</div>
                 <div class="cfk-done-no">${e(o.orderNo)}</div>
-                <div class="cfk-note ${banner[1]}">${CFKioskArt.icon(banner[0])}<span>${banner[2]}</span></div>
-                <div class="cfk-done-timer">${this.t('กลับหน้าแรกใน {sec} วินาที', { sec: `<b id="cfkDoneLeft">${sec}</b>` })}</div>
+                <p>${text}</p>
+                ${kind === 'CASH' ? `<p class="cfk-donepage-amt">${this.t('ยอดที่ต้องชำระ')} <b>${this.bahtShort(o.total)}</b></p>` : ''}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')}</button>
+                <button class="cfk-btn cfk-btn-ghost cfk-btn-grow" onclick="CFKiosk.reset()">${this.t('เสร็จสิ้น')} (<b id="cfkDoneLeft">${sec}</b>)</button>
             </div>
         </div>`;
     },

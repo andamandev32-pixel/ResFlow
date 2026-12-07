@@ -325,7 +325,7 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
         .toLocaleDateString('th-TH', { dateStyle: 'medium' }), { size: 20 });
     const dining = pick(order, 'diningOption', 'dining_option');
     const kiosk = pick(order, 'kioskId', 'kiosk_id');
-    s.line((dining === 'TAKE_AWAY' ? 'กลับบ้าน' : 'กินที่ร้าน') +
+    s.line((dining === 'TAKE_AWAY' ? 'กลับบ้าน' : 'ทานที่ร้าน') +
            (kiosk ? ' · ' + kiosk : ''), { size: 20 });
     // โต๊ะ: บิลเปิดโต๊ะพิมพ์ "โต๊ะ A3 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขโต๊ะ/ป้าย พิมพ์ "ส่งที่ 12"
     const table = pick(order, 'tableLabel', 'table_label');
@@ -374,7 +374,7 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     s.row('วันที่', dateTime(pick(order, 'paidAt', 'paid_at', 'createdAt', 'created_at')), { size: base });
     if (cashier) s.row('พนักงาน', cashier, { size: base });
     s.row('รับที่', pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY'
-                    ? 'กลับบ้าน' : 'กินที่ร้าน', { size: base });
+                    ? 'กลับบ้าน' : 'ทานที่ร้าน', { size: base });
     s.rule({ dashed: true });
 
     for (const it of items) {
@@ -444,46 +444,77 @@ function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   บัตรคิวของคีออสก์ — พิมพ์ตอนลูกค้าสั่งเสร็จ (เลขคิว · รายการ · ยอด · วิธีจ่าย)
-   เลขคิวใหญ่ที่สุดในใบ · สถานะการจ่ายเป็นแถบดำ — "ยังไม่ได้จ่าย" ห้ามมองข้าม
+   บัตรคิวของคีออสก์ (ใบรับออเดอร์) — พิมพ์ตอนลูกค้าสั่งเสร็จ
+   เลขคิวใหญ่ที่สุดในใบ · "ยังไม่ได้จ่าย" เป็นแถบดำ ห้ามมองข้าม · จ่ายแล้วบอกวิธีจ่ายใต้ยอดรวม
    ══════════════════════════════════════════════════════════════════ */
-const TICKET_STATUS = {
-    CASH:    ['กรุณาชำระเงินที่เคาน์เตอร์', 'แสดงบัตรนี้กับพนักงาน'],
+const TICKET_UNPAID = {
+    CASH:    ['กรุณาชำระเงินที่เคาน์เตอร์', 'แสดงใบนี้กับพนักงาน'],
     REVIEW:  ['ส่งสลิปแล้ว รอพนักงานตรวจสอบ', 'ตรวจเสร็จแล้วส่งเข้าครัวทันที'],
-    TIMEOUT: ['กรุณาติดต่อพนักงานที่เคาน์เตอร์', 'แสดงบัตรนี้กับพนักงาน'],
-    PAID:    ['ชำระเงินแล้ว', 'รอเรียกหมายเลขที่จอ'],
+    TIMEOUT: ['กรุณาติดต่อพนักงานที่เคาน์เตอร์', 'แสดงใบนี้กับพนักงาน'],
 };
 
-function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy, logo }) {
+/** "ชำระแล้ว · QR ร้าน · ตรวจสลิปแล้ว" — บอกเฉพาะที่รู้จากการรับเงินจริง */
+function paidText(p) {
+    if (!p) return 'ชำระแล้ว';
+    const how = p.method === 'CASH' ? 'เงินสด'
+        : p.method === 'QR' ? (p.provider ? 'QR พร้อมเพย์' : 'QR ร้าน')
+        : p.method === 'CARD' ? 'บัตร' : null;
+    const slip = p.method === 'QR' && !p.provider && p.slipChecked ? 'ตรวจสลิปแล้ว' : null;
+    return ['ชำระแล้ว', how, slip].filter(Boolean).join(' · ');
+}
+
+/** ราคาบนใบรับออเดอร์ — บาทถ้วนไม่ต้องมี .00 */
+const shortMoney = (n) => (Number.isInteger(Number(n)) ? Number(n).toLocaleString('th-TH') : money(n));
+
+function kioskTicket({ order, items, branch, kind, width = '80mm', dots, settings, copy, logo, payment }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
     const s = createSheet(W);
-    const title = 32, base = 25, small = 21;
+    const title = 30, base = 25, small = 21;
+    const table = pick(order, 'tableLabel', 'table_label');
+    const dining = pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY' ? 'กลับบ้าน' : 'ทานที่ร้าน';
 
-    s.image(logo);
-    s.wrap((branch && branch.name_th) || '', { size: title, bold: true, align: 'center', lh: 1.3 });
-    s.line(copy ? 'บัตรคิว (สำเนา)' : 'บัตรคิว', { size: base, align: 'center', bold: !!copy });
-    s.rule();
-    s.line('หมายเลขคิว', { size: base, align: 'center' });
-    s.line(pick(order, 'orderNo', 'order_no') || '—', { size: 96, bold: true, align: 'center', lh: 1.12 });
-    s.wrap((pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY' ? 'กลับบ้าน' : 'กินที่ร้าน') +
-           ' · ' + dateTime(pick(order, 'createdAt', 'created_at') || Date.now()),
-           { size: small, align: 'center' });
+    // โลโก้บอกชื่อร้านอยู่แล้ว — พิมพ์ชื่อเป็นตัวหนังสือเฉพาะตอนไม่มีโลโก้
+    if (logo) s.image(logo, { ratio: 0.34 });
+    else s.wrap((branch && branch.name_th) || '', { size: title + 2, bold: true, align: 'center', lh: 1.3 });
+    s.gap(4);
+    s.wrap('ใบรับออเดอร์ · ' + dining, { size: title, bold: true, align: 'center', lh: 1.35 });
+    if (copy) s.line('(สำเนา)', { size: small, bold: true, align: 'center' });
+    if (table) s.line('ส่งที่โต๊ะ ' + table, { size: base, bold: true, align: 'center' });
+    s.rule({ dashed: true });
+    s.line('หมายเลขคิว', { size: small, align: 'center' });
+    s.line(pick(order, 'orderNo', 'order_no') || '—', { size: 104, bold: true, align: 'center', lh: 1.15 });
     s.rule({ dashed: true });
 
     for (const it of items) {
-        const qty = `${it.qty} x `;
+        const qty = `${it.qty}× `;
         s.wrap(qty + (pick(it, 'nameSnapshot', 'name_snapshot') || ''),
-               { size: 26, bold: true, hang: qty, right: money(it.qty * pick(it, 'unitPrice', 'unit_price')), lh: 1.25 });
-        for (const m of it.mods || []) {
-            s.wrap('- ' + (m.label || ''), { size: small, indent: Math.round(26 * 1.2), hang: '- ', lh: 1.3 });
-        }
+               { size: base, hang: qty, right: shortMoney(it.qty * pick(it, 'unitPrice', 'unit_price')), lh: 1.35 });
+        const serve = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' }[pick(it, 'serveType', 'serve_type')];
+        const mods = [serve, ...(it.mods || []).map((m) => m.label)].filter(Boolean);
+        if (mods.length) s.wrap(mods.join(' · '), { size: 20, indent: 30, lh: 1.35 });
+        s.gap(2);
     }
-    s.rule();
-    s.row('ยอดรวม', '฿' + money(order.total), { size: base + 6, bold: true, lh: 1.4 });
-    s.gap(6);
-    const [head, sub] = TICKET_STATUS[kind] || TICKET_STATUS.CASH;
-    s.banner(head, { size: 23 });
-    s.wrap(sub, { size: small, align: 'center' });
+    s.rule({ dashed: true });
+    s.row('รวม', '฿' + shortMoney(order.total), { size: base + 8, bold: true, lh: 1.4 });
+    if (kind === 'PAID') {
+        s.wrap(paidText(payment), { size: small });
+    } else {
+        const [head, sub] = TICKET_UNPAID[kind] || TICKET_UNPAID.CASH;
+        s.gap(4);
+        s.banner(head, { size: 23 });
+        s.wrap(sub, { size: small, align: 'center' });
+    }
+    s.rule({ dashed: true });
+
+    const at = new Date(pick(order, 'createdAt', 'created_at') || Date.now());
+    s.row(at.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
+          at.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.',
+          { size: small });
+    if (kind === 'PAID') {
+        s.gap(6);
+        s.wrap(table ? 'นั่งรอได้เลย พนักงานจะนำอาหารไปเสิร์ฟ' : 'รอเรียกหมายเลขที่จอ แล้วรับที่เคาน์เตอร์',
+               { size: small, align: 'center' });
+    }
     const foot = String((settings && settings.receiptFooter) || '').trim().split(/\r?\n/)[0];
     if (foot) { s.gap(4); s.wrap(foot, { size: small, align: 'center' }); }
     s.gap(4);

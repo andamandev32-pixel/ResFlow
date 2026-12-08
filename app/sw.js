@@ -11,7 +11,7 @@
  * ⚠️ ทำงานเฉพาะ HTTPS/localhost หรือ Chrome ที่เปิดด้วย
  *    --unsafely-treat-insecure-origin-as-secure (ดู ops/README.md)
  */
-const CACHE = 'resflow-kiosk-v3';
+const CACHE = 'resflow-kiosk-v4';
 
 // โครงหน้าคีออสก์ — เก็บตั้งแต่ติดตั้ง เพราะไฟล์ที่โหลดก่อน SW พร้อมจะไม่ผ่าน fetch ด้านล่าง
 const SHELL = [
@@ -24,7 +24,8 @@ const SHELL = [
     'js/rf-kiosk-cache.js', 'js/cf-app.js', 'js/cf-orders.js',
     'js/cf-kiosk-art.js', 'js/cf-kiosk-core.js', 'js/page-kiosk.js',
     '../design-system-2/css/ds-tokens.css', '../design-system-2/css/ds-base.css',
-    'css/ds-cafeflow-theme.css', 'css/cf-kiosk.css', 'css/rf-brand.css',
+    'css/rf-fonts.css', 'css/ds-cafeflow-theme.css', 'css/cf-kiosk.css', 'css/rf-brand.css',
+    'fonts/anuphan-latin-ext.woff2', 'fonts/anuphan-latin.woff2', 'fonts/anuphan-thai.woff2', 'fonts/anuphan-vietnamese.woff2',
     'img/brand/logo.png',
 ];
 

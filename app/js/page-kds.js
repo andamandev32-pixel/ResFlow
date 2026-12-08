@@ -261,6 +261,8 @@ const KdsPage = {
 
     boot() {
         CFApp.boot({ page: 'kds' });
+        // เฉพาะจอที่จับคู่แล้วหรือบัญชีครัว — เหมือนหน้าแคชเชียร์
+        if (CFStore.mode === 'api') CFApi.startHeartbeat('KDS', CFAuth.getRole() === 'KITCHEN' ? 'BAR-KDS' : null);
 
         // เปิดจอครัวมาที่ "ทั้งหมด" เสมอ (ค่าเริ่มต้นของ state) — จะดูสถานีเดียวค่อยกดแท็บเอง
         document.body.classList.toggle('cf-kitchen-mode', this.focusOn());

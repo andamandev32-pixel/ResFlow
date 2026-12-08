@@ -452,6 +452,11 @@ const DashPage = {
         CFApp.closeDrawers();
         const e = CFApp.esc;
         const api = CFStore.mode === 'api';
+        // เครื่องพิมพ์ใช้ที่อยู่ที่ตั้งไว้ · เครื่องอื่นใช้ IP จริงที่เครื่องรายงานเข้ามา
+        const address = (d) => {
+            if (api && d.type === 'PRINTER') return d.conn === 'USB' ? 'USB' : d.printerHost || 'ยังไม่ตั้ง IP';
+            return d.ip || 'ยังไม่เคยเชื่อมต่อ';
+        };
         const rows = CFStore.all('devices').map((d) => {
             const online = d.status === 'ONLINE';
             // จับคู่ได้เฉพาะเครื่องที่รับออเดอร์/แสดงผล — เครื่องพิมพ์ไม่ได้เปิดเบราว์เซอร์
@@ -462,7 +467,7 @@ const DashPage = {
             return `<tr>
                 <td>
                     <div class="td-name">${e(d.name)}</div>
-                    <div class="td-sub">${e(d.id)} · ${e(d.ip)}</div>
+                    <div class="td-sub">${e(d.id)} · ${e(address(d))}</div>
                 </td>
                 <td>${d.assignedStation ? CFApp.stationChip(d.assignedStation) : '<span class="text-muted">—</span>'}</td>
                 <td class="cf-nowrap">${CFApp.time(d.lastSeen)}</td>

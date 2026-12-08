@@ -91,6 +91,7 @@ const KioskBoot = {
     /** เปิดคีออสก์ของจริง พร้อมของที่ต้องใช้ตอนเน็ตหลุด */
     startKiosk(deviceId) {
         RFKioskCache.savePaired(deviceId);
+        CFApi.startHeartbeat('KIOSK', deviceId);
         if (CFStore.db && !CFStore.bootedOffline) RFKioskCache.saveSnapshot(CFStore.db);
         // เมนู/ราคาเปลี่ยนจากหลังบ้าน → จำภาพล่าสุดไว้เปิดตอนออฟไลน์ครั้งหน้า
         CFStore.subscribe((info) => {

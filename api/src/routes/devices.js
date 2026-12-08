@@ -16,6 +16,7 @@
 const crypto = require('crypto');
 const { ApiError } = require('./orders');
 const { publish } = require('./stream');
+const { lanAddresses } = require('./rf-ops');
 
 const COOKIE = 'cf_device';
 const CODE_TTL_MIN = 10;
@@ -42,6 +43,14 @@ async function currentDevice(query, req) {
             AND (paired_at IS NULL OR paired_at > now() - ($2 || ' days')::interval)`,
         [sha(raw), String(TOKEN_DAYS)]);
     return r.rows[0] || null;
+}
+
+/** IP ของเครื่องที่ยิงคำขอ — จอที่เปิดบนเครื่องแม่ข่ายเองมาเป็น 127.0.0.1 ให้ใช้ IP ในวง LAN แทน */
+function clientIp(req) {
+    const ip = (req.ip || '').replace(/^::ffff:/, '');
+    if (ip !== '::1' && !ip.startsWith('127.')) return ip || null;
+    const lan = lanAddresses(0)[0];
+    return lan ? lan.ip : ip;
 }
 
 /** นับครั้งที่กรอกรหัสผิดต่อ IP — กันการไล่เดารหัส 6 หลัก */
@@ -104,11 +113,11 @@ function registerDevices(app, deps) {
         const token = crypto.randomBytes(32).toString('base64url');
         await query(
             `UPDATE device
-                SET pairing_token_hash = $2, paired_at = now(), paired_ip = $3,
+                SET pairing_token_hash = $2, paired_at = now(), paired_ip = $3, ip = $3,
                     pair_code_hash = NULL, pair_code_expires_at = NULL,
                     last_seen_at = now()
               WHERE id = $1`,
-            [dev.id, sha(token), ip || null]);
+            [dev.id, sha(token), clientIp(req)]);
 
         reply.setCookie(COOKIE, token, {
             httpOnly: true, sameSite: 'lax', path: '/',
@@ -144,4 +153,4 @@ function registerDevices(app, deps) {
     }));
 }
 
-module.exports = { registerDevices, currentDevice, COOKIE, sha };
+module.exports = { registerDevices, currentDevice, clientIp, COOKIE, sha };

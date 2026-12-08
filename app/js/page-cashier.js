@@ -547,6 +547,8 @@ const CashierPage = {
 
     boot() {
         CFApp.boot({ page: 'cashier' });
+        // เฉพาะบัญชีประจำจุด — ผู้จัดการเปิดหน้านี้จากเครื่องอื่นต้องไม่ทำให้ IP ของเคาน์เตอร์เปลี่ยน
+        if (CFStore.mode === 'api') CFApi.startHeartbeat('CASHIER', CFAuth.getRole() === 'CASHIER' ? 'CASHIER-01' : null);
 
         // เติมตัวเลือกสถานะในช่องค้นหา
         document.getElementById('searchStatus').innerHTML +=

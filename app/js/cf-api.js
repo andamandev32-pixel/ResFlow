@@ -131,6 +131,20 @@
         },
 
         /**
+         * จอประจำจุดรายงานตัวทุก 20 วิ — เซิร์ฟเวอร์จด IP จริงของเครื่องนี้ไว้ให้หน้า "อุปกรณ์ในเครือข่าย"
+         * จับคู่แล้วใช้รหัสของเครื่อง · ยังไม่จับคู่ใช้ fallbackId (ไม่ส่ง = ไม่รายงาน)
+         */
+        async startHeartbeat(kind, fallbackId) {
+            let me = null;
+            try { me = await request('GET', '/api/devices/me'); } catch { /* ต่อไม่ติด — ใช้ fallback */ }
+            const id = me && me.paired && me.kind === kind ? me.deviceId : fallbackId;
+            if (!id) return;
+            const beat = () => request('POST', '/api/devices/' + encodeURIComponent(id) + '/heartbeat', {}).catch(() => {});
+            beat();
+            setInterval(beat, 20000);
+        },
+
+        /**
          * เปิดสายรับการเปลี่ยนแปลงจากเซิร์ฟเวอร์
          * EventSource จัดการ reconnect + Last-Event-ID ให้เอง เราจึงไม่ต้องเขียน backoff
          * คืนฟังก์ชันสำหรับปิดสาย

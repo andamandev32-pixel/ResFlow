@@ -89,4 +89,4 @@ function registerOps(app, deps) {
     }));
 }
 
-module.exports = { registerOps, webVersion };
+module.exports = { registerOps, webVersion, lanAddresses };

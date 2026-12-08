@@ -152,7 +152,7 @@ app.get('/api/bootstrap', async (req, reply) => {
 app.post('/api/devices/:id/heartbeat', async (req, reply) => {
     // เครื่องรายงานได้เฉพาะตัวเอง และต้องจับคู่แล้ว — ไม่งั้นใครก็ทำให้เครื่อง
     // ที่ปิดอยู่ดูเหมือนออนไลน์ได้ ซึ่งทำให้หน้าภาพรวมโกหก
-    const { currentDevice } = require('./routes/devices');
+    const { currentDevice, clientIp } = require('./routes/devices');
     const dev = await currentDevice(query, req);
     const { currentUser } = require('./routes/auth');
     const user = dev ? null : await currentUser(query, req);
@@ -162,11 +162,15 @@ app.post('/api/devices/:id/heartbeat', async (req, reply) => {
     }
 
     const r = await query(
-        `UPDATE device SET last_seen_at = now(), ip = COALESCE($2::inet, ip)
-          WHERE id = $1 AND branch_id = $3 RETURNING id`,
-        [req.params.id, req.ip && req.ip !== '::1' ? req.ip.replace(/^::ffff:/, '') : null, BRANCH_ID]);
+        `UPDATE device d SET last_seen_at = now(), ip = COALESCE($2::inet, d.ip)
+           FROM (SELECT id, ip, last_seen_at FROM device WHERE id = $1 AND branch_id = $3 FOR UPDATE) old
+          WHERE d.id = old.id
+          RETURNING (d.ip IS DISTINCT FROM old.ip OR old.last_seen_at IS NULL
+                     OR old.last_seen_at < now() - interval '90 seconds') AS changed`,
+        [req.params.id, clientIp(req), BRANCH_ID]);
     if (!r.rows.length) return reply.code(404).send({ error: 'ไม่พบอุปกรณ์นี้' });
-    publish(BRANCH_ID, { entity: 'devices', op: 'update', id: req.params.id });
+    // แจ้งจอเฉพาะตอน IP เปลี่ยนหรือเพิ่งกลับมาออนไลน์ — แจ้งทุกครั้งจะทำให้ทุกจอดึงข้อมูลใหม่ถี่ ๆ
+    if (r.rows[0].changed) publish(BRANCH_ID, { entity: 'devices', op: 'update', id: req.params.id });
     return { ok: true };
 });
 

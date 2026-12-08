@@ -61,14 +61,14 @@ async function seed(c) {
     /* ── อุปกรณ์ ── */
     for (const d of db.devices) {
         await c.query(
-            `INSERT INTO device (id, branch_id, kind, name_th, ip, assigned_station,
+            `INSERT INTO device (id, branch_id, kind, name_th, assigned_station,
                                  assigned_cashier, paper_width, last_seen_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULL)
-             ON CONFLICT (id) DO UPDATE SET name_th = EXCLUDED.name_th, ip = EXCLUDED.ip`,
-            [d.id, branchId, d.type, d.name, d.ip, d.assignedStation, d.assignedCashier,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,NULL)
+             ON CONFLICT (id) DO UPDATE SET name_th = EXCLUDED.name_th`,
+            [d.id, branchId, d.type, d.name, d.assignedStation, d.assignedCashier,
              d.type === 'PRINTER' ? (s.kitchenSlipWidth || '58mm') : '80mm']);
     }
-    // สถานะ ONLINE/OFFLINE ไม่ได้ seed — ของจริงมาจาก heartbeat เท่านั้น
+    // IP (ใน cf-data.js เป็นเลขตัวอย่างของโหมดเดโม) และสถานะ ONLINE/OFFLINE ไม่ได้ seed — ของจริงมาจาก heartbeat เท่านั้น
 
     /* ── หมวด ── */
     for (const cat of db.categories) {

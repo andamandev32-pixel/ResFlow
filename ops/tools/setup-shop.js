@@ -70,11 +70,29 @@ async function waitFor(check, seconds, every = 3000) {
 
 /* ── ขั้นตอน ─────────────────────────────────────────────────────── */
 
-function stepEnv() {
+/** รหัสสาขาต้องรู้ก่อน seed — ฐานผูกกับสาขาตั้งแต่ตอนนั้น แก้ .env ทีหลังแล้วเซิร์ฟเวอร์จะไม่ขึ้น */
+async function askBranchCode() {
+    if (!process.stdin.isTTY) return 'MAIN';
+    const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
+    const ask = () => new Promise((r) => rl.question('  รหัสสาขา (อังกฤษ/ตัวเลข 2-8 ตัว · Enter = MAIN): ', r));
+    try {
+        for (;;) {
+            const code = (await ask()).trim().toUpperCase() || 'MAIN';
+            if (/^[A-Z0-9]{2,8}$/.test(code)) return code;
+            console.log('  ใช้ได้เฉพาะ A-Z และ 0-9 ยาว 2-8 ตัว');
+        }
+    } finally {
+        rl.close();
+    }
+}
+
+async function stepEnv() {
     const env = path.join(ROOT, '.env');
     if (fs.existsSync(env)) return skip('.env');
-    doing('สร้าง .env จาก .env.example');
-    fs.copyFileSync(path.join(ROOT, '.env.example'), env);
+    const code = await askBranchCode();
+    doing(`สร้าง .env จาก .env.example (สาขา ${code})`);
+    const text = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
+    fs.writeFileSync(env, text.replace(/^RF_BRANCH_CODE=.*$/m, `RF_BRANCH_CODE=${code}`));
 }
 
 /**
@@ -175,16 +193,62 @@ async function stepSeed() {
 function stepOcr() {
     const dir = path.join(ROOT, 'ocr-svc');
     const py = path.join(dir, '.venv', 'Scripts', 'python.exe');
-    const installed = () => fs.existsSync(py) && run(py, ['-c', 'import paddleocr'], { cwd: dir }).code === 0;
-    if (installed()) { skip('ตัวอ่านสลิป', 'ติดตั้งแล้ว'); return { ready: true, isNew: false }; }
-    doing('ติดตั้งตัวอ่านสลิป (โหลดราว 900 MB · 10–30 นาที อย่าปิดหน้าต่าง · ต้องมี Python 3.11)');
-    // path เต็มเสมอ — เครื่องที่ตั้ง NoDefaultCurrentDirectoryInExePath ไว้ cmd ไม่รันไฟล์ในโฟลเดอร์ปัจจุบันจากชื่อเปล่า ๆ
-    // stdin ว่าง → คำสั่ง pause ในไฟล์ .bat ผ่านเองไม่ค้าง
-    if (run('cmd.exe', ['/c', path.join(dir, 'setup.bat')], { cwd: dir, inherit: true }).code !== 0) {
-        log('  ⚠ ติดตั้งตัวอ่านสลิปไม่สำเร็จ — ร้านขายได้ แต่สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น · กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่');
-        return { ready: false, isNew: false };
+    const pyOv = path.join(dir, '.venv-ov', 'Scripts', 'python.exe');
+    const paddleOk = () => fs.existsSync(py) && ok(py, ['-c', 'import paddleocr'], { cwd: dir });
+    const ovOk = () => fs.existsSync(pyOv) && ok(pyOv, ['-c', 'import openvino, rapidocr'], { cwd: dir });
+    const had = ovOk();
+    // stdin = nul → คำสั่ง pause ในไฟล์ .bat ผ่านเองไม่ค้าง
+    if (!paddleOk()) {
+        doing('ติดตั้งตัวอ่านสลิป (โหลดราว 1.1 GB · 10–30 นาที อย่าปิดหน้าต่าง)');
+        // path เต็มเสมอ — เครื่องที่ตั้ง NoDefaultCurrentDirectoryInExePath ไว้ cmd ไม่รันไฟล์ในโฟลเดอร์ปัจจุบันจากชื่อเปล่า ๆ
+        if (run('cmd.exe', ['/c', path.join(dir, 'setup.bat')], { cwd: dir, inherit: true }).code !== 0) {
+            log('  ⚠ ติดตั้งตัวอ่านสลิปไม่สำเร็จ — ร้านขายได้ แต่สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น · กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่');
+            return { paddle: false, ov: ovOk(), ovNew: false };
+        }
+    } else if (had) {
+        skip('ตัวอ่านสลิป', 'มีทั้งตัวปกติและตัวเร็ว (OpenVINO)');
+        return { paddle: true, ov: true, ovNew: false };
+    } else {
+        doing('ติดตั้งตัวอ่านสลิปแบบเร็ว (OpenVINO · โหลดราว 200 MB)');
+        run('cmd.exe', ['/c', path.join(dir, 'setup-openvino.bat'), '--no-pause'], { cwd: dir, inherit: true });
     }
-    return { ready: true, isNew: true };
+    const ov = ovOk();
+    if (!ov) log('  ⚠ ตัวอ่านสลิปแบบเร็ว (OpenVINO) ติดตั้งไม่สำเร็จ — ใช้ตัวปกติไปก่อน (ช้ากว่า ~3 เท่า) · กดไฟล์ติดตั้งอีกครั้งตอนเน็ตดี');
+    return { paddle: true, ov, ovNew: ov && !had };
+}
+
+/** ตัวอ่านสลิปที่เปิดอยู่ใช้ตัวไหน — openvino | paddleocr | null (ยังไม่ขึ้น) */
+function ocrEngine() {
+    return new Promise((resolve) => {
+        const req = http.get('http://127.0.0.1:5102/health', { timeout: 3000 }, (res) => {
+            let body = '';
+            res.on('data', (c) => { body += c; });
+            res.on('end', () => { try { resolve(JSON.parse(body).engine || null); } catch (e) { resolve(null); } });
+        });
+        req.on('error', () => resolve(null));
+        req.on('timeout', () => { req.destroy(); resolve(null); });
+    });
+}
+
+/** ตัวอ่านสำรองในตัว API (Tesseract) — โหลดไฟล์ภาษาครั้งเดียวตอนมีเน็ต · ล้มแล้วแค่เตือน */
+function stepTessdata() {
+    doing('โหลดไฟล์ภาษาของตัวอ่านสลิปสำรอง');
+    if (run(process.execPath, ['src/db/fetch-tessdata.js'], { cwd: API, inherit: true }).code !== 0) {
+        log('  ⚠ โหลดไม่สำเร็จ — กดไฟล์ติดตั้งอีกครั้งตอนเน็ตดี');
+    }
+}
+
+/** ตัวอ่านสลิปที่เปิดอยู่ใช้ตัวไหน — openvino | paddleocr | null (ยังไม่ขึ้น) */
+function ocrEngine() {
+    return new Promise((resolve) => {
+        const req = http.get('http://127.0.0.1:5102/health', { timeout: 3000 }, (res) => {
+            let body = '';
+            res.on('data', (c) => { body += c; });
+            res.on('end', () => { try { resolve(JSON.parse(body).engine || null); } catch (e) { resolve(null); } });
+        });
+        req.on('error', () => resolve(null));
+        req.on('timeout', () => { req.destroy(); resolve(null); });
+    });
 }
 
 function stepAutostart() {
@@ -208,8 +272,14 @@ function stepFirewall() {
     if (r.code !== 0) log('  ⚠ เปิดไฟร์วอลล์ไม่สำเร็จ (ต้องรันแบบ admin) — ทำเองตาม INSTALL.md ภาคผนวก ก');
 }
 
-async function stepStart() {
+async function stepStart(restartOcr) {
     const health = () => httpOk(`http://127.0.0.1:${API_PORT}/api/health`);
+    if (restartOcr) {
+        // เพิ่งลงตัวเร็ว — ตัวอ่านสลิปที่เปิดค้างอยู่ยังเป็นตัวปกติ ปิดให้ตัวเปิดระบบเลือกใหม่
+        run('powershell', ['-NoProfile', '-Command',
+            'Get-NetTCPConnection -LocalPort 5102 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }']);
+        if (await health()) { run('schtasks', ['/Run', '/TN', 'ResFlow']); return log('  ✓ เปิดตัวอ่านสลิปใหม่ (แบบเร็ว)'); }
+    }
     if (await health()) return skip('เปิดระบบ', 'ทำงานอยู่');
     doing('เปิดระบบ (Docker → ฐานข้อมูล → API) รอสูงสุด 3 นาที');
     run('schtasks', ['/Run', '/TN', 'ResFlow']);
@@ -232,19 +302,23 @@ async function main() {
     log(`══ ตั้งค่าเครื่องหลัก ResFlow ที่ ${ROOT}`);
     if (process.platform !== 'win32') stop('ใช้ได้บน Windows เท่านั้น');
 
-    stepEnv();
+    await stepEnv();
     await stepDocker();
     await stepDatabase();
     stepPackages();
     stepMigrate();
     await stepSeed();
     const ocr = stepOcr();
+    stepTessdata();
     stepAutostart();
     stepNoSleep();
     stepFirewall();
-    await stepStart();
+    await stepStart(ocr.ovNew);
     // ระบบเปิดค้างอยู่ก่อนติดตั้งตัวอ่านสลิป → สั่งตัวเปิดระบบอีกรอบ (เปิดเฉพาะส่วนที่ดับอยู่)
-    if (ocr.isNew) run('schtasks', ['/Run', '/TN', 'ResFlow']);
+    if (ocr.paddle || ocr.ov) run('schtasks', ['/Run', '/TN', 'ResFlow']);
+    // ตัวอ่านสลิปโหลดโมเดลหลัง API — รอดูว่าขึ้นด้วยตัวไหน (ไม่เกิน 2 นาที)
+    let engine = null;
+    if (ocr.paddle || ocr.ov) await waitFor(async () => (engine = await ocrEngine()) !== null, 120);
     spawn('explorer.exe', [`http://localhost:${API_PORT}/app/login.html`], { detached: true, stdio: 'ignore' }).unref();
 
     const ips = lanIps();
@@ -254,7 +328,10 @@ async function main() {
 ════════════════════════════════════════════════════════
   IP เครื่องนี้: ${ips.join(' หรือ ') || '(หาไม่เจอ — พิมพ์ ipconfig)'}
   จออื่นในร้านเปิด: http://${ips[0] || '<IP เครื่องนี้>'}:${API_PORT}/app/login.html
-  ตัวอ่านสลิป: ${ocr.ready ? 'ติดตั้งแล้ว ✓' : '⚠ ยังไม่ได้ติดตั้ง — กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่'}
+  ตัวอ่านสลิป: ${engine === 'openvino' ? 'แบบเร็ว (OpenVINO) ✓'
+    : engine === 'paddleocr' ? 'แบบปกติ — ⚠ ตัวเร็วยังไม่ได้ลง กดไฟล์ติดตั้งอีกครั้งตอนเน็ตดี'
+    : !ocr.paddle ? '⚠ ยังไม่ได้ติดตั้ง — กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่'
+    : '⚠ ยังไม่ขึ้น — รีสตาร์ทเครื่อง 1 ครั้ง ถ้ายังไม่ขึ้นส่ง logs\\ocr.err.log ให้ช่าง'}
 
   ยังต้องทำเอง (ดู INSTALL.md ข้อ 3–6):
    1. ให้ Windows login เอง — Win+R พิมพ์ netplwiz เอาติ๊กออก

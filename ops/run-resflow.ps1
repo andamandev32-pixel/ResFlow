@@ -149,18 +149,33 @@ if ((Test-Path $autoFile) -and (WaitFor { ApiHealthy } 90)) {
 } elseif (Test-Path $autoFile) { Log '!! API ไม่ตอบ /api/health — ไม่ได้เปิดจอ' }
 
 # ── 4. ตัวอ่านสลิป (พอร์ต 5102) — มีเฉพาะเครื่องที่รัน ocr-svc\setup.bat แล้ว ───
-$ocrDir = Join-Path $Root 'ocr-svc'
-$ocrPy = Join-Path $ocrDir '.venv\Scripts\python.exe'
-if (Test-Path $ocrPy) {
+# ตัวรัน: openvino (.venv-ov — เร็วกว่า ~3 เท่า) ถ้าติดตั้งไว้ ไม่งั้น paddle (.venv)
+# บังคับใช้ตัวเดิม: ใส่ RF_OCR_ENGINE=paddle ใน .env · openvino เปิดไม่ขึ้น 2 ครั้ง → สลับเป็น paddle เอง
+$pyPd = Join-Path $Root 'ocr-svc\.venv\Scripts\python.exe'
+$pyOv = Join-Path $Root 'ocr-svc\.venv-ov\Scripts\python.exe'
+$ocrEngine = 'auto'
+$envFile = Join-Path $Root '.env'
+if (Test-Path $envFile) {
+    $m = Select-String -Path $envFile -Pattern '^\s*RF_OCR_ENGINE\s*=\s*(\w+)' | Select-Object -First 1
+    if ($m) { $ocrEngine = $m.Matches[0].Groups[1].Value.ToLower() }
+}
+if (-not (Test-Path $pyPd) -and -not (Test-Path $pyOv)) {
+    Log 'ยังไม่ได้ติดตั้งตัวอ่านสลิป (ocr-svc\setup.bat) — ใช้ตัวอ่านในตัว API'
+} else {
+    $env:PYTHONIOENCODING = 'utf-8'
     Retry 'ตัวอ่านสลิป' {
+        param($n)
         if (PortBusy 5102) { return $true }
-        $env:PYTHONIOENCODING = 'utf-8'
-        StartHidden $ocrPy @('server.py') $ocrDir 'ocr'
-        if (WaitFor { PortBusy 5102 } 90) { return $true }
+        $useOv = ($ocrEngine -ne 'paddle') -and (Test-Path $pyOv) -and ($n -le 2 -or -not (Test-Path $pyPd))
+        $env:RF_OCR_ENGINE = $(if ($useOv) { 'openvino' } else { 'paddle' })
+        Log "ตัวอ่านสลิป: $($env:RF_OCR_ENGINE)"
+        StartHidden $(if ($useOv) { $pyOv } else { $pyPd }) @('server.py') (Join-Path $Root 'ocr-svc') 'ocr'
+        # โหลดโมเดลครั้งแรกช้า
+        if (WaitFor { PortBusy 5102 } 120) { return $true }
         Log "!! ตัวอ่านสลิปไม่ขึ้น: $(LastLines 'ocr')"
         return $false
     } 5 | Out-Null
-} else { Log 'ยังไม่ได้ติดตั้งตัวอ่านสลิป (ocr-svc\setup.bat) — ใช้ตัวอ่านในตัว API' }
+}
 
 Log '── เปิดระบบเสร็จ ──'
 $mutex.ReleaseMutex()

@@ -26,9 +26,9 @@ hq/node_modules/
 /ocr-train/dataset/
 /ocr-train/models/
 /ocr-train/**/*.onnx
+# ocr-svc/onnx/ ขึ้น repo — โมเดลตั้งต้น PP-OCRv5 (12 MB) เครื่องใหม่ต้องได้มากับ git clone
 /ocr-train/**/*.pdiparams
-# ocr-svc — venv และโมเดล
+# ocr-svc — venv
 /ocr-svc/.venv/
 /ocr-svc/.venv-ov/
-/ocr-svc/onnx/
 __pycache__/

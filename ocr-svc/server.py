@@ -27,22 +27,26 @@ os.environ.setdefault('PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK', 'True')
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SLIP_DIR = os.path.normcase(os.path.join(ROOT, 'data', 'slips'))
 PORT = int(os.environ.get('RF_OCR_PORT', '5102'))     # 5101 เป็นของ cafeflow
-ENGINE = 'paddleocr'
+# openvino (.venv-ov · setup-openvino.bat) เร็วกว่า ~3 เท่า · paddle (.venv) ตัวสำรอง — ops/run-resflow.ps1 เลือกให้
+ENGINE = 'openvino' if os.environ.get('RF_OCR_ENGINE', 'paddle').lower() == 'openvino' else 'paddleocr'
 
 print(f'[ocr] กำลังโหลดโมเดล ({ENGINE})…', flush=True)
-from paddleocr import PaddleOCR  # noqa: E402  (ต้องตั้ง env ก่อน import)
-
-# โมเดลตัวเล็ก: หาตำแหน่งตัวหนังสือ (mobile_det) + อ่านภาษาไทย (th mobile_rec)
-# ★ enable_mkldnn ต้องคู่กับ paddlepaddle 3.2.2 (requirements.txt) — 3.3.x พัง ห้ามอัปเกรดโดยไม่วัดใหม่
-OCR = PaddleOCR(
-    lang='th',
-    text_detection_model_name='PP-OCRv5_mobile_det',
-    text_recognition_model_name='th_PP-OCRv5_mobile_rec',
-    use_doc_orientation_classify=False,
-    use_doc_unwarping=False,
-    use_textline_orientation=False,
-    enable_mkldnn=True,
-)
+if ENGINE == 'openvino':
+    import ov_engine  # noqa: E402
+    OCR = ov_engine.create()
+else:
+    from paddleocr import PaddleOCR  # noqa: E402  (ต้องตั้ง env ก่อน import)
+    # โมเดลตัวเล็ก: หาตำแหน่งตัวหนังสือ (mobile_det) + อ่านภาษาไทย (th mobile_rec)
+    # ★ enable_mkldnn ต้องคู่กับ paddlepaddle 3.2.2 (requirements.txt) — 3.3.x พัง ห้ามอัปเกรดโดยไม่วัดใหม่
+    OCR = PaddleOCR(
+        lang='th',
+        text_detection_model_name='PP-OCRv5_mobile_det',
+        text_recognition_model_name='th_PP-OCRv5_mobile_rec',
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+        enable_mkldnn=True,
+    )
 # โมเดลตัวเดียวทำงานพร้อมกันหลายงานไม่ได้ — ต่อคิวทีละใบ
 LOCK = threading.Lock()
 
@@ -54,6 +58,8 @@ def read_lines(path):
     if img is None:
         raise ValueError('เปิดภาพไม่ได้')
     with LOCK:
+        if ENGINE == 'openvino':
+            return ov_engine.read_lines(OCR, img)
         res = OCR.predict(img)
     lines = []
     for r in res:

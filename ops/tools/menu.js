@@ -167,7 +167,9 @@ async function status() {
     line(api.ok, 'ระบบ (API)', api.ok ? `http://127.0.0.1:${PORT}` : 'ไม่ตอบ — ' + api.body + ' → ลอง "รีสตาร์ทระบบ"');
     line(api.ok && !!db, 'ฐานข้อมูล', db || 'ต่อไม่ได้ (ดูว่า Docker Desktop เปิดอยู่)');
     const ocr = await get('http://127.0.0.1:5102/health');
-    line(ocr.ok, 'ตัวอ่านสลิป (OCR)', ocr.ok ? 'ทำงาน' : 'ไม่ตอบ — สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น (ร้านยังขายได้)');
+    let engine = '';
+    try { engine = JSON.parse(ocr.body).engine || ''; } catch { /* ไม่ใช่ JSON */ }
+    line(ocr.ok, 'ตัวอ่านสลิป (OCR)', ocr.ok ? 'ทำงาน · ' + engine : 'ไม่ตอบ — สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น (ร้านยังขายได้)');
     const ips = lanIps();
     line(ips.length > 0, 'เครือข่ายร้าน', ips.length ? ips.map((x) => x.ip).join(', ') : 'ยังไม่ได้ต่อ Wi-Fi/LAN');
 }

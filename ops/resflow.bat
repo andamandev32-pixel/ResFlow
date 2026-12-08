@@ -9,7 +9,7 @@ rem       status - restart - server IP - screens - backup - logs -
 rem       update - clear sales data - autostart - DB password - repair
 rem   - not installed / half installed -> installs it (asks Windows for
 rem       administrator permission by itself - no right-click needed)
-rem       Run 1: Git, Node.js, WSL, Docker Desktop (winget)
+rem       Run 1: Git, Node.js, Python 3.11, WSL, Docker Desktop (winget)
 rem              + Windows Terminal (optional - Thai text; old console shows boxes)
 rem              -> asks you to RESTART if Docker/WSL was just installed
 rem       Run 2: downloads ResFlow, then ops\tools\setup-shop.js does the rest
@@ -125,9 +125,9 @@ set "RESTART=0"
 rem ---- 1. Git ------------------------------------------------------
 set "GIT=%ProgramFiles%\Git\cmd\git.exe"
 if exist "%GIT%" (
-    echo  [1/4] Git ............ already installed
+    echo  [1/5] Git ............ already installed
 ) else (
-    echo  [1/4] Git ............ installing
+    echo  [1/5] Git ............ installing
     %WG% --id Git.Git --scope machine
     if not exist "%GIT%" (
         echo  [x] Git install failed - check the internet connection and run again.
@@ -139,9 +139,9 @@ if exist "%GIT%" (
 rem ---- 2. Node.js --------------------------------------------------
 set "NODE=%ProgramFiles%\nodejs\node.exe"
 if exist "%NODE%" (
-    echo  [2/4] Node.js ........ already installed
+    echo  [2/5] Node.js ........ already installed
 ) else (
-    echo  [2/4] Node.js ........ installing
+    echo  [2/5] Node.js ........ installing
     %WG% --id OpenJS.NodeJS.LTS --scope machine
     if not exist "%NODE%" (
         echo  [x] Node.js install failed - check the internet connection and run again.
@@ -150,24 +150,42 @@ if exist "%NODE%" (
     )
 )
 
-rem ---- 3. WSL (Docker Desktop runs on it) --------------------------
+rem ---- 3. Python 3.11 (slip reader needs exactly 3.11) -------------
+set "PYOK=0"
+py -3.11 -c "import sys" >nul 2>&1
+if not errorlevel 1 set "PYOK=1"
+if exist "%ProgramFiles%\Python311\python.exe" set "PYOK=1"
+if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYOK=1"
+if "%PYOK%"=="1" (
+    echo  [3/5] Python 3.11 .... already installed
+) else (
+    echo  [3/5] Python 3.11 .... installing
+    %WG% --id Python.Python.3.11 --scope machine
+    if not exist "%ProgramFiles%\Python311\python.exe" (
+        echo  [x] Python 3.11 install failed - check the internet connection and run again.
+        pause
+        exit /b 1
+    )
+)
+
+rem ---- 4. WSL (Docker Desktop runs on it) --------------------------
 wsl --status >nul 2>&1
 if errorlevel 1 (
-    echo  [3/4] WSL ............ installing
+    echo  [4/5] WSL ............ installing
     wsl --install --no-distribution
     set "RESTART=1"
 ) else (
-    echo  [3/4] WSL ............ ready
+    echo  [4/5] WSL ............ ready
 )
 
-rem ---- 4. Docker Desktop (all-users or per-user install) -----------
+rem ---- 5. Docker Desktop (all-users or per-user install) -----------
 set "DOCKER_OK=0"
 if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" set "DOCKER_OK=1"
 if exist "%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe" set "DOCKER_OK=1"
 if "%DOCKER_OK%"=="1" (
-    echo  [4/4] Docker Desktop . already installed
+    echo  [5/5] Docker Desktop . already installed
 ) else (
-    echo  [4/4] Docker Desktop . installing - this takes a while
+    echo  [5/5] Docker Desktop . installing - this takes a while
     %WG% --id Docker.DockerDesktop --scope machine
     if not exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" (
         echo  [x] Docker Desktop install failed - check the internet connection and run again.
@@ -217,7 +235,7 @@ if exist "%DIR%\.git" (
 ) else (
     echo.
     echo  Downloading ResFlow to %DIR%
-    "%GIT%" clone https://github.com/AndamanDev/resflow.git "%DIR%"
+    "%GIT%" clone https://github.com/andamandev32-pixel/ResFlow.git "%DIR%"
     if not exist "%DIR%\.git" (
         echo  [x] Download failed - check the internet connection and run again.
         pause

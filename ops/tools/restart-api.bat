@@ -12,8 +12,7 @@ rem  3. wait until http://127.0.0.1:8080/api/health answers
 rem ================================================================
 chcp 65001 >nul
 echo Stopping ResFlow API (port 8080)...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
+node "%~dp0kill-port.js" 8080
 timeout /t 2 /nobreak >nul
 
 echo Starting ResFlow again...

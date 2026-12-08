@@ -58,9 +58,7 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 const npm = (args, cwd) => spawnSync('npm ' + args.join(' '), { stdio: 'inherit', cwd, shell: true });   // npm.cmd ต้องผ่าน shell · args คงที่ ไม่มีค่าจากผู้ใช้
 
 function stopApi() {
-    spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-        'Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | ' +
-        'ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }'], { stdio: 'ignore' });
+    require('./kill-port').killPort(8080);
     sleep(3000);
 }
 

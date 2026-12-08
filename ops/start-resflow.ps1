@@ -12,7 +12,8 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Logs = Join-Path $Root 'logs'
 New-Item -ItemType Directory -Force $Logs | Out-Null
 function Log($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $m" | Add-Content -Encoding utf8 (Join-Path $Logs 'start.log') }
-function PortBusy($p) { [bool](Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue) }
+# .NET ตรง ๆ ไม่ใช้ Get-NetTCPConnection — บางเครื่อง PowerShell ล่มตอนโหลดโมดูลเครือข่าย สคริปต์ตายทั้งตัว
+function PortBusy($p) { [bool]([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object { $_.Port -eq $p }) }
 
 Log '── เริ่มเปิดระบบ ──'
 

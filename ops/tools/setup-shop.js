@@ -276,8 +276,7 @@ async function stepStart(restartOcr) {
     const health = () => httpOk(`http://127.0.0.1:${API_PORT}/api/health`);
     if (restartOcr) {
         // เพิ่งลงตัวเร็ว — ตัวอ่านสลิปที่เปิดค้างอยู่ยังเป็นตัวปกติ ปิดให้ตัวเปิดระบบเลือกใหม่
-        run('powershell', ['-NoProfile', '-Command',
-            'Get-NetTCPConnection -LocalPort 5102 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }']);
+        require('./kill-port').killPort(5102);
         if (await health()) { run('schtasks', ['/Run', '/TN', 'ResFlow']); return log('  ✓ เปิดตัวอ่านสลิปใหม่ (แบบเร็ว)'); }
     }
     if (await health()) return skip('เปิดระบบ', 'ทำงานอยู่');

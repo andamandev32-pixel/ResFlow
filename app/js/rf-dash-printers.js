@@ -92,6 +92,12 @@ Object.assign(DashPage, {
             contentHtml: `
                 <div class="sip-field">
                     <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+                        <span>พิมพ์ใบเสร็จเองเมื่อชำระแล้ว (เงินสดเปิดลิ้นชักให้)</span>
+                        ${CFApp.onOff('autoReceipt', CFStore.settings().autoPrintReceipt !== false, 'DashPage.setAutoReceipt($)')}
+                    </div>
+                </div>
+                <div class="sip-field">
+                    <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
                         <span>งานที่พิมพ์ไม่ออก — ดูงานที่ค้าง สั่งพิมพ์ซ้ำ หรือย้ายไปเครื่องอื่น</span>
                         <button type="button" class="btn btn-outline btn-sm" onclick="DashPage.openFailedJobs()">
                             <i data-lucide="triangle-alert" class="icon-sm"></i> เปิดดู</button>
@@ -121,6 +127,18 @@ Object.assign(DashPage, {
                 </button>`,
             onOpen: () => refreshIcons(),
         });
+    },
+
+    /** บันทึกทันทีที่กด */
+    async setAutoReceipt(on) {
+        if ((CFStore.settings().autoPrintReceipt !== false) === on) return;
+        try {
+            await CFStore.cmd('patch', '/api/settings', { autoPrintReceipt: on });
+            CFApp.markBox('autoReceipt', on);
+            showToast(on ? 'เปิดพิมพ์ใบเสร็จอัตโนมัติแล้ว' : 'ปิดพิมพ์ใบเสร็จอัตโนมัติแล้ว', 'success');
+        } catch (err) {
+            showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000);
+        }
     },
 
     /** ฟอร์มเพิ่ม (ไม่ส่ง id) หรือแก้ไขเครื่องพิมพ์ · forKiosk = ปุ่มลัดตั้งเครื่องพิมพ์บัตรคิวให้ตู้ */
@@ -361,79 +379,5 @@ Object.assign(DashPage, {
         return body;
     },
 
-    /* ══════════════════════════════════════════════════════
-       งานที่พิมพ์ไม่ออก
-       ══════════════════════════════════════════════════════ */
-    DOC_LABEL: { KITCHEN_SLIP: 'สลิปครัว', RECEIPT: 'ใบเสร็จ', PAYMENT_TICKET: 'บัตรคิว',
-                 CLOSING: 'ใบสรุปปิดรอบ', VISIT_QR: 'ใบ QR ประจำโต๊ะ' },
-
-    async failedJobs() {
-        try { return (await CFApi.get('/api/print/queue')).failed || []; }
-        catch (err) { return []; }
-    },
-
-    failedHtml(jobs) {
-        const e = CFApp.esc;
-        if (!jobs.length) return '<div class="ds-note">ไม่มีงานที่พิมพ์ไม่ออก</div>';
-        const printers = this.printers().filter((d) => d.active !== false && !d.kioskId);
-        return jobs.map((j) => `
-            <div class="sip-field" id="fj-${e(j.id)}" style="border-bottom:1px solid var(--border-hairline,#ddd);padding-bottom:12px">
-                <div style="display:flex;justify-content:space-between">
-                    <strong>${e(this.DOC_LABEL[j.doc_type] || j.doc_type)}${j.order_no ? ' · ' + e(j.order_no) : ''}</strong>
-                    <span class="text-muted">${CFApp.time(j.created_at)}</span>
-                </div>
-                <div class="td-sub">เครื่อง ${e(j.printer || 'ไม่ได้ระบุ')} — ${e(j.last_error || 'พิมพ์ไม่ออก')}</div>
-                <div style="display:flex;gap:8px;margin-top:6px">
-                    <select class="sip-select" id="fjTo-${e(j.id)}" aria-label="พิมพ์ที่เครื่อง">
-                        ${printers.map((p) => `<option value="${e(p.id)}" ${p.id === j.device_id ? 'selected' : ''}>
-                            ${e(p.name)}${p.id === j.device_id ? ' (เครื่องเดิม)' : ''}</option>`).join('')}
-                    </select>
-                    <button class="btn btn-primary btn-sm" onclick="DashPage.retryJob('${e(j.id)}')">
-                        <i data-lucide="printer" class="icon-sm"></i> พิมพ์ซ้ำ</button>
-                    <button class="btn btn-outline btn-sm" onclick="DashPage.dismissJob('${e(j.id)}')">ไม่ต้องพิมพ์</button>
-                </div>
-            </div>`).join('');
-    },
-
-    async openFailedJobs() {
-        const jobs = await this.failedJobs();
-        Drawer.open({
-            title: 'งานที่พิมพ์ไม่ออก (' + jobs.length + ')',
-            width: '580px',
-            contentHtml: `
-                <div class="ds-note" style="margin-bottom:12px">
-                    เช็กเครื่องพิมพ์ก่อน: กระดาษหมด · ฝาเปิด · สายหลุด · ไฟไม่เข้า แล้วกด "พิมพ์ซ้ำ"
-                    · เครื่องเดิมยังใช้ไม่ได้ เลือกเครื่องอื่นในช่องด้านซ้ายก่อนกด
-                </div>
-                <div id="failedList">${this.failedHtml(jobs)}</div>`,
-            footerHtml: '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>',
-            onOpen: () => refreshIcons(),
-        });
-    },
-
-    async refreshFailedJobs() {
-        const el = document.getElementById('failedList');
-        if (el) { el.innerHTML = this.failedHtml(await this.failedJobs()); refreshIcons(); }
-    },
-
-    async retryJob(id) {
-        const sel = document.getElementById('fjTo-' + id);
-        try {
-            await CFApi.post('/api/print/jobs/' + encodeURIComponent(id) + '/retry', { deviceId: sel ? sel.value : null });
-            showToast('ส่งไปพิมพ์ใหม่แล้ว', 'success');
-        } catch (err) {
-            showToast(err.message || 'สั่งพิมพ์ซ้ำไม่สำเร็จ', 'error', 4000);
-        }
-        this.refreshFailedJobs();
-    },
-
-    async dismissJob(id) {
-        try {
-            await CFApi.post('/api/print/jobs/' + encodeURIComponent(id) + '/dismiss', {});
-            showToast('นำออกจากรายการแล้ว', 'success');
-        } catch (err) {
-            showToast(err.message || 'ทำรายการไม่สำเร็จ', 'error', 4000);
-        }
-        this.refreshFailedJobs();
-    },
+    openFailedJobs() { return RFFailedPrints.open(); },
 });

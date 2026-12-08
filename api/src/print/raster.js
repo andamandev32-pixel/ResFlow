@@ -325,8 +325,9 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
         .toLocaleDateString('th-TH', { dateStyle: 'medium' }), { size: 20 });
     const dining = pick(order, 'diningOption', 'dining_option');
     const kiosk = pick(order, 'kioskId', 'kiosk_id');
-    s.line((dining === 'TAKE_AWAY' ? 'กลับบ้าน' : 'ทานที่ร้าน') +
-           (kiosk ? ' · ' + kiosk : ''), { size: 20 });
+    // กลับบ้านเป็นแถบดำ — ครัวต้องเห็นก่อนจัดจาน
+    if (dining === 'TAKE_AWAY') s.banner('กลับบ้าน', { size: big });
+    s.line([dining === 'TAKE_AWAY' ? null : 'ทานที่ร้าน', kiosk].filter(Boolean).join(' · '), { size: 20 });
     // โต๊ะ: บิลเปิดโต๊ะพิมพ์ "โต๊ะ A3 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขโต๊ะ/ป้าย พิมพ์ "ส่งที่ 12"
     const table = pick(order, 'tableLabel', 'table_label');
     const openTable = pick(order, 'serviceMode', 'service_mode') === 'OPEN_TABLE';
@@ -346,13 +347,14 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
     }
 
     s.rule();
-    s.line('พิมพ์ ' + clock(Date.now()), { size: 18, align: 'center' });
+    const count = items.reduce((n, it) => n + (Number(it.qty) || 0), 0);
+    s.row(`รวม ${count} รายการ`, 'พิมพ์ ' + clock(Date.now()), { size: 18 });
     const { canvas, height } = s.render();
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   ใบเสร็จรับเงิน — ร้านยังไม่จด VAT จึงไม่มีบรรทัดภาษี
+   ใบเสร็จรับเงิน — บรรทัดภาษีมีเฉพาะร้านที่จด VAT (branch.vat_registered)
    ══════════════════════════════════════════════════════════════════ */
 function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings, logo }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
@@ -367,10 +369,17 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     if (phone) s.line('โทร ' + phone, { size: 17, align: 'center' });
     if (branch.tax_id) s.line('เลขประจำตัวผู้เสียภาษี ' + branch.tax_id, { size: 17, align: 'center' });
     s.gap(6);
-    s.line('ใบเสร็จรับเงิน', { size: base, align: 'center' });
+    // ร้านจด VAT = ใบกำกับภาษีอย่างย่อ: เลขที่ต้องไม่ซ้ำ (เลขคิววนใหม่ทุกวัน จึงใช้รหัสบิล)
+    const vat = !!branch.vat_registered;
+    s.wrap(vat ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : 'ใบเสร็จรับเงิน', { size: base, align: 'center' });
     s.rule();
-
-    s.row('เลขที่', pick(order, 'orderNo', 'order_no') || '—', { size: base });
+    const queueNo = pick(order, 'orderNo', 'order_no') || '—';
+    if (vat) {
+        s.wrap('เลขที่ ' + (order.id || queueNo), { size: narrow ? 17 : 19 });
+        s.row('คิว', queueNo, { size: base });
+    } else {
+        s.row('เลขที่', queueNo, { size: base });
+    }
     s.row('วันที่', dateTime(pick(order, 'paidAt', 'paid_at', 'createdAt', 'created_at')), { size: base });
     if (cashier) s.row('พนักงาน', cashier, { size: base });
     s.row('รับที่', pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY'
@@ -393,7 +402,19 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     }
 
     s.rule();
+    const discount = Number(order.discount || 0);
+    if (discount > 0) {
+        s.row('รวมก่อนลด', money(Number(order.total) + discount), { size: base });
+        s.row('ส่วนลด', '-' + money(discount), { size: base });
+    }
     s.row('รวมทั้งสิ้น', '฿' + money(order.total), { size: base + 6, bold: true });
+    if (vat) {
+        const rate = Number(branch.vat_percent ?? 7);
+        const tax = Math.round(Number(order.total) * rate / (100 + rate) * 100) / 100;
+        s.row('มูลค่าก่อนภาษี', money(Number(order.total) - tax), { size: narrow ? 17 : 19 });
+        s.row(`ภาษีมูลค่าเพิ่ม ${rate}%`, money(tax), { size: narrow ? 17 : 19 });
+        s.line('ราคารวมภาษีมูลค่าเพิ่มแล้ว', { size: narrow ? 17 : 18, align: 'center' });
+    }
     if (payment) {
         s.gap(4);
         s.row(payment.method === 'CASH' ? 'เงินสด' : 'QR พร้อมเพย์', '฿' + money(payment.amount), { size: base });

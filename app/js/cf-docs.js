@@ -13,6 +13,11 @@ const CFDocs = {
     /* ══════════════════════════════════════════════════════
        ใบเสร็จรับเงิน — กระดาษม้วน
        ══════════════════════════════════════════════════════ */
+    /** ตรงกับ assertReceiptable ฝั่งเซิร์ฟเวอร์ — ชำระแล้วและยังไม่ยกเลิก/คืนเงิน */
+    canReceipt(o) {
+        return !!o && ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'].includes(o.status);
+    },
+
     receiptRoll(orderId, width) {
         const narrow = width === '58mm';
         const e = CFApp.esc;
@@ -61,7 +66,7 @@ const CFDocs = {
         html += '<div class="cf-rc-hr"></div>';
         html += `<div class="cf-rc-row"><span>ยอดรวม</span><span>${CFApp.money(o.subtotal)}</span></div>`;
         if (o.discount) html += `<div class="cf-rc-row"><span>ส่วนลด</span><span>-${CFApp.money(o.discount)}</span></div>`;
-        html += `<div class="cf-rc-row cf-rc-sm"><span>ภาษีมูลค่าเพิ่ม ${s.vatPercent}% (ในราคา)</span><span>${CFApp.money(vat)}</span></div>`;
+        if (s.vatRegistered) html += `<div class="cf-rc-row cf-rc-sm"><span>ภาษีมูลค่าเพิ่ม ${s.vatPercent}% (ในราคา)</span><span>${CFApp.money(vat)}</span></div>`;
         html += `<div class="cf-rc-row cf-rc-lg"><span>สุทธิ</span><span>${CFApp.money(o.total)}</span></div>`;
         html += '<div class="cf-rc-hr"></div>';
 
@@ -270,6 +275,10 @@ const CFDocs = {
        ══════════════════════════════════════════════════════ */
     previewReceipt(orderId) {
         const o = CFStore.byId('orders', orderId);
+        if (o && !this.canReceipt(o)) {
+            showToast('ออเดอร์นี้ยังไม่ได้ชำระเงิน (หรือถูกยกเลิก) — ออกใบเสร็จไม่ได้', 'error', 4000);
+            return;
+        }
         const title = 'ใบเสร็จรับเงิน — ' + (o ? o.orderNo : '');
         const id = encodeURIComponent(orderId);
         CFPrint.previewServer({

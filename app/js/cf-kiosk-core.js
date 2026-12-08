@@ -50,14 +50,14 @@ const CFKiosk = {
 
     /* ── เสียงบอกขั้นตอน (P5) — บทพูดอยู่ใน shared/rf-voice-cues.js ตัวเล่นคือ rf-voice.js ── */
     voiceLang() { return this.cfg().voiceFollowLang === false ? this.defaultLang() : this.lang(); },
-    cue(id) {
+    cue(id, append) {
         const c = this.cfg();
         if (!id || c.voiceEnabled === false || !window.RFVoice) return;
         RFVoice.play(id, {
             lang: this.voiceLang(),
             volume: (c.voiceVolume == null ? 80 : c.voiceVolume) / 100,
             tts: c.voiceTts !== false,
-            interrupt: c.voiceInterrupt !== false,
+            interrupt: !append && c.voiceInterrupt !== false,
         });
     },
     /** เสียงของแต่ละหน้า — เล่นตอนเข้าหน้าเท่านั้น ไม่เล่นซ้ำตอนวาดใหม่หรือย้อนกลับมา */

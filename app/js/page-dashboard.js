@@ -983,11 +983,15 @@ const DashPage = {
     /* ══════════════════════════════════════════════════════
        ข้อมูลร้าน — พิมพ์บนใบเสร็จและใช้สร้าง QR รับเงิน
        ══════════════════════════════════════════════════════ */
+    shopVat(on) { this._shopVat = on; CFApp.markBox('shVat', on); },
+
     openShop() {
         const s = CFStore.settings();
         this._shop0 = { shopName: s.shopName || '', shopPhone: s.shopPhone || '', address: s.address || '', taxId: s.taxId || '',
                         promptpayId: s.promptpayId || '', receiptFooter: s.receiptFooter || '',
-                        shopAccountName: s.shopAccountName || '', shopAccountNos: s.shopAccountNos || '' };
+                        shopAccountName: s.shopAccountName || '', shopAccountNos: s.shopAccountNos || '',
+                        vatRegistered: !!s.vatRegistered };
+        this._shopVat = !!s.vatRegistered;
         const e = CFApp.esc;
         const meta = (CFStore.db && CFStore.db.settingsMeta) || {};
         const lock = (k) => (meta[k] && meta[k].locked ? 'disabled title="ส่วนกลางล็อกไว้"' : '');
@@ -1016,6 +1020,11 @@ const DashPage = {
                         <textarea class="sip-textarea" id="shFooter" rows="3" maxlength="200" ${lock('receiptFooter')}
                                   placeholder="Wi-Fi: SukiChangPhueak รหัส 12345678">${e(s.receiptFooter || '')}</textarea>
                     </div>
+                </div>
+                <div class="sip-field">
+                    <label class="sip-label">จดภาษีมูลค่าเพิ่ม (VAT)</label>
+                    ${CFApp.onOff('shVat', !!s.vatRegistered, 'DashPage.shopVat($)', { labels: ['จด', 'ไม่จด'] })}
+                    <div class="ds-note">เลือก "จด" แล้วใบเสร็จเป็นใบกำกับภาษีอย่างย่อ แยกยอดภาษีให้ (ราคาในเมนูรวมภาษีแล้ว)</div>
                 </div>`, { hint: 'ชื่อร้าน เบอร์โทร ที่อยู่ และเลขผู้เสียภาษีพิมพ์บนหัวใบเสร็จ · ใบเสร็จเป็นภาษาไทยเสมอ' }) +
                 CFApp.card('การรับเงิน', `
                 <div class="sip-field">
@@ -1043,9 +1052,10 @@ const DashPage = {
         const digits = (x) => x.replace(/[^0-9]/g, '');
         const now = { shopName: v('shName'), shopPhone: v('shPhone'), address: v('shAddr'), taxId: digits(v('shTax')),
                       promptpayId: digits(v('shPromptpay')), receiptFooter: v('shFooter'),
-                      shopAccountName: v('shAccName'), shopAccountNos: v('shAccNos') };
+                      shopAccountName: v('shAccName'), shopAccountNos: v('shAccNos'), vatRegistered: this._shopVat };
         if (!now.shopName) { showToast('ต้องใส่ชื่อร้าน', 'error'); return; }
         if (now.taxId && now.taxId.length !== 13) { showToast('เลขผู้เสียภาษีต้องมี 13 หลัก', 'error'); return; }
+        if (now.vatRegistered && !now.taxId) { showToast('ร้านจด VAT ต้องใส่เลขผู้เสียภาษี', 'error'); return; }
         if (now.promptpayId && ![10, 13, 15].includes(now.promptpayId.length)) {
             showToast('พร้อมเพย์ต้องเป็นเบอร์โทร 10 หลัก เลข 13 หลัก หรือ e-wallet 15 หลัก', 'error'); return;
         }

@@ -361,8 +361,7 @@ const CashierPage = {
                 </div>`,
             footerHtml: `
                 ${waiting
-                    ? `<button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">ใบเสร็จ</button>
-                       ${o.serviceMode !== 'OPEN_TABLE' ? `<button class="btn btn-outline" onclick="CashierPage.printQueueTicket('${o.id}')">บัตรคิว</button>` : ''}`
+                    ? `${o.serviceMode !== 'OPEN_TABLE' ? `<button class="btn btn-outline" onclick="CashierPage.printQueueTicket('${o.id}')">บัตรคิว</button>` : ''}`
                     : '<button class="btn btn-danger" onclick="CashierPage.failPayment()">ชำระไม่สำเร็จ</button>'}
                 <button class="btn btn-primary" id="btnOverride" ${overLimit ? 'disabled' : ''}
                         onclick="CashierPage.confirmOverride()" disabled>
@@ -495,9 +494,9 @@ const CashierPage = {
                 <div class="td-sub" style="margin-bottom:10px">${e(o.kioskId)} · ${CFApp.dateTime(o.createdAt)}</div>
                 ${this._itemsHtml(orderId)}`,
             footerHtml: `
-                <button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">
+                ${CFDocs.canReceipt(o) ? `<button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">
                     <i data-lucide="printer" class="icon-sm"></i> ใบเสร็จ
-                </button>
+                </button>` : ''}
                 ${o.serviceMode !== 'OPEN_TABLE' ? `<button class="btn btn-outline" onclick="CashierPage.printQueueTicket('${o.id}')">
                     <i data-lucide="ticket" class="icon-sm"></i> บัตรคิว</button>` : ''}
                 ${Object.keys(o.stationStatus || {}).map((st) => `<button class="btn btn-outline"
@@ -547,6 +546,7 @@ const CashierPage = {
 
     boot() {
         CFApp.boot({ page: 'cashier' });
+        if (CFStore.mode === 'api') RFFailedPrints.watch('printAlert');
         // เฉพาะบัญชีประจำจุด — ผู้จัดการเปิดหน้านี้จากเครื่องอื่นต้องไม่ทำให้ IP ของเคาน์เตอร์เปลี่ยน
         if (CFStore.mode === 'api') CFApi.startHeartbeat('CASHIER', CFAuth.getRole() === 'CASHIER' ? 'CASHIER-01' : null);
 

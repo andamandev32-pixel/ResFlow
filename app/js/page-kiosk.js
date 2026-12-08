@@ -116,6 +116,7 @@ const KioskBoot = {
     async printTicket(orderId, kind) {
         try {
             const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/kiosk-ticket', { kind });
+            if (r.printed) CFKiosk.cue('take_ticket', true);      // ต่อท้าย ไม่ตัดเสียงที่กำลังพูด
             if (r.local && r.image) this.printImage(r.image, r.mm);
         } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); }
     },

@@ -17,6 +17,7 @@ class SettingsError extends Error {
 /** ข้อมูลสาขาที่หน้าเว็บอ่านปนกับค่าตั้ง — คอลัมน์จริงอยู่ในตาราง branch */
 const BRANCH_COLUMNS = {
     shopName: 'name_th', address: 'address', taxId: 'tax_id', promptpayId: 'promptpay_id',
+    vatRegistered: 'vat_registered',
 };
 
 async function loadLayers(c, branchId, deviceId) {
@@ -77,7 +78,11 @@ async function saveSettingsLayer(c, branchId, opts, values, actorUserId) {
     // ตรวจทั้งหมดก่อน
     for (const [key, value] of entries) {
         if (layer === 'BRANCH' && BRANCH_COLUMNS[key]) {
-            if (value !== null && typeof value !== 'string') throw new SettingsError(400, `"${key}" ต้องเป็นข้อความ`);
+            if (key === 'vatRegistered') {
+                if (typeof value !== 'boolean') throw new SettingsError(400, `"${key}" ต้องเป็น true หรือ false`);
+            } else if (value !== null && typeof value !== 'string') {
+                throw new SettingsError(400, `"${key}" ต้องเป็นข้อความ`);
+            }
             continue;
         }
         if (RFSettings.BRANCH_FIELDS.includes(key)) {

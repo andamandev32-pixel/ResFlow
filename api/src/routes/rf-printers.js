@@ -210,6 +210,7 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
         const r = await tx(async (c) => {
             const o = await loadOrder(c, req.params.id);
             if (!isSlip) {
+                require('./orders').assertReceiptable(o);
                 const printer = await printerFor(c, branchId(), null);
                 const width = (printer && printer.paper_width) || '80mm';
                 const items = await itemsForStation(c, o.id, null);

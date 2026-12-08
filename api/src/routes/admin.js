@@ -179,7 +179,7 @@ async function saveSettings(c, branchId, body, ctx, opts) {
     const layer = opts && opts.deviceId ? 'DEVICE' : 'BRANCH';
     const values = Object.assign({}, body || {});
     // หน้าเว็บรุ่นเดิมส่งคีย์อ่านอย่างเดียวติดมาด้วย — ตัดออก ไม่ถือเป็นความผิด
-    for (const k of ['branch', 'vatPercent', 'vatRegistered', 'kioskDiningStep']) delete values[k];
+    for (const k of ['branch', 'vatPercent', 'kioskDiningStep']) delete values[k];
     // ตั้งค่าเมนู — แอดมินคนเดียว (ตรวจฝั่งเซิร์ฟเวอร์ ไม่เชื่อปุ่มบนหน้าจอ)
     if ('menuLayout' in values && (!ctx.user || ctx.user.role !== 'ADMIN')) {
         throw new ApiError(403, 'ตั้งค่าเมนูได้เฉพาะผู้ดูแลระบบ');

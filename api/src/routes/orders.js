@@ -433,6 +433,7 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
         await c.query('UPDATE cf_order SET cashier_id = $2 WHERE id = $1',
             [orderId, ctx.actorUserId || null]);
         await settlePayment(c, branchId, o, opts, ctx);
+        await queueAutoReceipt(c, branchId, orderId, ctx);
         if (openTable) {
             await touch(c, branchId, 'orders', orderId, 'update');
             return transition(c, branchId, orderId, 'COMPLETED', {}, ctx);
@@ -575,6 +576,71 @@ async function settlePayment(c, branchId, order, opts, ctx) {
         payload: { amount, method },
     });
     await touch(c, branchId, 'payments', paymentId, existing ? 'update' : 'insert');
+}
+
+/** ใบเสร็จคือหลักฐานว่าร้านได้เงินแล้ว — บิลที่ยังไม่จ่าย / ยกเลิก / คืนเงิน ห้ามออก (ทั้งพิมพ์และพรีวิว) */
+function assertReceiptable(o) {
+    if (PAID_OR_LATER.includes(o.status)) return;
+    throw new ApiError(409, ['REFUNDED', 'VOIDED', 'CANCELLED'].includes(o.status)
+        ? 'ออเดอร์นี้ถูกยกเลิก/คืนเงินแล้ว — ออกใบเสร็จไม่ได้'
+        : 'ออเดอร์นี้ยังไม่ได้ชำระเงิน — ออกใบเสร็จไม่ได้');
+}
+
+/** วาดใบเสร็จ — ออกที่เครื่องของเคาน์เตอร์ ไม่ผูกสถานีครัว · ใช้ทั้งกดพิมพ์เองและพิมพ์อัตโนมัติ */
+async function renderReceipt(c, branchId, o, wantWidth) {
+    assertReceiptable(o);
+    const { receipt, loadLogo } = require('../print/raster');
+    const escpos = require('../print/escpos');
+    const { printerFor } = require('../print/worker');
+
+    const items = await itemsForStation(c, o.id, null);
+    const pay = (await c.query(
+        "SELECT * FROM payment WHERE order_id = $1 AND status = 'PAID' LIMIT 1", [o.id])).rows[0] || null;
+    const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId])).rows[0];
+    const cashier = o.cashier_id
+        ? (await c.query('SELECT name_th FROM app_user WHERE id = $1', [o.cashier_id])).rows[0]
+        : null;
+
+    const printer = await printerFor(c, branchId, null);
+    const width = wantWidth || (printer && printer.paper_width) || '80mm';
+    const settings = await settingsOf(c, branchId);
+    const doc = receipt({
+        order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
+        cashier: cashier ? cashier.name_th : null, dots: printer && printer.print_dots,
+        settings, logo: await loadLogo(settings.brandLogo),
+    });
+    const payload = escpos.document({
+        bitmap: doc.bitmap, width: doc.width, height: doc.height,
+        openDrawer: !!(pay && pay.method === 'CASH'),   // เงินสดเท่านั้นที่ต้องเปิดลิ้นชัก
+    });
+    return { payload, printer, width };
+}
+
+/**
+ * ใบเสร็จอัตโนมัติเมื่อชำระแล้ว (ยกจาก cafeflow) — เงินสดเปิดลิ้นชักให้ด้วย · ปิดได้ที่ ภาพรวม › เครื่องพิมพ์
+ * ยังไม่ได้ตั้งเครื่องพิมพ์เคาน์เตอร์ → ข้าม · พิมพ์ไม่ได้ต้องไม่ทำให้รับเงินไม่ได้
+ */
+async function queueAutoReceipt(c, branchId, orderId, ctx) {
+    try {
+        if ((await settingsOf(c, branchId)).autoPrintReceipt === false) return;
+        const { enqueue, printerFor, targetOf } = require('../print/worker');
+        const p = await printerFor(c, branchId, null);
+        if (!p || !targetOf(p, false)) return;
+        // อ่านแถวใหม่ — cashier_id และการชำระเพิ่งบันทึกในทรานแซกชันนี้
+        const o = (await c.query('SELECT * FROM cf_order WHERE id = $1', [orderId])).rows[0];
+        const { payload, printer, width } = await renderReceipt(c, branchId, o);
+        const jobId = await enqueue(c, branchId, {
+            orderId, deviceId: printer.id, docType: 'RECEIPT', paperWidth: width, payload,
+        });
+        // ใบนี้คือต้นฉบับ — ใบที่กดพิมพ์ทีหลังนับเป็นพิมพ์ซ้ำ
+        await c.query('UPDATE cf_order SET reprint_count = reprint_count + 1 WHERE id = $1', [orderId]);
+        await audit(c, branchId, {
+            eventType: 'PRINT', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+            deviceId: ctx.deviceId, ip: ctx.ip, payload: { docType: 'RECEIPT', auto: true, width, jobId },
+        });
+    } catch (err) {
+        console.error('[print] สร้างใบเสร็จอัตโนมัติไม่สำเร็จ:', err.message);
+    }
 }
 
 /**
@@ -887,39 +953,14 @@ function registerOrders(app, { pool, tx, query, branchId }) {
     app.post('/api/orders/:id/receipt', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'PAY_RECEIVE');
-        const { receipt } = require('../print/raster');
-        const escpos = require('../print/escpos');
-        const { enqueue, printerFor } = require('../print/worker');
+        const { enqueue } = require('../print/worker');
 
         const out = await tx(async (c) => {
             const o = (await c.query('SELECT * FROM cf_order WHERE id = $1 AND branch_id = $2',
                 [req.params.id, branchId()])).rows[0];
             if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
 
-            const items = await itemsForStation(c, o.id, null);
-            const pay = (await c.query(
-                "SELECT * FROM payment WHERE order_id = $1 AND status = 'PAID' LIMIT 1",
-                [o.id])).rows[0] || null;
-            const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId()])).rows[0];
-            const cashier = o.cashier_id
-                ? (await c.query('SELECT name_th FROM app_user WHERE id = $1', [o.cashier_id])).rows[0]
-                : null;
-
-            // ใบเสร็จออกที่เครื่องของเคาน์เตอร์ — ไม่ผูกสถานีครัว
-            const printer = await printerFor(c, branchId(), null);
-            const width = (req.body && req.body.width) || (printer && printer.paper_width) || '80mm';
-
-            const settings = await settingsOf(c, branchId());
-            const doc = receipt({
-                order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
-                cashier: cashier ? cashier.name_th : null, dots: printer && printer.print_dots,
-                settings, logo: await require('../print/raster').loadLogo(settings.brandLogo),
-            });
-            const payload = escpos.document({
-                bitmap: doc.bitmap, width: doc.width, height: doc.height,
-                openDrawer: !!(pay && pay.method === 'CASH'),   // เงินสดเท่านั้นที่ต้องเปิดลิ้นชัก
-            });
-
+            const { payload, printer, width } = await renderReceipt(c, branchId(), o, req.body && req.body.width);
             const jobId = await enqueue(c, branchId(), {
                 orderId: o.id, deviceId: printer ? printer.id : null,
                 docType: 'RECEIPT', paperWidth: width, payload,
@@ -948,10 +989,15 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             `SELECT status, count(*)::int AS n FROM print_job
               WHERE branch_id = $1 AND created_at > now() - interval '1 day'
               GROUP BY status`, [branchId()]);
+        // ชื่อเครื่องกับเลขออเดอร์ติดมาด้วย — แคชเชียร์ต้องรู้ว่าใบไหน ออกเครื่องไหน โดยไม่ต้องเดา
         const failed = await query(
-            `SELECT id, order_id, doc_type, attempts, last_error, created_at
-               FROM print_job WHERE branch_id = $1 AND status = 'FAILED'
-               ORDER BY id DESC LIMIT 20`, [branchId()]);
+            `SELECT j.id, j.order_id, o.order_no, j.doc_type, j.attempts, j.last_error, j.created_at,
+                    j.device_id, d.name_th AS printer
+               FROM print_job j
+               LEFT JOIN cf_order o ON o.id = j.order_id
+               LEFT JOIN device d ON d.id = j.device_id
+              WHERE j.branch_id = $1 AND j.status = 'FAILED'
+              ORDER BY j.id DESC LIMIT 50`, [branchId()]);
         const by = {};
         r.rows.forEach((x) => { by[x.status] = x.n; });
         return { counts: by, failed: failed.rows };
@@ -961,12 +1007,26 @@ function registerOrders(app, { pool, tx, query, branchId }) {
     app.post('/api/print/jobs/:id/retry', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'PAY_RECEIVE');
+        // เลือกเครื่องอื่นได้ — เครื่องเดิมกระดาษหมด/เสีย ส่งไปออกเครื่องที่ใช้ได้แทน
+        const to = (req.body || {}).deviceId || null;
+        if (to) {
+            const d = await query(
+                `SELECT id FROM device WHERE id = $1 AND branch_id = $2 AND kind = 'PRINTER' AND active`,
+                [to, branchId()]);
+            if (!d.rows.length) throw new ApiError(400, 'ไม่พบเครื่องพิมพ์ที่เลือก');
+        }
         const r = await query(
-            `UPDATE print_job SET status = 'QUEUED', attempts = 0, last_error = NULL
-              WHERE id = $1 AND branch_id = $2 AND status = 'FAILED' RETURNING id`,
-            [req.params.id, branchId()]);
+            `UPDATE print_job SET status = 'QUEUED', attempts = 0, last_error = NULL,
+                    device_id = COALESCE($3, device_id)
+              WHERE id = $1 AND branch_id = $2 AND status = 'FAILED' RETURNING id, order_id`,
+            [req.params.id, branchId(), to]);
         if (!r.rows.length) throw new ApiError(404, 'ไม่พบงานพิมพ์ที่ล้มเหลว');
-        return { ok: true };
+        await audit({ query }, branchId(), {
+            eventType: 'PRINT', orderId: r.rows[0].order_id, actorKind: ctx.actorKind,
+            actorUserId: ctx.actorUserId, deviceId: ctx.deviceId, ip: ctx.ip,
+            reason: 'สั่งพิมพ์ซ้ำงานที่พิมพ์ไม่ออก', payload: { jobId: req.params.id, to },
+        });
+        return { ok: true, jobId: String(r.rows[0].id) };
     }));
 
     return { context, requirePerm, requireKioskOrUser, handle,
@@ -978,4 +1038,4 @@ module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
                    audit, touch, ApiError, businessDate, settingsOf, branchCode,
                    priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid,
-                   reserveStock, restockOrder, requireOpenShift };
+                   reserveStock, restockOrder, requireOpenShift, assertReceiptable };

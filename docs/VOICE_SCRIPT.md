@@ -2,7 +2,7 @@
 
 > ไฟล์นี้สร้างอัตโนมัติจาก `shared/rf-voice-cues.js` ด้วย `node tools/gen-voice-script.js` — อย่าแก้ที่นี่ตรง ๆ
 
-เสียงทั้งหมด 32 ไฟล์ต่อภาษา (คีออสก์ 19 · จอเรียกคิว 13) อัดสองภาษา: ไทยและอังกฤษ
+เสียงทั้งหมด 33 ไฟล์ต่อภาษา (คีออสก์ 20 · จอเรียกคิว 13) อัดสองภาษา: ไทยและอังกฤษ
 ยังอัดไม่ครบก็ใช้งานได้ ไฟล์ไหนยังไม่มี ระบบจะใช้เสียงสังเคราะห์ของเครื่องอ่านบทเดียวกันแทน
 (ถ้าเครื่องไม่มีเสียงภาษานั้น จะเงียบ หรือเป็นเสียงกริ่งในจังหวะที่ต้องเรียกความสนใจ)
 
@@ -34,6 +34,7 @@
 | `card.mp3` | ส่งยอดไปเครื่องรับบัตร (Beam Bolt) | กรุณาแตะบัตร หรือสแกนจ่ายที่เครื่องข้างจอครับ | Please tap your card or scan to pay on the terminal beside the screen. |
 | `paid.mp3` | ชำระสำเร็จ ส่งเข้าครัวแล้ว | ชำระเงินเรียบร้อย ส่งออเดอร์เข้าครัวแล้ว กรุณารอเรียกหมายเลขครับ | Payment complete. Your order is with the kitchen. Please wait for your number. |
 | `pay_counter.mp3` | เลือกจ่ายเงินสด (ไปจ่ายที่เคาน์เตอร์) | รับออเดอร์แล้ว กรุณาชำระเงินที่เคาน์เตอร์ครับ | Order received. Please pay at the counter. |
+| `take_ticket.mp3` | บัตรคิวพิมพ์ออกแล้ว (ต่อจากเสียงหน้าเสร็จสิ้น) | กรุณารับบัตรคิวด้วยครับ | Please take your ticket. |
 | `review.mp3` | ส่งสลิปให้พนักงานตรวจ | พนักงานกำลังตรวจสอบการชำระเงิน รอเรียกหมายเลขได้เลยครับ | Our staff are checking your payment. Please wait for your number. |
 | `staff.mp3` | หมดเวลาจ่าย / กดแจ้งพนักงาน | หากชำระเงินแล้ว กรุณาแจ้งพนักงานที่เคาน์เตอร์ครับ | If you have already paid, please let our staff at the counter know. |
 | `offline.mp3` | ต่อเซิร์ฟเวอร์ของร้านไม่ได้ ระหว่างมีลูกค้าใช้งาน | ระบบขัดข้องชั่วคราว เลือกเมนูต่อได้ ระบบจะส่งออเดอร์ให้เมื่อกลับมาเชื่อมต่อครับ | We are briefly offline. You can keep ordering and we will send it once we reconnect. |

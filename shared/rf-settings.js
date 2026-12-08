@@ -49,6 +49,8 @@
      * layers คือชั้นที่ "ตั้งค่าได้" · ชั้น HQ ล็อกได้ทุกคีย์ที่ HQ ตั้งได้
      */
     const DEFS = {
+        autoPrintReceipt:     { label: 'พิมพ์ใบเสร็จเองเมื่อชำระแล้ว', def: true, check: bool, layers: HQ_BRANCH },
+
         /* ── รูปแบบบริการ (P2) ── */
         serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },
         // จ่ายก่อนแล้วนั่งรอ: ถามเลขโต๊ะ/เลขป้ายตั้งโต๊ะ ให้พนักงานยกไปถูกที่ · ตั้งรายเครื่องได้ (คีออสก์หน้าร้านกลับบ้านไม่ต้องถาม)

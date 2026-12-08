@@ -350,7 +350,7 @@ const OrdersPage = {
         document.getElementById('actionPane').innerHTML = `
             <div class="ds-section-label" style="padding:0 16px">เอกสาร</div>
             <div class="cf-act-card">
-                <button class="btn btn-outline" onclick="CFDocs.previewReceipt('${o.id}')">
+                <button class="btn btn-outline" ${CFDocs.canReceipt(o) ? '' : 'disabled title="ยังไม่ได้ชำระเงิน หรือถูกยกเลิก"'} onclick="CFDocs.previewReceipt('${o.id}')">
                     <i data-lucide="receipt" class="icon-sm"></i> ใบเสร็จรับเงิน
                     ${o.reprintCount ? `<span class="sip-chip sip-chip-amber">พิมพ์แล้ว ${o.reprintCount}</span>` : ''}
                 </button>

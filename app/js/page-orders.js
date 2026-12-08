@@ -347,6 +347,10 @@ const OrdersPage = {
         const nexts = CFOrders.nextStates(o).filter((s) => !CF_REASON_REQUIRED.includes(s));
         const destructive = CFOrders.nextStates(o).filter((s) => CF_REASON_REQUIRED.includes(s));
 
+        // เงื่อนไขเดียวกับ /queue-ticket: บิลจ่ายก่อนที่รอชำระหรือชำระแล้ว
+        const canTicket = CFAuth.can('PAY_RECEIVE') && o.serviceMode !== 'OPEN_TABLE' && (CFDocs.canReceipt(o) ||
+            ['WAITING_CASH', 'PAYMENT_REVIEW', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'].includes(o.status));
+
         document.getElementById('actionPane').innerHTML = `
             <div class="ds-section-label" style="padding:0 16px">เอกสาร</div>
             <div class="cf-act-card">
@@ -354,6 +358,8 @@ const OrdersPage = {
                     <i data-lucide="receipt" class="icon-sm"></i> ใบเสร็จรับเงิน
                     ${o.reprintCount ? `<span class="sip-chip sip-chip-amber">พิมพ์แล้ว ${o.reprintCount}</span>` : ''}
                 </button>
+                ${canTicket ? `<button class="btn btn-outline" onclick="OrdersPage.printQueueTicket('${o.id}')">
+                    <i data-lucide="ticket" class="icon-sm"></i> พิมพ์บัตรคิวซ้ำ</button>` : ''}
                 ${stations.length ? `
                 <div class="cf-act-sub">
                     <select class="sip-select" onchange="OrdersPage.setSlipStation(this.value)">
@@ -390,6 +396,13 @@ const OrdersPage = {
     },
 
     setSlipStation(st) { this.state.slipStation = st; },
+
+    async printQueueTicket(orderId) {
+        try {
+            const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/queue-ticket', {});
+            showToast('ส่งบัตรคิวไปพิมพ์แล้ว' + (r.printer ? ' · ' + r.printer.name : ''), 'success');
+        } catch (err) { showToast(err.message || 'พิมพ์บัตรคิวไม่สำเร็จ', 'error', 4000); }
+    },
 
     async go(status) {
         // บิลรอเงินโอนยืนยันได้ที่กล่องตรวจของแคชเชียร์ที่เดียว (เห็นสลิป · ใส่เหตุผล · ติดเพดานยอด)

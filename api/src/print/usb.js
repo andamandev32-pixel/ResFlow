@@ -27,9 +27,16 @@ function isLinuxDevice(p) {
     return /^\/dev\/(usb\/lp|lp)\d+$/.test(String(p || ''));
 }
 
+/** PSModulePath ที่ติดมาจากหน้าต่างที่สั่งเปิดเซิร์ฟเวอร์ (เช่น PowerShell 7) ทำให้ Windows PowerShell ล่มตอนหาโมดูล */
+function psEnv() {
+    const env = Object.assign({}, process.env);
+    for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
+    return env;
+}
+
 function run(cmd, args, timeoutMs) {
     return new Promise((resolve, reject) => {
-        execFile(cmd, args, { timeout: timeoutMs, windowsHide: true, encoding: 'utf8' },
+        execFile(cmd, args, { timeout: timeoutMs, windowsHide: true, encoding: 'utf8', env: psEnv() },
             (err, stdout, stderr) => {
                 if (err) {
                     const msg = (stderr || '').trim() || (err.killed ? 'หมดเวลารอเครื่องพิมพ์' : err.message);
@@ -81,18 +88,15 @@ async function listUsbPrinters() {
         return out;
     }
 
-    const script = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' +
-        'Get-Printer | Select-Object Name,PortName,DriverName | ConvertTo-Json -Compress';
-    const raw = (await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
-                           TIMEOUT_MS)).trim();
-    if (!raw) return [];
-    let rows = JSON.parse(raw);
-    if (!Array.isArray(rows)) rows = [rows];          // ConvertTo-Json คืนออบเจกต์เดี่ยวเมื่อมีตัวเดียว
-    return rows.map((r) => ({
-        id: r.Name,
-        label: r.Name + (r.PortName ? ' · ' + r.PortName : ''),
-        usb: /^USB/i.test(r.PortName || ''),
-    }));
+    // อ่านจาก registry ตรง ๆ ไม่เรียก cmdlet เลย — Get-Printer ต้องโหลดโมดูล ซึ่งบางเครื่องล่ม (AnalysisCache)
+    const script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+        "$k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Print\\Printers'); " +
+        "foreach($n in $k.GetSubKeyNames()){ [Console]::WriteLine($n + [char]9 + $k.OpenSubKey($n).GetValue('Port')) }";
+    const raw = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], TIMEOUT_MS);
+    return raw.split(/\r?\n/).filter(Boolean).map((line) => {
+        const [name, port = ''] = line.split('\t');
+        return { id: name, label: name + (port ? ' · ' + port : ''), usb: /^USB/i.test(port) };
+    });
 }
 
 module.exports = { sendUsb, listUsbPrinters, isLinuxDevice };

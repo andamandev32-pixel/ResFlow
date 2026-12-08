@@ -24,7 +24,8 @@ rem  No monitor of that shape / other screens: asked once, then remembered
 rem  (ResFlowScreen\monitor-<screen>.txt: a monitor number, "portrait" or "landscape").
 rem  A kiosk-mode window cannot be dragged, so it is placed with --window-position.
 rem
-rem  Server address: on the server PC itself -> localhost, never asked.
+rem  Server address: on the server PC itself -> localhost, never asked (unless one was typed
+rem  with "screen-edge.bat ip" - a typed address always wins).
 rem  Other machines: asked the first time, then remembered on THIS machine
 rem  (%LOCALAPPDATA%\ResFlowScreen\server.txt). Find it on the server PC:
 rem  Dashboard > gear menu > "Devices on the network" (top box).
@@ -71,12 +72,15 @@ if /i "%ROLE%"=="monitor" ( call :forget_monitor & exit /b 0 )
 if /i "%ROLE%"=="noautostart" ( call :no_autostart & exit /b 0 )
 
 rem ---- server address -----------------------------------------------
-rem  This machine IS the server (API answers on localhost) -> use it, nothing to ask.
-rem  Otherwise the remembered address, or ask.
+rem  The address typed on this machine always wins. Nothing saved: this machine IS the server
+rem  if ResFlow answers on localhost. Ask for a ResFlow-only file, not /api/health - another
+rem  program on port 8080 (cafeflow, ...) answers that too. Otherwise ask.
 set "SERVER="
-curl -s -f -m 2 -o nul http://localhost:8080/api/health >nul 2>&1
-if not errorlevel 1 set "SERVER=http://localhost:8080"
-if "%SERVER%"=="" if exist "%CFG%" set /p SERVER=<"%CFG%"
+if exist "%CFG%" set /p SERVER=<"%CFG%"
+if "%SERVER%"=="" (
+  curl -s -f -m 2 -o nul http://localhost:8080/shared/rf-i18n.js >nul 2>&1
+  if not errorlevel 1 set "SERVER=http://localhost:8080"
+)
 if "%SERVER%"=="" call :ask_ip
 if "%SERVER%"=="" exit /b 1
 

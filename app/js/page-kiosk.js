@@ -120,24 +120,36 @@ const KioskBoot = {
         } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); }
     },
 
-    /** เครื่องพิมพ์ USB ที่เสียบกับตัวตู้ — เบราว์เซอร์พิมพ์เอง (เปิดด้วย --kiosk-printing) */
+    /**
+     * เครื่องพิมพ์ USB ที่เสียบกับตัวตู้ — เบราว์เซอร์พิมพ์เอง (เปิดด้วย --kiosk-printing) · ยกจาก cafeflow
+     * ต้องตั้งความสูงหน้าให้เท่าภาพ ไม่งั้นใช้ขนาดกระดาษของไดรเวอร์ บัตรที่ยาวกว่าถูกตัดเป็น 2 ใบ
+     * ⚠️ ไดรเวอร์ต้องตั้งกระดาษเป็นม้วนยาว (เช่น 80 × 3276 มม.) — สั้นกว่าบัตร เบราว์เซอร์จะย่อทั้งใบให้ลงหน้าเดียว
+     */
     printImage(src, mm) {
-        let stage = document.getElementById('kioskPrint');
-        if (!stage) {
-            stage = document.createElement('div');
-            stage.id = 'kioskPrint';
-            const css = document.createElement('style');
-            css.textContent = '#kioskPrint{display:none}@media print{@page{margin:0}' +
-                'html,body{background:#fff!important;height:auto!important;margin:0!important}body>*{display:none!important}' +
-                'body>#kioskPrint{display:block!important}#kioskPrint img{display:block}}';
-            document.head.appendChild(css);
-            document.body.appendChild(stage);
-        }
-        const img = new Image();
-        img.onload = () => window.print();
-        img.style.width = (mm || 72) + 'mm';
+        const old = document.getElementById('kioskPrint');
+        if (old) old.remove();
+        const f = document.createElement('iframe');
+        f.id = 'kioskPrint';
+        f.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+        document.body.appendChild(f);
+        const w = mm || 72;
+        const d = f.contentDocument;
+        d.open();
+        d.write('<!doctype html><html><head><style>@page{margin:0}html,body{margin:0;padding:0}' +
+            'img{display:block;width:' + w + 'mm}</style></head><body><img id="t"></body></html>');
+        d.close();
+        const img = d.getElementById('t');
+        img.onload = () => {
+            // ปัดความสูงลง + ซ่อนส่วนเกิน กันเศษทศนิยมล้นเป็นหน้าเปล่า
+            const h = Math.floor(w * img.naturalHeight / img.naturalWidth * 10) / 10;
+            const st = d.createElement('style');
+            st.textContent = `@page{size:${w}mm ${h}mm;margin:0}` +
+                `html,body{width:${w}mm;height:${h}mm;overflow:hidden}img{height:${h}mm}`;
+            d.head.appendChild(st);
+            try { f.contentWindow.focus(); f.contentWindow.print(); }
+            catch (err) { console.warn('[kiosk] สั่งพิมพ์ไม่ได้', err); }
+        };
         img.src = src;
-        stage.replaceChildren(img);
     },
 
     /** ไฟล์เสียงที่ร้านอัดไว้ (P5) — ไม่รู้ก็ไม่เป็นไร ตัวเล่นจะลองไฟล์เองแล้วใช้เสียงสังเคราะห์แทน */

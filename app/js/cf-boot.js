@@ -48,6 +48,13 @@
                 // โหมดเดโมยังต้องโหลด เพราะหน้าล็อกอินอ่านรายชื่อบัญชีตัวอย่างจากที่นั่น
                 if (opts.publicPage && window.CF_BACKEND === 'api') return;
 
+                // ไม่มี session → ไปหน้าล็อกอินก่อนดึงข้อมูล: /api/bootstrap จะตอบ 401 กลายเป็นจอ error
+                // ที่ไม่มีทางออก (จอแคชเชียร์/ครัวของ screen-edge.bat ไม่มีช่องพิมพ์ที่อยู่)
+                if (window.CFAuth && permission !== false && !CFAuth.isLoggedIn()) {
+                    CFAuth.guard(permission);
+                    throw new Error('redirecting');
+                }
+
                 const out = CFStore.init();
                 if (out && typeof out.then === 'function') {
                     try { await out; } catch (err) {

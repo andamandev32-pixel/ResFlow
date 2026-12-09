@@ -46,7 +46,7 @@ rem        With this flag the queue display, kitchen and cashier beep by themsel
 rem   --unsafely-treat-insecure-origin-as-secure
 rem        Camera (slip scanning) only works on https - trust *only* the shop server.
 rem        Not added on the server PC itself (localhost is already secure).
-rem   --test-type                      Chrome only: hides the yellow "unsupported command-line
+rem   --test-type                      Chrome and Edge: hides the yellow "unsupported command-line
 rem                                    flag" bar that --use-fake-ui-for-media-stream and the
 rem                                    flag above cause
 rem   --use-fake-ui-for-media-stream   grant the camera without a click (kiosk, cashier)
@@ -180,9 +180,11 @@ rem  localhost already counts as secure (camera works) - only an IP address need
 if /i not "%SERVER%"=="http://localhost:8080" set "COMMON=%COMMON% --unsafely-treat-insecure-origin-as-secure=%SERVER%"
 rem  Chrome shows "unsupported command-line flag" over the page, also on localhost because of
 rem  --use-fake-ui-for-media-stream (kiosk, cashier); --test-type hides that bar.
-if defined USECHROME set "COMMON=%COMMON% --test-type"
+rem  Edge is Chromium too and shows the same bar - so --test-type goes to both.
+set "COMMON=%COMMON% --test-type"
 if defined POS set "COMMON=%COMMON% --window-position=%POS%"
 
+if /i "%ROLE%"=="kiosk" call :start_printer_agent
 if /i "%ROLE%"=="kiosk" (
   start "" "%BROWSER%" --kiosk "%SERVER%/app/%PAGE%" %KTYPE% %COMMON% --use-fake-ui-for-media-stream --kiosk-printing
 ) else if /i "%ROLE%"=="pos" (
@@ -285,6 +287,15 @@ if errorlevel 1 (
 )
 echo  Desktop icon created - staff double-click it to open the %ROLE% screen.
 echo  ^(it points to this file: %~1 - keep the file where it is^)
+exit /b 0
+
+:start_printer_agent
+rem  Silent ticket printing: ops\kiosk-printer\agent.js hands the ticket to the USB printer without a
+rem  print preview. Only starts when printer.txt exists (see ops\README.md). Already running = it just exits.
+if not exist "%~dp0kiosk-printer\printer.txt" exit /b 0
+where node >nul 2>nul || exit /b 0
+set "RF_AGENT_ORIGINS=%SERVER%"
+start "" /min node "%~dp0kiosk-printer\agent.js"
 exit /b 0
 
 :print_setup

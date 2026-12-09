@@ -117,9 +117,27 @@ const KioskBoot = {
         try {
             const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/kiosk-ticket', { kind });
             if (r.printed) CFKiosk.cue('take_ticket', true);      // ต่อท้าย ไม่ตัดเสียงที่กำลังพูด
-            if (r.local && r.image) { await this.printImage(r.image, r.mm); return true; }
+            if (r.local) {
+                // ตัวพิมพ์บนตู้ก่อน (เงียบ ไม่มีหน้าต่าง preview) · ไม่ติด → พิมพ์ผ่านเบราว์เซอร์ตามเดิม
+                if (r.escpos && await this.printViaAgent(r.escpos)) return true;
+                if (r.image) { await this.printImage(r.image, r.mm); return true; }
+            }
             return !!r.printed;      // true = บัตรออกแล้ว → หน้าเสร็จสิ้นกลับหน้าหลักเอง
         } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); return false; }
+    },
+
+    /** ส่งงานให้ตัวพิมพ์บนตู้ (ops/kiosk-printer/agent.js) — true = พิมพ์แล้ว · ไม่ได้เปิดอยู่/ล้ม = false */
+    async printViaAgent(b64) {
+        const ac = new AbortController();
+        const t = setTimeout(() => ac.abort(), 8000);
+        try {
+            const res = await fetch('http://127.0.0.1:9101/print', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: b64 }), signal: ac.signal,
+            });
+            return res.ok;
+        } catch { return false; }
+        finally { clearTimeout(t); }
     },
 
     /**

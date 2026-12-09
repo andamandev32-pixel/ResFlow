@@ -286,7 +286,10 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
                     `INSERT INTO print_job (branch_id, order_id, device_id, doc_type, paper_width, status, printed_at)
                      VALUES ($1,$2,$3,'PAYMENT_TICKET',$4,'DONE',now()) RETURNING id`,
                     [branchId(), o.id, printer.id, width]);
+                // escpos = byte พร้อมพิมพ์ — ตัวพิมพ์บนตู้ (ops/kiosk-printer) ส่งเข้า USB เงียบ ๆ ได้เลย
+                const bytes = escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height });
                 return { printed: true, local: true, jobId: r.rows[0].id, dots: doc.width, mm: mmOf(doc.width),
+                         escpos: Buffer.from(bytes).toString('base64'),
                          image: 'data:image/png;base64,' + png.toString('base64') };
             }
 

@@ -295,6 +295,8 @@
         return {
             render,
             reset() { st.cart = []; st.sheet = null; st.msg = ''; render(); },
+            /** คืนตะกร้าที่ล้างไปแล้ว (เช่น ยกเลิกบิล QR ที่ POS) */
+            restore(cart) { st.cart = cart.map((l) => Object.assign({}, l, { mods: l.mods.slice() })); st.sheet = null; st.msg = ''; render(); },
             setMessage(m) { st.msg = m || ''; render(); },
             get cart() { return st.cart; },
             total,

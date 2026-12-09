@@ -201,7 +201,7 @@ function toPayment(r) {
         id: r.id, orderId: r.order_id, method: r.method, amount: num(r.amount),
         received: num(r.received), change: num(r.change_amount),
         ref: r.ref, bank: r.bank, txAt: iso(r.tx_at),
-        verifiedBy: r.verified_by,
+        verifiedBy: r.verified_by, verifyMethod: r.verify_method,
         overrideBy: r.override_by, overrideReason: r.override_reason,
         overrideAt: iso(r.override_at),
         status: r.status, createdAt: iso(r.created_at),

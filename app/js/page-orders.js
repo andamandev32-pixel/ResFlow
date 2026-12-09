@@ -293,6 +293,8 @@ const OrdersPage = {
                 ${p.method === 'QR' ? kv('ธนาคาร', e(p.bank || '—')) : ''}
                 ${p.method === 'QR' ? kv('เลขอ้างอิง', `<span class="cf-kv-ref" title="${e(p.ref || '')}">${e(p.ref || '—')}</span>`) : ''}
                 ${p.method === 'QR' ? kv('เวลาทำรายการ', p.txAt ? CFApp.dateTime(p.txAt) : '—') : ''}
+                ${kv('ตรวจโดย', e(p.verifyMethod === 'CAMERA' ? 'กล้อง (สแกนสลิป)' : p.verifyMethod === 'GATEWAY' ? 'ระบบ Beam'
+                    : p.verifyMethod === 'STAFF' ? 'พนักงาน' : '—'))}
                 ${kv('ผู้ยืนยัน', e(CFApp.actorName(p.verifiedBy)))}
                 ${p.overrideBy ? kv('ยืนยันแทนระบบโดย', e(CFApp.actorName(p.overrideBy))) : ''}
                 ${p.overrideBy ? kv('เวลาที่ยืนยันแทน', CFApp.dateTime(p.overrideAt)) : ''}

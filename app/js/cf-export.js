@@ -108,6 +108,7 @@ const CFExport = {
                 p.received != null ? p.received.toFixed(2) : '',
                 p.change != null ? p.change.toFixed(2) : '',
                 p.ref || '', p.bank || '', p.txAt || '',
+                p.verifyMethod || '',
                 p.verifiedBy ? CFApp.actorName(p.verifiedBy) : '',
                 p.overrideBy ? CFApp.actorName(p.overrideBy) : '',
                 p.overrideReason || '',
@@ -115,7 +116,7 @@ const CFExport = {
             ]);
         return this.toCsv(
             ['order_no', 'method', 'amount', 'received', 'change', 'ref', 'bank', 'tx_datetime',
-             'verified_by', 'override_by', 'override_reason', 'status'],
+             'verify_method', 'verified_by', 'override_by', 'override_reason', 'status'],
             rows
         );
     },

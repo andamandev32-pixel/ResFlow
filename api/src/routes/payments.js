@@ -285,7 +285,7 @@ async function checkSlip(deps, orderId, buf, ctx) {
                     { reason: 'สลิปผ่านการตรวจหลัง QR หมดเวลา' }, sys);
             }
             await transition(c, br, orderId, 'PAID',
-                { method: 'QR', ref: parsed.ref, bank: parsed.bank }, sys);
+                { method: 'QR', ref: parsed.ref, bank: parsed.bank, verifyMethod: 'CAMERA' }, sys);
             await c.query(
                 `UPDATE payment_slip SET payment_id =
                     (SELECT id FROM payment WHERE order_id = $1 AND status = 'PAID' LIMIT 1)

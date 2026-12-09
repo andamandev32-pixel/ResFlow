@@ -214,7 +214,7 @@ async function pollCharge(branchId, chargeId, p) {
         if (st.status === 'SUCCEEDED') {
             // Bolt สำเร็จแล้วได้ chargeId ของ Beam — ใช้ตอนคืนเงิน
             await settlePaid(c, branchId, ch.order_id, {
-                method: st.method || 'QR', provider: 'BEAM', ref: st.chargeId || ch.provider_ref,
+                method: st.method || 'QR', provider: 'BEAM', ref: st.chargeId || ch.provider_ref, verifyMethod: 'GATEWAY',
             }, sys);
         } else if (st.status === 'EXPIRED') {
             const o = (await c.query('SELECT status, service_mode FROM cf_order WHERE id = $1', [ch.order_id])).rows[0];

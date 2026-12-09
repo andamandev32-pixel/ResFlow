@@ -509,7 +509,7 @@ async function settlePaid(c, branchId, orderId, pay, ctx) {
     }
     return transition(c, branchId, orderId, 'PAID', {
         method: pay.method, provider: pay.provider, providerRef: pay.ref, ref: pay.ref,
-        bank: pay.provider || null, received: pay.received,
+        bank: pay.provider || null, received: pay.received, verifyMethod: pay.verifyMethod,
     }, ctx);
 }
 
@@ -529,6 +529,11 @@ async function settlePayment(c, branchId, order, opts, ctx) {
         }
     }
 
+    // ใครตัดสินว่าจ่ายแล้ว — เชื่อ opts.verifyMethod เฉพาะที่เซิร์ฟเวอร์เรียกเอง (ctx SYSTEM)
+    // คำขอจากหน้าเว็บส่งอะไรมาก็เป็น STAFF เสมอ
+    const verifyMethod = ctx.actorKind === 'SYSTEM' && ['CAMERA', 'GATEWAY'].includes(opts.verifyMethod)
+        ? opts.verifyMethod : 'STAFF';
+
     const existing = (await c.query(
         "SELECT * FROM payment WHERE order_id = $1 AND status <> 'REFUNDED' ORDER BY created_at LIMIT 1",
         [order.id])).rows[0];
@@ -544,21 +549,21 @@ async function settlePayment(c, branchId, order, opts, ctx) {
                     tx_at = COALESCE(tx_at, now()), verified_by = $7,
                     override_by = $8, override_reason = $9,
                     override_at = CASE WHEN $8::text IS NULL THEN NULL ELSE now() END,
-                    updated_at = now()
+                    verify_method = $10, updated_at = now()
               WHERE id = $1`,
             [paymentId, amount, received, change, opts.ref || null, opts.bank || null,
              ctx.actorUserId || 'SYSTEM',
-             opts.override ? ctx.actorUserId : null, opts.override ? opts.reason : null]);
+             opts.override ? ctx.actorUserId : null, opts.override ? opts.reason : null, verifyMethod]);
     } else {
         await c.query(
             `INSERT INTO payment (id, branch_id, order_id, method, amount, received,
                                   change_amount, ref, bank, tx_at, status, verified_by,
-                                  override_by, override_reason, override_at)
+                                  override_by, override_reason, override_at, verify_method)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),'PAID',$10,$11,$12,
-                     CASE WHEN $11::text IS NULL THEN NULL ELSE now() END)`,
+                     CASE WHEN $11::text IS NULL THEN NULL ELSE now() END, $13)`,
             [paymentId, branchId, order.id, method, amount, received, change,
              opts.ref || null, opts.bank || null, ctx.actorUserId || 'SYSTEM',
-             opts.override ? ctx.actorUserId : null, opts.override ? opts.reason : null]);
+             opts.override ? ctx.actorUserId : null, opts.override ? opts.reason : null, verifyMethod]);
     }
 
     // ผู้ให้บริการ (Beam) — เก็บ chargeId ไว้ใช้ตอนคืนเงิน · วิธีจ่ายจริงลงบิลด้วย (บัตร/QR/e-wallet)

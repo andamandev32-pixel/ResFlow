@@ -188,7 +188,7 @@ if /i "%ROLE%"=="kiosk" call :start_printer_agent
 if /i "%ROLE%"=="kiosk" (
   start "" "%BROWSER%" --kiosk "%SERVER%/app/%PAGE%" %KTYPE% %COMMON% --use-fake-ui-for-media-stream --kiosk-printing
 ) else if /i "%ROLE%"=="pos" (
-  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-fullscreen %COMMON%
+  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-fullscreen %COMMON% --use-fake-ui-for-media-stream
 ) else if /i "%ROLE%"=="tables" (
   start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" %COMMON%
 ) else if /i "%ROLE%"=="cashier" (

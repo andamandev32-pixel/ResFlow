@@ -83,7 +83,7 @@ const PosPage = {
             contentHtml: this.cashHtml(total),
             footerHtml: this.footerHtml(null),
             onOpen: () => { refreshIcons(); this.loadMethods(); },
-            onClose: () => { this.pending = null; },
+            onClose: () => { this.pending = null; this.stopCam(); },
         });
         return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
     },
@@ -105,12 +105,16 @@ const PosPage = {
         const bolt = RFPay.boltDevices();
         const B = (cls, fn, icon, label) => `<button class="btn ${cls}" onclick="PosPage.${fn}"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`;
         return [
+            B('btn-outline', 'cancelPay()', 'x', 'ยกเลิก'),
             pm.beamQr ? B('btn-outline', "payBeam('QR')", 'qr-code', 'QR (Beam)') : '',
             pm.boltCard && bolt.length ? B('btn-outline', "payBeam('TERMINAL')", 'credit-card', 'บัตรที่เครื่อง Bolt') : '',
             pm.staticQr ? B('btn-outline', 'payQr()', 'qr-code', pm.beamQr ? 'QR ของร้าน' : 'QR พร้อมเพย์') : '',
             pm.cash !== false ? B('btn-primary', 'payCash()', 'banknote', 'รับเงินสด') : '',
         ].join('');
     },
+    /** ยกเลิกตอนเลือกวิธีรับเงิน — ยังไม่มีบิล ปิดหน้าต่างแล้วตะกร้ายังอยู่ */
+    cancelPay() { Drawer.close(); },
+
     async loadMethods() {
         const bolt = RFPay.boltDevices();
         const m = await RFPay.methods(bolt.length ? bolt[0].id : null);
@@ -180,15 +184,117 @@ const PosPage = {
         try {
             const bill = await this.createBill('WAITING_PAYMENT');
             const qr = await CFApi.post('/api/orders/' + encodeURIComponent(bill.orderId) + '/qr', {});
+            const cart = this.pending.cart;
             this.pending = null;
             this.panel.reset();
             Drawer.setTitle('ให้ลูกค้าสแกนจ่าย · บิล ' + CFApp.esc(bill.orderNo));
             Drawer.setContent(`<div style="text-align:center">
                 <div class="rf-pos-qr">${qr.svg}</div>
                 <div class="rf-tab-total" style="justify-content:center;gap:12px"><span>ยอด</span><b>฿${CFApp.money(qr.amount)}</b></div>
-                <div class="ds-note">จ่ายแล้วบิลเข้าครัวเอง · ตรวจสลิปหรือยืนยันแทนได้ที่หน้าแคชเชียร์</div></div>`);
-            Drawer.setFooter('<button class="btn btn-primary" onclick="Drawer.close()">เสร็จ</button>');
+                <div class="ds-note">จ่ายแล้วบิลเข้าครัวเอง · หรือสแกนสลิปของลูกค้าด้านล่าง</div>
+                <div id="posSlip" style="margin-top:12px"></div></div>`);
+            this.slipIdle();
+            this._qrBill = { orderId: bill.orderId, orderNo: bill.orderNo, cart };
+            Drawer.setFooter(`<button class="btn btn-outline" onclick="PosPage.cancelQr()"><i data-lucide="x" class="icon-sm"></i> ยกเลิกบิล</button>
+                <button class="btn btn-primary" onclick="Drawer.close()">เสร็จ</button>`);
+            refreshIcons();
         } catch (err) { showToast(err.message || 'ออก QR ไม่สำเร็จ', 'error', 5000); }
+    },
+
+    /* ── สแกนสลิปที่หน้า QR ──
+       ส่ง "ภาพ" ไปให้เซิร์ฟเวอร์ตรวจ (endpoint เดียวกับคีออสก์) — เบราว์เซอร์ไม่ตัดสินเอง
+       ผ่านครบกฎ + ร้านตั้ง slipMode=auto → PAID · ไม่งั้นเข้าคิวตรวจของแคชเชียร์ */
+    slipBox() { return document.getElementById('posSlip'); },
+    slipIdle(msg) {
+        const el = this.slipBox(); if (!el) return;
+        el.innerHTML = (msg ? `<div class="ds-note" style="margin-bottom:8px">${msg}</div>` : '') +
+            `<button class="btn btn-outline" onclick="PosPage.startCam()"><i data-lucide="camera" class="icon-sm"></i> สแกนสลิป</button>`;
+        refreshIcons();
+    },
+    async startCam() {
+        const el = this.slipBox(); if (!el) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            this.slipIdle('เครื่องนี้ใช้กล้องไม่ได้ (ต้องเปิดผ่าน HTTPS หรือ localhost) — ตรวจสลิปที่หน้าแคชเชียร์แทน');
+            return;
+        }
+        try {
+            this._cam = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        } catch (err) {
+            this.slipIdle('เปิดกล้องไม่ได้ — อนุญาตการใช้กล้อง หรือตรวจสลิปที่หน้าแคชเชียร์แทน');
+            return;
+        }
+        el.innerHTML = `<video id="posCamV" autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;max-height:260px;object-fit:contain"></video>
+            <div id="posSlipMsg" class="ds-note" style="margin:8px 0">ให้เห็นทั้งสลิป (ยอด วันที่ ชื่อผู้รับ) แล้วกด "ถ่าย"</div>
+            <div style="display:flex;gap:8px">
+                <button class="btn btn-outline" onclick="PosPage.stopCam(true)">ปิดกล้อง</button>
+                <button class="btn btn-primary" id="posSnapBtn" onclick="PosPage.snapSlip()"><i data-lucide="camera" class="icon-sm"></i> ถ่าย</button>
+            </div>`;
+        const v = document.getElementById('posCamV');
+        v.srcObject = this._cam;
+        v.play().catch(() => {});
+        refreshIcons();
+    },
+    stopCam(back) {
+        if (this._cam) { this._cam.getTracks().forEach((t) => t.stop()); this._cam = null; }
+        if (back) this.slipIdle();
+    },
+    async snapSlip() {
+        const b = this._qrBill, v = document.getElementById('posCamV');
+        if (!b || !v || !v.videoWidth || this._snapping) return;
+        this._snapping = true;
+        const btn = document.getElementById('posSnapBtn'), msg = document.getElementById('posSlipMsg');
+        if (btn) btn.disabled = true;
+        if (msg) msg.textContent = 'กำลังตรวจสอบสลิป…';
+        try {
+            const c = document.createElement('canvas');
+            const s = Math.min(1, 1600 / v.videoWidth);
+            c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+            const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+            const r = await CFApi.upload('/api/orders/' + encodeURIComponent(b.orderId) + '/slip', blob, 'slip.jpg');
+            if (r.outcome === 'PAID') {
+                this.stopCam(); this._qrBill = null;
+                this.done('บิล ' + b.orderNo + ' ชำระแล้ว (สลิปผ่าน) · ส่งเข้าครัวแล้ว');
+                return;
+            }
+            const got = r.parsed || {};
+            if (r.outcome === 'REVIEW') {
+                this.stopCam(); this._qrBill = null;
+                Drawer.close();
+                showToast('บิล ' + b.orderNo + ' รอตรวจสลิป (ยอดในสลิป ฿' + CFApp.money(got.amount || 0) +
+                          ' / ยอดบิล ฿' + CFApp.money(r.expected) + ') — ตรวจที่คิวรอชำระ', 'warning', 8000);
+                return;
+            }
+            const bad = (r.checks || []).find((x) => x.level === 'FAIL') || (r.checks || []).find((x) => !x.ok);
+            const why = r.verdict === 'FAIL' && bad ? bad.msg
+                : got.amount == null ? 'อ่านยอดเงินไม่ออก ถือสลิปนิ่ง ๆ ให้เห็นยอด'
+                : 'อ่านสลิปไม่ชัด ลองถ่ายใหม่';
+            if (msg) msg.textContent = why + (r.triesLeft ? ' · ลองได้อีก ' + r.triesLeft + ' ครั้ง' : '');
+        } catch (err) {
+            const st = err.data && err.data.orderStatus;
+            if (st === 'PAID' || st === 'SENT_TO_KITCHEN') {
+                this.stopCam(); this._qrBill = null;
+                this.done('บิล ' + b.orderNo + ' ชำระแล้ว'); return;
+            }
+            if (msg) msg.textContent = err.message || 'ส่งสลิปไม่สำเร็จ';
+        } finally {
+            this._snapping = false;
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    /** ยกเลิกบิล QR ที่ลูกค้ายังไม่จ่าย — บิลถูกยกเลิก (ไม่เข้าครัว) และคืนตะกร้าให้คีย์ต่อ */
+    async cancelQr() {
+        const b = this._qrBill;
+        if (!b) { Drawer.close(); return; }
+        this.stopCam();
+        const ok = await CFOrders.transition(b.orderId, 'CANCELLED', { reason: 'แคชเชียร์ยกเลิกก่อนลูกค้าจ่าย (POS)' });
+        if (ok === false) return;        // จ่ายไปแล้วหรือยกเลิกไม่ได้ — บิลยังอยู่ ไม่ล้างหน้าจอ
+        this._qrBill = null;
+        Drawer.close();
+        this.panel.restore(b.cart);
+        showToast('ยกเลิกบิล ' + b.orderNo + ' แล้ว — ตะกร้าคืนให้', 'success', 4000);
     },
 
     done(msg) {

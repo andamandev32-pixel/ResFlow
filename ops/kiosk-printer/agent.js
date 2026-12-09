@@ -52,7 +52,10 @@ const server = http.createServer((req, res) => {
     const origin = String(req.headers.origin || '').replace(/\/+$/, '');
     const allowed = ORIGINS.includes(origin);
     // คำขอที่ไม่มี Origin (เช่น curl จากเครื่องนี้เอง) ใช้ตรวจสุขภาพได้ แต่สั่งพิมพ์ไม่ได้
-    if (origin && !allowed) return reply(res, 403, { ok: false, error: 'origin ไม่ได้รับอนุญาต' });
+    if (origin && !allowed) {
+        console.warn('[kiosk-printer] ปฏิเสธ origin ' + origin + ' · ที่อนุญาต: ' + (ORIGINS.join(', ') || '(ว่าง)'));
+        return reply(res, 403, { ok: false, error: 'origin ไม่ได้รับอนุญาต' });
+    }
     const cors = allowed ? origin : null;
 
     if (req.method === 'OPTIONS') return reply(res, 204, {}, cors);
@@ -78,6 +81,7 @@ const server = http.createServer((req, res) => {
             const buf = Buffer.from(String(body.data || ''), 'base64');
             if (!buf.length) return reply(res, 400, { ok: false, error: 'ไม่มีข้อมูลพิมพ์' }, cors);
             await sendUsb(name, buf);
+            console.log('[kiosk-printer] พิมพ์แล้ว ' + buf.length + ' byte');
             reply(res, 200, { ok: true, bytes: buf.length }, cors);
         } catch (err) {
             console.error('[kiosk-printer]', err.message);

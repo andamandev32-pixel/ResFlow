@@ -5430,7 +5430,7 @@ const CFKiosk = {
         }).join('');
 
         return `
-        ${this.topHtml({ title: this.t('เลือกตัวเลือก'), sub: this.lang() === 'en' ? this.nm(CFStore.byId('categories', p.categoryId)) : (p.groupTh || ''), back: 'menu' })}
+        ${this.brandTopHtml()}
         <div class="cfk-item">
             <div class="cfk-item-left">
                 <div class="cfk-hero">${CFKioskArt.tile(p, L.serveType)}</div>
@@ -5460,7 +5460,7 @@ const CFKiosk = {
                 </div>
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${this.t('ยกเลิก')}</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.addToCart()">
                     ${CFKioskArt.icon('check')} ${L.lineId ? this.t('บันทึก') : this.t('เพิ่มลงตะกร้า')} · ฿${CFApp.money(this.lineTotal(L))}
                 </button>
@@ -5705,7 +5705,7 @@ const CFKiosk = {
         const inCart = new Set(this.state.cart.map((l) => l.productId));
 
         return `
-        ${this.topHtml({ title: this.t('เพิ่มอีกสักหน่อยไหม?'), sub: this.t('แนะนำสำหรับคุณ'), back: 'cart' })}
+        ${this.brandTopHtml()}
         <div class="cfk-upsell">
             <div class="cfk-upgrid">
                 ${picks.map((p) => {
@@ -5724,7 +5724,7 @@ const CFKiosk = {
                 }).join('')}
             </div>
             <div class="cfk-actionbar">
-                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.toPay()">${this.t('ไม่ ขอบคุณ')}</button>
+                <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toPay()">
                     ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
                 </button>

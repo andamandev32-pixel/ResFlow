@@ -12,6 +12,9 @@ rem    screen-edge.bat display autostart   also open this screen every time Wind
 rem    screen-edge.bat noautostart         stop opening screens by themselves on this PC
 rem    screen-edge.bat kiosk shortcut      also put a Desktop icon (Thai name) that opens this
 rem                                        screen - shop staff use that, not this file or the menu
+rem    screen-edge.bat kiosk printsetup    once per kiosk PC with a USB printer: open the kiosk's
+rem                                        browser profile WITH the print dialog, to pick the paper
+rem                                        size (else the queue ticket prints shrunk)
 rem
 rem  Autostart on the server PC: the role goes into ResFlowScreen\autostart.txt and
 rem  run-resflow.ps1 opens it once the API is up (not the Startup folder - antivirus
@@ -134,6 +137,8 @@ if defined USECHROME (
   set "KTYPE=--edge-kiosk-type=fullscreen"
   set "BFLAGS="
 )
+
+if /i "%~2"=="printsetup" ( call :print_setup & exit /b 0 )
 
 rem ---- can we reach the server? (warn, still open - it may be booting) ----
 curl -s -m 4 -o nul "%SERVER%/api/health" >nul 2>&1
@@ -280,6 +285,31 @@ if errorlevel 1 (
 )
 echo  Desktop icon created - staff double-click it to open the %ROLE% screen.
 echo  ^(it points to this file: %~1 - keep the file where it is^)
+exit /b 0
+
+:print_setup
+rem  The browser remembers paper size / margins / scale per profile, and --kiosk-printing reuses
+rem  them. Same profile as the kiosk, but a normal window so the print dialog shows. The kiosk
+rem  must be closed first: a running browser keeps --kiosk-printing and prints without asking.
+if /i not "%ROLE%"=="kiosk" ( echo  [x] printsetup is for the kiosk only: screen-edge.bat kiosk printsetup & pause & exit /b 1 )
+echo.
+echo  Kiosk printer setup
+echo    1  Close the kiosk screen first ^(Alt+F4^)
+echo    2  In the window that opens, press Ctrl+P
+echo    3  Destination : the kiosk's ticket printer
+echo       More settings:
+echo         Paper size          the longest roll size, e.g. 72 x 220 mm
+echo         Margins             None
+echo         Scale               100
+echo         Headers and footers off
+echo    4  Press Print once - the settings are saved when you print
+echo    5  Close that window, then: screen-edge.bat kiosk
+echo.
+echo  Press a key when the kiosk screen is closed.
+pause >nul
+start "" "%BROWSER%" --new-window "%SERVER%/app/kiosk.html" --no-first-run %BFLAGS% --user-data-dir="%LOCALAPPDATA%\%UDD%"
+echo  Opened. Press a key to close this help when you are done.
+pause >nul
 exit /b 0
 
 :forget_monitor

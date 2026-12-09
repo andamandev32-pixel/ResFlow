@@ -5042,7 +5042,7 @@ const CFKiosk = {
         this.render();
     },
 
-    reset() {
+    reset(keepVoice) {
         clearTimeout(this._idle); clearInterval(this._qr); clearInterval(this._doneT); clearInterval(this._chargeT);
         clearInterval(this._pendT);
         this.state.charge = null;
@@ -5059,7 +5059,7 @@ const CFKiosk = {
         this.state.upsellShown = false;
         this.state.lang = this.defaultLang();      // ลูกค้าคนถัดไปเริ่มที่ภาษาของร้าน
         this.state.screen = 'attract';
-        if (window.RFVoice) RFVoice.stop();
+        if (window.RFVoice && !keepVoice) RFVoice.stop();
         this.render();
     },
 
@@ -6785,8 +6785,12 @@ const CFKiosk = {
         setTimeout(() => this.startDone(sec), 0);
         // หน้าวาดซ้ำได้ — แจ้งครั้งเดียวต่อบิล
         if (typeof this.opts.onDone === 'function' && this.state.orderId && this._doneFor !== this.state.orderId) {
-            this._doneFor = this.state.orderId;
-            this.opts.onDone(this.state.orderId, kind);
+            const oid = this._doneFor = this.state.orderId;
+            // onDone คืน Promise<true> เมื่อพิมพ์บัตรเสร็จ → กลับหน้าหลักเลย ไม่ต้องรอนับถอยหลัง
+            // (พิมพ์ไม่ได้/ไม่มีเครื่องพิมพ์ = ไม่คืน true ก็นับถอยหลังตามเดิม · ไม่ตัดเสียง "รับบัตรคิว")
+            Promise.resolve(this.opts.onDone(oid, kind)).then((printed) => {
+                if (printed === true && this.state.screen === 'done' && this.state.orderId === oid) this.reset(true);
+            }).catch(() => {});
         }
 
         // [ไอคอน, สีวงกลม, หัวข้อ, สิ่งที่ลูกค้าต้องทำต่อ]

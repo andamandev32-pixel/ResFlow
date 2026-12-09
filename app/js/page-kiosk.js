@@ -117,8 +117,9 @@ const KioskBoot = {
         try {
             const r = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/kiosk-ticket', { kind });
             if (r.printed) CFKiosk.cue('take_ticket', true);      // ต่อท้าย ไม่ตัดเสียงที่กำลังพูด
-            if (r.local && r.image) this.printImage(r.image, r.mm);
-        } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); }
+            if (r.local && r.image) { await this.printImage(r.image, r.mm); return true; }
+            return !!r.printed;      // true = บัตรออกแล้ว → หน้าเสร็จสิ้นกลับหน้าหลักเอง
+        } catch (err) { console.warn('[kiosk] พิมพ์ใบรับไม่สำเร็จ', err); return false; }
     },
 
     /**
@@ -128,6 +129,7 @@ const KioskBoot = {
      *    ต้องเลือกในหน้าพิมพ์ของโปรไฟล์คีออสก์: screen-edge.bat kiosk printsetup (ops/README.md)
      */
     printImage(src, mm) {
+      return new Promise((resolve) => {
         const old = document.getElementById('kioskPrint');
         if (old) old.remove();
         const f = document.createElement('iframe');
@@ -148,10 +150,15 @@ const KioskBoot = {
             st.textContent = `@page{size:${w}mm ${h}mm;margin:0}` +
                 `html,body{width:${w}mm;height:${h}mm;overflow:hidden}img{height:${h}mm}`;
             d.head.appendChild(st);
-            try { f.contentWindow.focus(); f.contentWindow.print(); }
-            catch (err) { console.warn('[kiosk] สั่งพิมพ์ไม่ได้', err); }
+            try {
+                f.contentWindow.addEventListener('afterprint', () => resolve());
+                setTimeout(resolve, 10000);      // afterprint ไม่การันตี
+                f.contentWindow.focus(); f.contentWindow.print();
+            } catch (err) { console.warn('[kiosk] สั่งพิมพ์ไม่ได้', err); resolve(); }
         };
+        img.onerror = () => resolve();
         img.src = src;
+      });
     },
 
     /** ไฟล์เสียงที่ร้านอัดไว้ (P5) — ไม่รู้ก็ไม่เป็นไร ตัวเล่นจะลองไฟล์เองแล้วใช้เสียงสังเคราะห์แทน */

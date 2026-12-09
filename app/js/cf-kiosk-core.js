@@ -668,15 +668,6 @@ const CFKiosk = {
             </div>`;
         }).join('');
 
-        const hidden = CFRules.hiddenFor(L.serveType, p.categoryId);
-        // บอกเฉพาะสินค้าที่สลับแบบเสิร์ฟได้ (เช่น ร้อน/เย็น) — ของกินราคาเดียวไม่มีอะไรให้สลับ
-        const switchable = CFApp.serveTypesOf(p).length > 1;
-        const hiddenNote = (hidden.length && groups.length && switchable) ? `
-            <div class="cfk-note" style="margin-top:calc(var(--u)*1.6)">
-                ${CFKioskArt.icon('alert')}
-                <span>${e(this.t('แบบ "{serve}" ไม่มี: {groups}', { serve: this.serveLabel(L.serveType), groups: hidden.map((g) => this.nm(g)).join(' · ') }))}</span>
-            </div>` : '';
-
         return `
         ${this.topHtml({ title: this.t('เลือกตัวเลือก'), sub: this.lang() === 'en' ? this.nm(CFStore.byId('categories', p.categoryId)) : (p.groupTh || ''), back: 'menu' })}
         <div class="cfk-item">
@@ -695,8 +686,7 @@ const CFKiosk = {
                         <div class="cfk-item-price">฿${CFApp.money(CFApp.priceOf(p, L.serveType) || 0)}</div>
                     </div>
                     ${serveBlock}
-                    ${optBlock || '<div class="cfk-note">' + this.t('เมนูนี้ไม่มีตัวเลือกเพิ่มเติม') + '</div>'}
-                    ${hiddenNote}
+                    ${optBlock}
                     <div class="cfk-item-qtyrow">
                         <b>${this.t('จำนวน')}</b>
                         <div class="cfk-qty">

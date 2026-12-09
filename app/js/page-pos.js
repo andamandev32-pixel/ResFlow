@@ -184,6 +184,7 @@ const PosPage = {
         try {
             const bill = await this.createBill('WAITING_PAYMENT');
             const qr = await CFApi.post('/api/orders/' + encodeURIComponent(bill.orderId) + '/qr', {});
+            this._qrPayload = qr.payload;
             const cart = this.pending.cart;
             this.pending = null;
             this.panel.reset();
@@ -225,7 +226,7 @@ const PosPage = {
             return;
         }
         el.innerHTML = `<video id="posCamV" autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;max-height:260px;object-fit:contain"></video>
-            <div id="posSlipMsg" class="ds-note" style="margin:8px 0">ให้เห็นทั้งสลิป (ยอด วันที่ ชื่อผู้รับ) แล้วกด "ถ่าย"</div>
+            <div id="posSlipMsg" class="ds-note" style="margin:8px 0">วางสลิปให้เห็นทั้งใบ (ยอด วันที่ ชื่อผู้รับ) — ระบบถ่ายให้เอง หรือกด "ถ่าย"</div>
             <div style="display:flex;gap:8px">
                 <button class="btn btn-outline" onclick="PosPage.stopCam(true)">ปิดกล้อง</button>
                 <button class="btn btn-primary" id="posSnapBtn" onclick="PosPage.snapSlip()"><i data-lucide="camera" class="icon-sm"></i> ถ่าย</button>
@@ -234,8 +235,52 @@ const PosPage = {
         v.srcObject = this._cam;
         v.play().catch(() => {});
         refreshIcons();
+        this.autoScan();
+    },
+    /** เห็น QR บนสลิปเมื่อไร ถ่ายส่งตรวจเอง (เหมือนคีออสก์) · ถ่ายแล้วไม่ผ่าน = รอให้สลิปพ้นกรอบก่อนค่อยถ่ายซ้ำ */
+    async autoScan() {
+        clearInterval(this._scanT);
+        if (!window.jsQR) {
+            try {
+                await new Promise((ok, fail) => {
+                    const s = document.createElement('script');
+                    s.src = 'vendor/jsQR.js'; s.onload = ok; s.onerror = fail;
+                    document.head.appendChild(s);
+                });
+            } catch { return; }          // โหลดไม่ได้ = ใช้ปุ่ม "ถ่าย" ตามเดิม
+        }
+        let tick = 0, armed = true, lastSeen = 0;
+        this._scanT = setInterval(() => {
+            const v = document.getElementById('posCamV');
+            if (!v) { clearInterval(this._scanT); return; }
+            if (this._snapping || !v.videoWidth) return;
+            const code = this.qrFromVideo(v, tick++);
+            // QR ของร้านเองสะท้อนเข้ากล้อง/ไม่ใช่ QR สลิป → ไม่นับ
+            const slip = code && code !== this._qrPayload && (!window.CFSlipRules || CFSlipRules.parseSlipQr(code));
+            if (slip) { lastSeen = Date.now(); if (armed) { armed = false; this.snapSlip(); } }
+            else if (!armed && Date.now() - lastSeen > 1200) armed = true;
+        }, 250);
+    },
+    qrFromVideo(v, tick) {
+        const vw = v.videoWidth, vh = v.videoHeight;
+        const c = this._qrCv || (this._qrCv = document.createElement('canvas'));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        const full = tick % 2 === 0 || vw < 1000;      // คี่ = กลางภาพความละเอียดเต็ม (QR บนสลิปเล็ก)
+        if (full) {
+            const s = Math.min(1, 800 / vw);
+            c.width = Math.round(vw * s); c.height = Math.round(vh * s);
+            g.drawImage(v, 0, 0, c.width, c.height);
+        } else {
+            const cw = Math.round(vw * 0.6), ch = Math.round(vh * 0.6), s = Math.min(1, 1200 / cw);
+            c.width = Math.round(cw * s); c.height = Math.round(ch * s);
+            g.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+        }
+        const img = g.getImageData(0, 0, c.width, c.height);
+        const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+        return r && r.data ? r.data : null;
     },
     stopCam(back) {
+        clearInterval(this._scanT);
         if (this._cam) { this._cam.getTracks().forEach((t) => t.stop()); this._cam = null; }
         if (back) this.slipIdle();
     },

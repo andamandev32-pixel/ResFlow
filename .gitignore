@@ -32,3 +32,5 @@ hq/node_modules/
 /ocr-svc/.venv/
 /ocr-svc/.venv-ov/
 __pycache__/
+# ฉบับเผยแพร่บนเว็บ (node presentation/build.mjs --public) — สร้างใหม่ได้เสมอ
+dist/*-public.html

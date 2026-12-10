@@ -1,4 +1,4 @@
-// รวมทุกอย่างเป็นไฟล์เดียว: node presentation/build.mjs [--pdf]
+// รวมทุกอย่างเป็นไฟล์เดียว: node presentation/build.mjs [--pdf] [--public]
 // ต้นแบบ: queue_2026/presentation/build.mjs (ธีมและโครงเดียวกัน)
 import fs from 'fs';
 import path from 'path';
@@ -8,6 +8,10 @@ import { execFileSync } from 'child_process';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(dir, '..');
 const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+// --public = ฉบับเผยแพร่บนเว็บ andamantech.net/demos: ตัดสไลด์ภายใน/แทนข้อความ ตามค่าใน presentation/public.config.json
+const PUB = process.argv.includes('--public') ? JSON.parse(rd('public.config.json')) : null;
+// แทนข้อความแบบต้องเจอทุกคู่ ถ้าต้นฉบับเปลี่ยนจนหาไม่เจอให้ build ล้ม ไม่ปล่อยข้อมูลภายในหลุดออกไปเงียบ ๆ
+const swap = (h, pairs, where) => { for (const [a, b] of pairs || []) { if (!h.includes(a)) throw new Error(`public (${where}): ไม่เจอ "${a}"`); h = h.split(a).join(b); } return h; };
 const b64 = (f) => fs.readFileSync(path.join(dir, 'assets', f)).toString('base64');
 const lucide = createRequire(import.meta.url)('./vendor/lucide.min.js');
 
@@ -134,12 +138,17 @@ const D = {
 
 /* ---------- แปลง source ---------- */
 let html = rd('index.src.html');
+if (PUB) {
+  html = swap(html, PUB.srcReplace, 'source');
+  html = html.replace(/<section class="slide[^"]*"[^>]*>[\s\S]*?<\/section>\s*/g, (m) => (PUB.exclude || []).includes((/data-key="([^"]*)"/.exec(m.slice(0, m.indexOf('>'))) || [])[1]) ? '' : m);
+}
 // ภาพตู้ลายเส้น + หน้าจอแรกของตู้จริงวางทับพื้นที่จอ (x38 y34 w154 ใน viewBox 240×640)
 const kiosk = (H) => { const k = H / 640; return `<div class="kio" style="width:${(240 * k).toFixed(1)}px;height:${H}px"><img src="@@kiosk" alt="ตู้สั่งอาหาร มีเครื่อง EDC ข้างตู้"><div class="ksc" style="left:${(38 * k).toFixed(1)}px;top:${(34 * k).toFixed(1)}px"><div data-mount="kiosk" data-screen="attract" data-w="${(154 * k).toFixed(1)}"></div></div></div>`; };
 html = html.replace(/\{\{kiosk:(\d+)\}\}/g, (_, h) => kiosk(+h));
 html = html.replace(/\{\{i:([a-z0-9-]+)\}\}/g, (_, n) => ic(n)).replace(/\{\{d:(\w+)\}\}/g, (_, n) => D[n]());
 const secs = ['', 'ภาพรวมระบบ', 'อุปกรณ์', 'จำลองการทำงาน', 'การใช้งานแต่ละบทบาท'];
 const PH = { mvp: '<span class="ph-tag ok">MVP เฟส 1</span>', next: '<span class="ph-tag">เฟสถัดไป</span>' };
+if (PUB) Object.assign(PH, PUB.phase || {});
 const list = [];
 let n = 0;
 html = html.replace(/<section class="slide([^"]*)"([^>]*)>([\s\S]*?)<\/section>/g, (_, cls, attr, body) => {
@@ -168,6 +177,7 @@ const art = fs.readFileSync(path.join(root, 'app', 'js', 'cf-kiosk-art.js'), 'ut
 const SPRITE = (/SPRITE:\s*`([\s\S]*?)`,/.exec(art) || [])[1];
 if (!SPRITE) throw new Error('หา SPRITE ใน cf-kiosk-art.js ไม่เจอ');
 const IMG = { at: `data:image/png;base64,${b64('at.png')}`, logo: `data:image/png;base64,${b64('logo.png')}`, kiosk: `data:image/svg+xml;base64,${b64('kiosk-line.svg')}` };
+if (PUB) for (const [k, f] of Object.entries(PUB.img || {})) IMG[k] = `data:image/${f.endsWith('.svg') ? 'svg+xml' : f.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
 
 /* ---------- รูปเมนูจริง (Canva AI) จาก app/img/menu ----------
    อ่านแผนที่ IMG ใน cf-data.js ชุดเดียวกับแอป รูปที่ทำใหม่จึงตามมาเองเมื่อ build ใหม่
@@ -198,7 +208,9 @@ const css = font('th.woff2', 'U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25C
 html = html.replace(/src="@@(\w+)"/g, 'data-img="$1"');
 html = html.replace('/*CSS*/', () => css).replace('/*JS*/', () => `(()=>{const IMG=${JSON.stringify(IMG)},PHOTO=${JSON.stringify(PHOTO)},ICONS=${JSON.stringify(ICONS)},ART_SPRITE=${JSON.stringify(SPRITE)};document.querySelectorAll('[data-img]').forEach(e=>{e.src=IMG[e.dataset.img]});\n${js.join('\n')}\n})();`);
 const left = html.match(/\{\{[^}]+\}\}/); if (left) throw new Error('แทนค่าไม่ครบ ' + left[0]);
-const out = path.join(root, 'นำเสนอระบบ-ResFlow.html');
+if (PUB) html = swap(html, PUB.replace, 'output');
+const out = PUB ? path.join(root, PUB.out) : path.join(root, 'นำเสนอระบบ-ResFlow.html');
+if (PUB) fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 console.log(n, 'สไลด์', (html.length / 1e6).toFixed(2), 'MB →', out);
 

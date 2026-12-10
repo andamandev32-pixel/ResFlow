@@ -1,0 +1,81 @@
+{
+  "_note": "ฉบับเผยแพร่บนเว็บ andamantech.net/demos/resflow — ห้ามมีชื่อร้านลูกค้าจริงและชื่อสาขาจริง (มติเจ้าของ 2026-12-10) · build: node presentation/build.mjs --public",
+  "out": "dist/ResFlow-public.html",
+  "exclude": [
+    "mvp"
+  ],
+  "srcReplace": [
+    [
+      " (หน้า {{p:mvp}})",
+      ""
+    ],
+    [
+      "<a class=\"btn p\" href=\"#s-{{p:mvp}}\">{{i:flag}}ดูขอบเขต MVP</a><a class=\"btn\" href=\"#s-{{p:simS}}\">{{i:play}}ดูตัวจำลอง</a>",
+      "<a class=\"btn p\" href=\"#s-{{p:simS}}\">{{i:play}}ดูตัวจำลอง</a>"
+    ]
+  ],
+  "phase": {
+    "mvp": ""
+  },
+  "img": {
+    "logo": "app/img/brand/resflow-mark.svg"
+  },
+  "replace": [
+    [
+      "สุกี้ช้างเผือก",
+      "ร้านอาหารตัวอย่าง"
+    ],
+    [
+      "สาขาสยาม",
+      "สาขา A"
+    ],
+    [
+      "สยาม (สาขานี้)",
+      "สาขา A (สาขานี้)"
+    ],
+    [
+      "บรรทัดทอง",
+      "สาขา B"
+    ],
+    [
+      "เชียงใหม่ นิมมาน",
+      "สาขา C"
+    ],
+    [
+      " ${ph('MVP', 1)}",
+      ""
+    ],
+    [
+      " · ครบทุกขั้นใน MVP เฟส 1",
+      ""
+    ],
+    [
+      "<span class=\"ph-tag ok\">MVP เฟส 1</span>",
+      "<span class=\"ph-tag ok\">พร้อมใช้</span>"
+    ],
+    [
+      "<span class=\"ph-tag ok\">MVP</span>",
+      "<span class=\"ph-tag ok\">พร้อมใช้</span>"
+    ],
+    [
+      "<span class=\"lb3\">MVP เฟส 1</span>",
+      "<span class=\"lb3\">ขั้นตอนหลัก</span>"
+    ],
+    [
+      "'MVP ครบ 5 ขั้น' : 'MVP ถึงตรงนี้'",
+      "'ครบ 5 ขั้น' : 'ถึงตรงนี้'"
+    ],
+    [
+      " · MVP เฟสแรกทำงานถึงตรงนี้",
+      ""
+    ],
+    [
+      "แถบ MVP",
+      "แถบขั้นตอน"
+    ],
+    [
+      "เริ่มหลังผ่านการทดสอบ MVP",
+      "พัฒนาต่อหลังติดตั้งเฟสแรก"
+    ]
+  ]
+}

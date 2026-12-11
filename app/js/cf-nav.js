@@ -194,7 +194,7 @@ const RFSidebar = {
             b.setAttribute('aria-expanded', String(!on));
             b.innerHTML = (on
                 ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5M13 17l5-5-5-5"/></svg>'
-                : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 17-5-5 5-5M11 17l-5-5 5-5"/></svg><span>ย่อเมนู</span>');
+                : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 17-5-5 5-5M11 17l-5-5 5-5"/></svg>');
         }
     },
     toggle() {
@@ -203,12 +203,17 @@ const RFSidebar = {
         this.apply(on);
     },
     init() {
-        const right = document.querySelector('.mc-navbar .mc-nav-right');
-        if (!right || document.getElementById('rfSbToggle')) return;
+        // ปุ่มอยู่แถวเดียวกับโลโก้ ResFlow ชิดขวา (โลโก้เป็นลิงก์ <a> จึงวางปุ่มเป็นพี่น้องของมัน ไม่ซ้อนข้างใน)
+        const logo = document.querySelector('.mc-navbar .mc-nav-logo');
+        if (!logo || document.getElementById('rfSbToggle')) return;
         const b = document.createElement('button');
         b.type = 'button'; b.id = 'rfSbToggle'; b.className = 'rf-sb-toggle';
         b.addEventListener('click', () => this.toggle());
-        right.insertBefore(b, right.firstChild);
+        const row = document.createElement('div');
+        row.className = 'rf-sb-head';
+        logo.parentNode.insertBefore(row, logo);
+        row.appendChild(logo);
+        row.appendChild(b);
         // โหมดย่อเหลือแต่ไอคอน — ใส่ชื่อเป็น tooltip
         document.querySelectorAll('.mc-navbar .mc-nav-left .mc-nav-link, .mc-navbar .mc-nav-left .mc-dd-item').forEach((el) => { if (!el.title) el.title = el.textContent.replace(/\s+/g, ' ').trim(); });
         this.apply(this.isCollapsed());

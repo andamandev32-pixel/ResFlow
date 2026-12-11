@@ -59,7 +59,7 @@ const CF_MENU = [
             { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks', roles: 'ADMIN MANAGER CASHIER' },
             { href: 'pos.html',     label: 'ขายหน้าร้าน',  icon: 'monitor',    roles: 'ADMIN MANAGER CASHIER' },
             // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
-            { href: 'cashier.html', label: 'รับเงิน',       icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'cashier.html', label: 'รายการออเดอร์', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
             { href: 'kds.html',     label: 'จอครัว',        icon: 'chefHat',    roles: 'ADMIN MANAGER KITCHEN' },
             { href: 'orders.html',  label: 'จัดการออเดอร์', icon: 'receipt' },
             // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
@@ -127,7 +127,7 @@ const CF_REPORTS = [
 const CFMenuLayout = {
     LISTS: {
         nav: [['dashboard', 'ภาพรวม'], ['ops', 'หน้าร้าน'], ['reports', 'รายงาน'], ['menu', 'เมนูและสินค้า']],
-        ops: [['tables', 'โต๊ะ'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รับเงิน'], ['kds', 'จอครัว'],
+        ops: [['tables', 'โต๊ะ'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รายการออเดอร์'], ['kds', 'จอครัว'],
               ['orders', 'จัดการออเดอร์'], ['closing', 'ปิดรอบ / ปิดวัน']],
         reports: CF_REPORTS.map(([k, , l]) => [k, l]),
     },

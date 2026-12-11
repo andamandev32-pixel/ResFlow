@@ -433,6 +433,8 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
         await c.query('UPDATE cf_order SET cashier_id = $2 WHERE id = $1',
             [orderId, ctx.actorUserId || null]);
         await settlePayment(c, branchId, o, opts, ctx);
+        // QR ที่ยังค้างอยู่ใช้ไม่ได้อีก — ไม่งั้นลูกค้าอาจโอนซ้ำหลังจ่ายเงินสดไปแล้ว
+        await c.query('UPDATE payment_qr SET cancelled_at = now() WHERE order_id = $1 AND cancelled_at IS NULL', [orderId]);
         await queueAutoReceipt(c, branchId, orderId, ctx);
         if (openTable) {
             await touch(c, branchId, 'orders', orderId, 'update');

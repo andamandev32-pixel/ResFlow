@@ -5,7 +5,7 @@ const CashierPage = {
 
 
     // view state เท่านั้น — ไม่เก็บข้อมูล เพื่อให้ remote change re-render ได้โดยไม่เสีย tab/คำค้น
-    state: { tab: 'cash', q: '', status: '' },
+    state: { tab: 'search', q: '', status: '' },
 
     /* ══════════════════════════════════════════════════════
        RENDER
@@ -24,7 +24,7 @@ const CashierPage = {
 
         // แท็บ
         document.querySelectorAll('#tabs .ds-tab').forEach((b, i) => {
-            b.classList.toggle('active', ['cash', 'review', 'ready', 'search'][i] === this.state.tab);
+            b.classList.toggle('active', ['search', 'cash', 'review', 'ready'][i] === this.state.tab);
         });
         document.getElementById('searchBar').style.display = this.state.tab === 'search' ? '' : 'none';
 
@@ -232,7 +232,10 @@ const CashierPage = {
                     <span class="sip-label" style="margin:0">เงินทอน</span>
                     <span class="cf-amount-big" id="changeOut" style="font-size:26px">—</span>
                 </div>
-                <div id="cashWarn"></div>`,
+                <div id="cashWarn"></div>
+
+                <div class="ds-section-label" style="margin-top:20px">หรือให้ลูกค้าโอนผ่าน QR ร้าน</div>
+                <div id="cashQr"><div class="ds-note">กำลังออก QR…</div></div>`,
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
                 <button class="btn btn-primary" id="btnTakeCash" onclick="CashierPage.takeCash()" disabled>
@@ -242,9 +245,41 @@ const CashierPage = {
                 refreshIcons();
                 const el = body.querySelector('#cashIn');
                 if (el) el.focus();
+                this.loadCashQr(orderId);
             },
+            onClose: () => this.stopCashSlip(),
         });
     },
+
+    /**
+     * QR ร้านใต้หน้ารับเงินสด — ลูกค้าเปลี่ยนใจโอนแทน: แคชเชียร์สแกนสลิปให้
+     * สลิปผ่านครบกฎ = ปิดบิลเป็นชำระด้วย QR ร้าน (เซิร์ฟเวอร์ตัดสิน ไม่ใช่หน้านี้) · ไม่ผ่านให้ถ่ายใหม่ บิลยังรอเงินสดอยู่
+     */
+    async loadCashQr(orderId) {
+        const host = document.getElementById('cashQr');
+        if (!host) return;
+        try {
+            const qr = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/qr', {});
+            const cur = document.getElementById('cashQr');
+            if (!cur || !this._cash || this._cash.orderId !== orderId) return;     // ปิด/เปลี่ยนบิลระหว่างรอ
+            const o = CFStore.byId('orders', orderId);
+            cur.innerHTML = `<div style="text-align:center">
+                <div class="cf-cash-qr">${qr.svg}</div>
+                <div class="ds-note" style="margin:8px 0">ยอด ${CFApp.baht(qr.amount)} · โอนแล้วสแกนสลิปด้านล่าง ระบบจะปิดบิลเป็นชำระด้วย QR ร้าน</div>
+                <div id="cashSlip"></div></div>`;
+            this._cashSlip = RFSlipScan.mount(cur.querySelector('#cashSlip'), {
+                orderId, ownPayload: qr.payload,
+                onPaid: () => {
+                    Drawer.close();
+                    showToast('ชำระด้วย QR ร้านแล้ว' + (o ? ' — ' + o.orderNo : '') + ' (สลิปผ่าน) ส่งเข้าครัวแล้ว', 'success', 5000);
+                },
+            });
+        } catch (err) {
+            const cur = document.getElementById('cashQr');
+            if (cur) cur.innerHTML = `<div class="ds-note">${CFApp.esc(err.message || 'ออก QR ไม่สำเร็จ')}</div>`;
+        }
+    },
+    stopCashSlip() { if (this._cashSlip) { this._cashSlip.stop(); this._cashSlip = null; } },
 
     quickCash(v) {
         const el = document.getElementById('cashIn');
@@ -292,7 +327,7 @@ const CashierPage = {
 
         // transition('PAID') จะสร้าง Payment แล้ว chain SENT_TO_KITCHEN ให้เอง
         // → ตั๋วจะไปโผล่ที่ KDS ในอีกแท็บภายใน ~1.5 วินาที
-        if (await CFOrders.transition(orderId, 'PAID', { received })) {
+        if (await CFOrders.transition(orderId, 'PAID', { received, method: 'CASH' })) {
             Drawer.close();
             showToast('รับชำระ ' + o.orderNo + ' แล้ว — ส่งเข้าครัวอัตโนมัติ', 'success');
         }

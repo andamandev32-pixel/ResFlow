@@ -330,7 +330,7 @@ const DashPage = {
         const SELL = ['ADMIN', 'MANAGER', 'CASHIER'];
         document.getElementById('quick').innerHTML = [
             ['pos', 'monitor', 'ขายหน้าร้าน', 'คีย์ออเดอร์ให้ลูกค้า', 0, SELL],
-            ['cashier', 'banknote', 'รับเงิน', pay ? 'เงินสด · ตรวจสลิป' : 'ไม่มีรายการค้าง', pay, SELL],
+            ['cashier', 'banknote', 'รายการออเดอร์', pay ? 'เงินสด · ตรวจสลิป' : 'ไม่มีรายการค้าง', pay, SELL],
             ['kds', 'chef-hat', 'จอครัว', cook ? `กำลังทำ ${cook} ใบ` : 'ไม่มีออเดอร์ในครัว', cook, ['ADMIN', 'MANAGER', 'KITCHEN']],
             ['orders', 'receipt', 'ออเดอร์', 'ค้นหา ยกเลิก พิมพ์ซ้ำ', 0, null],
         ].filter(([key, , , , , roles]) => shown.includes(key) && (!roles || roles.includes(role)))

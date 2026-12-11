@@ -273,9 +273,19 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
             const items = await itemsForStation(c, o.id, null);
             const width = printer.paper_width || '80mm';
             const settings = await settingsOf(c, branchId());
-            const doc = kioskTicket({ order: { ...o, orderNo: o.order_no }, items, branch, kind, width,
-                                      dots: printer.print_dots, settings, payment: await ticketPayment(c, o.id),
-                                      logo: await require('../print/raster').loadLogo(settings.brandLogo) });
+            const logo = await require('../print/raster').loadLogo(settings.brandLogo);
+            let doc;
+            if (kind === 'PAID') {
+                // จ่ายแล้ว = ใบเสร็จแบบเดียวกับแคชเชียร์ + เลขคิวตัวใหญ่ (ลูกค้าได้ใบเดียว)
+                const pay = (await c.query(
+                    "SELECT * FROM payment WHERE order_id = $1 AND status = 'PAID' LIMIT 1", [o.id])).rows[0] || null;
+                const { receipt } = require('../print/raster');
+                doc = receipt({ order: { ...o, orderNo: o.order_no }, items, payment: pay, branch, width,
+                                dots: printer.print_dots, settings, logo, queueBlock: true });
+            } else {
+                doc = kioskTicket({ order: { ...o, orderNo: o.order_no }, items, branch, kind, width,
+                                    dots: printer.print_dots, settings, payment: await ticketPayment(c, o.id), logo });
+            }
 
             // USB ไม่ได้เลือกเครื่อง = เสียบที่ตัวตู้ — เซิร์ฟเวอร์ส่งไม่ถึง ส่งภาพกลับให้เบราว์เซอร์บนตู้พิมพ์เอง
             // บันทึกเป็น DONE ไว้กันพิมพ์ซ้ำ — worker ไม่หยิบ เพราะไม่ใช่ QUEUED

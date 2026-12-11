@@ -356,7 +356,7 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
 /* ══════════════════════════════════════════════════════════════════
    ใบเสร็จรับเงิน — บรรทัดภาษีมีเฉพาะร้านที่จด VAT (branch.vat_registered)
    ══════════════════════════════════════════════════════════════════ */
-function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings, logo }) {
+function receipt({ order, items, payment, branch, width = '80mm', cashier, dots, settings, logo, queueBlock }) {
     const W = dots || WIDTH[width] || WIDTH['80mm'];
     const narrow = W < 512;      // 58 มม. = 384/360 จุด · 512 คือ 80 มม. ที่ 180 dpi
     const s = createSheet(W);
@@ -374,6 +374,12 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     s.wrap(vat ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : 'ใบเสร็จรับเงิน', { size: base, align: 'center' });
     s.rule();
     const queueNo = pick(order, 'orderNo', 'order_no') || '—';
+    // ใบเสร็จจากคีออสก์: ลูกค้าไม่มีใบรับออเดอร์แยก — เลขคิวต้องเด่นที่สุดในใบ
+    if (queueBlock) {
+        s.line('หมายเลขคิว', { size: narrow ? 19 : 21, align: 'center' });
+        s.line(queueNo, { size: narrow ? 80 : 104, bold: true, align: 'center', lh: 1.15 });
+        s.rule({ dashed: true });
+    }
     if (vat) {
         s.wrap('เลขที่ ' + (order.id || queueNo), { size: narrow ? 17 : 19 });
         s.row('คิว', queueNo, { size: base });
@@ -426,6 +432,11 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     }
     s.rule({ dashed: true });
     s.line('ขอบคุณที่ใช้บริการ', { size: base, align: 'center' });
+    if (queueBlock) {
+        const tbl = pick(order, 'tableLabel', 'table_label');
+        s.wrap(tbl ? 'นั่งรอได้เลย พนักงานจะนำอาหารไปเสิร์ฟ' : 'รอเรียกหมายเลขที่จอ แล้วรับที่เคาน์เตอร์',
+               { size: narrow ? 17 : 19, align: 'center' });
+    }
     // ข้อความท้ายใบเสร็จที่ร้านตั้ง (≤ 4 บรรทัด)
     String((settings && settings.receiptFooter) || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4)
         .forEach((x) => s.wrap(x, { size: narrow ? 17 : 18, align: 'center' }));

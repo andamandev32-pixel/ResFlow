@@ -29,6 +29,9 @@ const slipOcr = require('../slip-ocr');
 const { ROOT } = require('../env');
 
 const DEFAULT_TIMEOUT_SEC = 60;
+// บิลรอเงินสดที่แคชเชียร์เปิด QR ไว้ให้ลูกค้าโอนแทน — ไม่มีตัวนับหมดเวลา (expireDueQr ไม่แตะสถานะนี้)
+// แต่กฎเวลาของสลิปเทียบกับ expires_at จึงต้องกว้างพอให้แคชเชียร์ทำงานทัน
+const CASH_BILL_QR_SEC = 15 * 60;
 
 /**
  * ออก QR ใบใหม่ให้ออเดอร์
@@ -43,7 +46,7 @@ async function issueQr(c, branchId, orderId, ctx) {
         [orderId, branchId])).rows[0];
     if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
 
-    const OK = ['ORDER_CONFIRMED', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'];
+    const OK = ['ORDER_CONFIRMED', 'WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_FAILED'];
     if (!OK.includes(o.status)) {
         throw new ApiError(409, 'ออเดอร์นี้ไม่อยู่ในขั้นตอนที่ออก QR ได้');
     }
@@ -69,7 +72,8 @@ async function issueQr(c, branchId, orderId, ctx) {
     }
 
     const settings = await settingsOf(c, branchId);
-    const sec = parseInt(settings.qrTimeoutSec, 10) || DEFAULT_TIMEOUT_SEC;
+    const sec = o.status === 'WAITING_CASH' ? CASH_BILL_QR_SEC
+        : parseInt(settings.qrTimeoutSec, 10) || DEFAULT_TIMEOUT_SEC;
 
     await c.query(
         `UPDATE payment_qr SET cancelled_at = now()
@@ -81,9 +85,12 @@ async function issueQr(c, branchId, orderId, ctx) {
          RETURNING id, created_at, expires_at`,
         [orderId, String(br.promptpay_id), amount, payload, String(sec)])).rows[0];
 
-    await c.query(
-        `UPDATE cf_order SET payment_method = 'QR', rev = nextval('global_rev'),
-                updated_at = now() WHERE id = $1`, [orderId]);
+    // บิลรอเงินสด: วิธีจ่ายยังเป็นเงินสดจนกว่าจะจ่ายจริง (settlePayment ตั้งให้ตามที่จ่ายจริง)
+    if (o.status !== 'WAITING_CASH') {
+        await c.query(
+            `UPDATE cf_order SET payment_method = 'QR', rev = nextval('global_rev'),
+                    updated_at = now() WHERE id = $1`, [orderId]);
+    }
 
     await audit(c, branchId, {
         eventType: 'QR_ISSUED', orderId,
@@ -155,7 +162,7 @@ async function expireDueQr(pool, branchId, publishFn) {
      RETRY   ภาพอ่านไม่ออก/ไม่ผ่าน แต่ยังมีโอกาสถ่ายใหม่ (ออเดอร์ยังรอชำระ)
 */
 const SLIP_MAX_TRIES = 3;
-const SLIP_STATUSES = ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT'];
+const SLIP_STATUSES = ['WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT'];
 
 function slipDir() {
     const d = new Date().toISOString().slice(0, 10);
@@ -240,6 +247,9 @@ async function checkSlip(deps, orderId, buf, ctx) {
     const sys = { ...ctx, actorKind: 'SYSTEM', actorUserId: null };
 
     const decide = (status, tries) => {
+        // บิลรอเงินสด: คนสแกนคือแคชเชียร์เอง — ผ่านครบกฎ = ปิดบิลเลย (ไม่สน slipMode)
+        // ไม่ผ่าน = ให้ถ่ายใหม่เสมอ ไม่ส่งตรวจ (ผังสถานะไม่มี WAITING_CASH → PAYMENT_REVIEW และแคชเชียร์อยู่ตรงนั้นแล้ว)
+        if (status === 'WAITING_CASH') return result.verdict === 'PASS' && !ocrErr ? 'PAID' : 'RETRY';
         const left = SLIP_MAX_TRIES - tries;
         // อ่านไม่ออก หรือไม่ผ่าน แต่ออเดอร์ยังรอชำระและยังมีโอกาส → ให้ลูกค้าถ่ายใหม่
         // (อาจยกสลิปผิดใบ หรือแสงสะท้อน — ส่งคนตรวจทันทีทำให้คิวแคชเชียร์ยาวโดยไม่จำเป็น)
@@ -258,7 +268,7 @@ async function checkSlip(deps, orderId, buf, ctx) {
         const tries = Number((await c.query(
             'SELECT count(*) AS n FROM payment_slip WHERE order_id = $1', [orderId])).rows[0].n) + 1;
         let outcome = decide(cur.status, tries);
-        if (outcome === 'PAID' && !allowPaid) outcome = 'REVIEW';
+        if (outcome === 'PAID' && !allowPaid) outcome = cur.status === 'WAITING_CASH' ? 'RETRY' : 'REVIEW';
 
         const slip = (await c.query(
             `INSERT INTO payment_slip (order_id, image_path, sha256, uploaded_by, ocr_status,

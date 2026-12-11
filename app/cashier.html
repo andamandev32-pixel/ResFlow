@@ -7,7 +7,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ResFlow — รับเงิน</title>
+    <title>ResFlow — รายการออเดอร์</title>
 
     <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
     <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
@@ -27,6 +27,7 @@
     <script src="../shared/rf-settings.js"></script>
     <script src="../shared/cf-flow.js"></script>
     <script src="../shared/cf-pricing.js"></script>
+    <script src="../shared/cf-slip-rules.js"></script>
     <script src="../shared/cf-rules.js"></script>
     <script src="../shared/cf-perms.js"></script>
     <script src="js/cf-data.js"></script>
@@ -46,7 +47,7 @@
         <div>
             <div class="page-title">
                 <i data-lucide="banknote" class="mi"></i>
-                <span>แคชเชียร์</span>
+                <span>รายการออเดอร์</span>
             </div>
             <div class="page-subtitle" id="cashierSub">—</div>
         </div>
@@ -62,7 +63,8 @@
     <div class="section-card">
         <div class="section-header" style="padding-bottom:0; border-bottom:none">
             <div class="ds-tabs" id="tabs" style="border-bottom:none">
-                <button class="ds-tab active" onclick="CashierPage.setTab('cash')">
+                <button class="ds-tab active" onclick="CashierPage.setTab('search')">รายการออเดอร์ทั้งหมด</button>
+                <button class="ds-tab" onclick="CashierPage.setTab('cash')">
                     รอรับเงินสด <span class="tab-notif" id="cntCash">0</span>
                 </button>
                 <button class="ds-tab" onclick="CashierPage.setTab('review')">
@@ -71,7 +73,6 @@
                 <button class="ds-tab" onclick="CashierPage.setTab('ready')">
                     พร้อมส่งมอบ <span class="tab-notif" id="cntReady">0</span>
                 </button>
-                <button class="ds-tab" onclick="CashierPage.setTab('search')">ค้นหาออเดอร์</button>
             </div>
         </div>
         <div class="card-body">
@@ -108,6 +109,7 @@
 <script src="js/rf-alerts.js"></script>
 <script>window.CF_DEVICE_ID = 'CASHIER-01';</script>
 <script src="js/rf-failed-prints.js"></script>
+<script src="js/rf-slip-scan.js"></script>
 <script src="js/page-cashier.js"></script>
 </body>
 </html>

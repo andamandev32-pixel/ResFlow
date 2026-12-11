@@ -357,3 +357,6 @@ body[data-page="orders"] .cf-it-total td { font-size: 18px; font-weight: 800; pa
 /* ปุ่มอันตราย: กรอบแดง ไม่ทึบ — กันกดพลาด */
 body[data-page="orders"] .btn.cf-btn-danger { color: var(--status-danger, #c62828); border-color: var(--status-danger, #c62828); background: #fff; }
 body[data-page="orders"] .btn.cf-btn-danger:hover { background: var(--status-danger-bg, #fdecec); }
+
+/* QR ร้านใต้หน้ารับเงินสด */
+.cf-cash-qr svg { width: min(220px, 70vw); height: auto; }

@@ -2,7 +2,7 @@
 
 > ไฟล์นี้สร้างอัตโนมัติจาก `shared/rf-voice-cues.js` ด้วย `node tools/gen-voice-script.js` — อย่าแก้ที่นี่ตรง ๆ
 
-เสียงทั้งหมด 33 ไฟล์ต่อภาษา (คีออสก์ 20 · จอเรียกคิว 13) อัดสองภาษา: ไทยและอังกฤษ
+เสียงทั้งหมด 38 ไฟล์ต่อภาษา (คีออสก์ 25 · จอเรียกคิว 13) อัดสองภาษา: ไทยและอังกฤษ
 ยังอัดไม่ครบก็ใช้งานได้ ไฟล์ไหนยังไม่มี ระบบจะใช้เสียงสังเคราะห์ของเครื่องอ่านบทเดียวกันแทน
 (ถ้าเครื่องไม่มีเสียงภาษานั้น จะเงียบ หรือเป็นเสียงกริ่งในจังหวะที่ต้องเรียกความสนใจ)
 
@@ -28,11 +28,16 @@
 | `tag.mp3` | หน้ากรอกเลขโต๊ะ/เลขป้าย | กรุณากรอกเลขโต๊ะ หรือเลขป้ายที่ได้รับครับ | Please enter your table or tag number. |
 | `pay.mp3` | หน้าเลือกวิธีชำระเงิน | เลือกวิธีชำระเงินครับ | Please choose how you would like to pay. |
 | `qr_beam.mp3` | แสดง QR พร้อมเพย์ที่ระบบยืนยันเอง (Beam) | สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน ระบบจะยืนยันให้อัตโนมัติครับ | Scan the QR code with your banking app. Payment is confirmed automatically. |
-| `qr_slip.mp3` | แสดง QR ของร้าน แล้วให้ยกสลิปเข้ากล้อง | สแกน QR เพื่อชำระเงิน โอนแล้วยกหน้าจอสลิปให้กล้องครับ | Scan the QR code to pay, then hold your payment slip up to the camera. |
+| `01_scan_qr.mp3` | ตู้แสดง QR ของร้านพร้อมเพย์ให้ลูกค้าจ่ายเงิน (หน้า QR ที่มีกล้องตรวจสลิป) | กรุณาสแกนคิวอาร์โค้ดเพื่อชำระเงินค่ะ | Please scan the QR code to pay. |
+| `02_show_slip.mp3` | ต่อจาก 01 เมื่อกล้องเปิดพร้อมรอดูสลิป (ลูกค้าโอนเสร็จแล้วให้ยกสลิป) | กรุณาหันหน้าจอมือถือที่แสดงสลิปเข้าหากล้องค่ะ | Please hold your phone with the payment slip up to the camera. |
+| `03_slip_detected_pass.mp3` | กล้องอ่านสลิปได้ และสลิปถูกต้อง — เสียงบี๊บสูงใส "ติ๊ง-ติ๊ง" (ไม่ใช่เสียงพูด) | (เสียงบี๊บสูงใส ติ๊ง-ติ๊ง) | (bright high double beep) |
+| `04_slip_detected_nopass.mp3` | กล้องเจอสลิปแต่อ่านไม่ได้หรือไม่ผ่าน — เสียงบี๊บต่ำ "ปู๊ด-ปู๊ด" (ไม่ใช่เสียงพูด) | (เสียงบี๊บต่ำ ปู๊ด-ปู๊ด) | (low double buzz) |
+| `06_retry.mp3` | ต่อจาก 04 เมื่อให้ลูกค้าลองแสดงสลิปใหม่ (อ่านไม่ครบ/ภาพไม่ชัด) | กรุณาแสดงสลิปอีกครั้งค่ะ | Please show the slip again. |
+| `07_invalid_slip.mp3` | ลองครบจำนวนครั้งแล้วยังไม่ผ่าน หรือสลิปผิด (ยอดไม่ตรง ผู้รับไม่ใช่ร้าน สลิปซ้ำ) ต่อจาก 04 | ไม่สามารถยืนยันการชำระเงินได้ กรุณาติดต่อแคชเชียร์ค่ะ | We could not confirm your payment. Please contact the cashier. |
 | `qr.mp3` | แสดง QR ของร้าน (ไม่มีกล้องตรวจสลิป) | สแกน QR เพื่อชำระเงิน โอนแล้วกดปุ่ม โอนแล้ว ครับ | Scan the QR code to pay, then tap I have paid. |
-| `slip_retry.mp3` | อ่านสลิปไม่ผ่าน ให้ยกใหม่ | อ่านสลิปไม่ชัด กรุณาวางสลิปให้ตรงกรอบอีกครั้งครับ | We could not read the slip. Please hold it inside the frame again. |
 | `card.mp3` | ส่งยอดไปเครื่องรับบัตร (Beam Bolt) | กรุณาแตะบัตร หรือสแกนจ่ายที่เครื่องข้างจอครับ | Please tap your card or scan to pay on the terminal beside the screen. |
-| `paid.mp3` | ชำระสำเร็จ ส่งเข้าครัวแล้ว | ชำระเงินเรียบร้อย ส่งออเดอร์เข้าครัวแล้ว กรุณารอเรียกหมายเลขครับ | Payment complete. Your order is with the kitchen. Please wait for your number. |
+| `05_success.mp3` | ชำระด้วยการสแกนสลิปสำเร็จ และพิมพ์ใบเสร็จ (ต่อจาก 03) | ชำระเงินสำเร็จ รับใบเสร็จ ขอบคุณค่ะ | Payment complete. Please take your receipt. Thank you. |
+| `paid.mp3` | ชำระสำเร็จ ส่งเข้าครัวแล้ว (ทางอื่นที่ไม่ใช่สแกนสลิป เช่น Beam/บัตร) | ชำระเงินเรียบร้อย ส่งออเดอร์เข้าครัวแล้ว กรุณารอเรียกหมายเลขครับ | Payment complete. Your order is with the kitchen. Please wait for your number. |
 | `pay_counter.mp3` | เลือกจ่ายเงินสด (ไปจ่ายที่เคาน์เตอร์) | รับออเดอร์แล้ว กรุณาชำระเงินที่เคาน์เตอร์ครับ | Order received. Please pay at the counter. |
 | `take_ticket.mp3` | บัตรคิวพิมพ์ออกแล้ว (ต่อจากเสียงหน้าเสร็จสิ้น) | กรุณารับบัตรคิวด้วยครับ | Please take your ticket. |
 | `review.mp3` | ส่งสลิปให้พนักงานตรวจ | พนักงานกำลังตรวจสอบการชำระเงิน รอเรียกหมายเลขได้เลยครับ | Our staff are checking your payment. Please wait for your number. |

@@ -70,9 +70,10 @@ test('คลังเสียง: ชื่อไฟล์ใช้ได้ �
 test('ทุกเสียงที่คีออสก์เรียกมีอยู่ในคลัง', () => {
     const src = fs.readFileSync(path.join(ROOT, 'app/js/cf-kiosk-core.js'), 'utf8');
     const block = src.slice(src.indexOf('cueFor(name, params, prev) {'), src.indexOf('default:', src.indexOf('cueFor(name, params, prev) {')));
-    const SCREENS_ONLY = new Set(['dining', 'beamqr', 'bolt', 'done', 'attract', 'item']);
-    const fromCueFor = [...block.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).filter((x) => !SCREENS_ONLY.has(x));
-    const direct = [...src.matchAll(/this\.cue\('([a-z_]+)'\)/g)].map((m) => m[1]);
+    const SCREENS_ONLY = new Set(['dining', 'beamqr', 'bolt', 'done', 'attract', 'item', 'slip']);
+    const fromCueFor = [...block.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).filter((x) => !SCREENS_ONLY.has(x));
+    // ไม่ครอบด้วย ) ปิด เพื่อจับ cue('id', true) และ cue(['a', 'b']) ที่ยกอาร์เรย์ด้วย
+    const direct = [...src.matchAll(/this\.cue\((?:\[)?'([a-z0-9_]+)'(?:, '([a-z0-9_]+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
     const used = [...new Set(fromCueFor.concat(direct))];
     assert.ok(used.length >= 15, 'หาเสียงที่เรียกไม่เจอ');
     for (const id of used) assert.ok(CUES.get(id), 'ไม่มีเสียง ' + id);

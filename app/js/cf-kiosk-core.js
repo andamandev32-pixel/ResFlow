@@ -53,7 +53,8 @@ const CFKiosk = {
     cue(id, append) {
         const c = this.cfg();
         if (!id || c.voiceEnabled === false || !window.RFVoice) return;
-        RFVoice.play(id, {
+        // id เป็นอาร์เรย์ = เล่นต่อกันตามลำดับ (เช่น บี๊บ → คำพูด) โดยไม่ตัดกันเอง
+        RFVoice.playSeq([].concat(id), {
             lang: this.voiceLang(),
             volume: (c.voiceVolume == null ? 80 : c.voiceVolume) / 100,
             tts: c.voiceTts !== false,
@@ -69,12 +70,20 @@ const CFKiosk = {
             case 'upsell':   return 'upsell';
             case 'tag':      return 'tag';
             case 'pay':      return 'pay';
-            case 'qr':       return this.useCam() ? 'qr_slip' : 'qr';
+            case 'qr':       return this.useCam() ? '01_scan_qr' : 'qr';
             case 'beamqr':   return 'qr_beam';
             case 'bolt':     return 'card';
             case 'sending':  return 'sending';
             case 'sendfail': return 'sendfail';
-            case 'done':     return { PAID: 'paid', CASH: 'pay_counter', REVIEW: 'review', TIMEOUT: 'staff' }[(params && params.kind) || 'CASH'] || null;
+            case 'done': {
+                const kind = (params && params.kind) || 'CASH';
+                // จ่ายด้วยสลิป: บี๊บผล → คำพูด (03→05 · 04→07) ทางอื่นใช้เสียงเดิม
+                if (params && params.via === 'slip') {
+                    if (kind === 'PAID') return ['03_slip_detected_pass', '05_success'];
+                    if (kind === 'REVIEW') return ['04_slip_detected_nopass', '07_invalid_slip'];
+                }
+                return { PAID: 'paid', CASH: 'pay_counter', REVIEW: 'review', TIMEOUT: 'staff' }[kind] || null;
+            }
             default:         return null;
         }
     },
@@ -1572,6 +1581,7 @@ const CFKiosk = {
             v.srcObject = stream;
             await v.play().catch(() => {});
             this.camScan();
+            this.cue('02_show_slip', true);      // กล้องพร้อมแล้ว — ต่อท้าย 01 ไม่ตัดเสียงที่กำลังพูด
         } catch (err) {
             if (token !== this._camToken) return;
             console.warn('[kiosk] camera', err);
@@ -1801,8 +1811,8 @@ const CFKiosk = {
                 encodeURIComponent(this.state.orderId) + '/slip', blob, 'slip.jpg');
             if (this.state.screen !== 'qr') return;
 
-            if (r.outcome === 'PAID') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
-            if (r.outcome === 'REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
+            if (r.outcome === 'PAID') { this.camStop(); this.go('done', { kind: 'PAID', via: 'slip' }); return; }
+            if (r.outcome === 'REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW', via: 'slip' }); return; }
 
             // RETRY — โชว์ภาพที่ถ่ายได้กับเหตุผล ลูกค้าเห็นเองว่าเบลอหรือหลุดกรอบตรงไหน
             const bad = (r.checks || []).find((c) => c.level === 'FAIL')
@@ -1825,8 +1835,8 @@ const CFKiosk = {
             if (this.state.screen !== 'qr') return;
             const st = err.data && err.data.orderStatus;
             // แคชเชียร์ยืนยันไปก่อนแล้ว (ลูกค้าเดินไปเคาน์เตอร์) — ถือว่าจบ
-            if (st === 'PAID' || st === 'SENT_TO_KITCHEN') { this.camStop(); this.go('done', { kind: 'PAID' }); return; }
-            if (st === 'PAYMENT_REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW' }); return; }
+            if (st === 'PAID' || st === 'SENT_TO_KITCHEN') { this.camStop(); this.go('done', { kind: 'PAID', via: 'slip' }); return; }
+            if (st === 'PAYMENT_REVIEW') { this.camStop(); this.go('done', { kind: 'REVIEW', via: 'slip' }); return; }
             this.slipDialog({
                 tone: 'retake', title: this.t('ส่งสลิปไม่สำเร็จ'), why: err.message || '', image: photo,
                 staffReason: 'ส่งสลิปไม่สำเร็จ ลูกค้าขอให้พนักงานตรวจ',
@@ -1846,7 +1856,8 @@ const CFKiosk = {
         const e = CFApp.esc;
         this.closeSlipDialog();
         this.camSet('fail', e(title), 'alert');
-        this.cue('slip_retry');
+        // 04 บี๊บต่ำ แล้วต่อด้วยคำพูด: ภาพไม่ชัด → 06 ลองใหม่ · สลิปไม่ตรงจริง → 07 ติดต่อแคชเชียร์
+        this.cue(['04_slip_detected_nopass', tone === 'fail' ? '07_invalid_slip' : '06_retry']);
         this._dlgReason = staffReason;
         this.stage.insertAdjacentHTML('beforeend', `
         <div class="cfk-sheet" id="cfkSlipDlg" role="alertdialog" aria-modal="true">

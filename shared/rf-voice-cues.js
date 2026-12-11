@@ -8,6 +8,8 @@
  *   when   เล่นตอนไหน (ภาษาไทย ให้คนอัดเสียงเข้าใจบริบท)
  *   th/en  บทพูด — ใช้เป็นบทอัด และเป็นข้อความให้เสียงสังเคราะห์อ่านเมื่อยังไม่มีไฟล์
  *   chime  ไม่มีไฟล์และไม่มีเสียงสังเคราะห์ภาษานั้น → เล่นเสียงกริ่งแทน (เฉพาะจังหวะที่ต้องเรียกความสนใจ)
+ *   tone   'ok' | 'bad' — เสียงบี๊บ ไม่ใช่เสียงพูด: ไม่ผ่านเสียงสังเคราะห์ ไม่มีไฟล์ → บี๊บสูง (ok) / ต่ำ (bad) ให้เอง
+ *          th/en ของ tone เป็นแค่คำอธิบายให้คนอัดรู้ว่าต้องเป็นเสียงอะไร
  *
  * ⚠️ ตรรกะบริสุทธิ์ ไม่มี fetch/localStorage — ฝังในอาร์ติแฟกต์ได้
  * ⚠️ เปลี่ยนบทพูดแล้วต้องแจ้งให้อัดใหม่ — ไฟล์เก่าจะไม่ตรงกับข้อความบนจอ
@@ -45,19 +47,35 @@
         { id: 'qr_beam', where: 'KIOSK', when: 'แสดง QR พร้อมเพย์ที่ระบบยืนยันเอง (Beam)',
           th: 'สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน ระบบจะยืนยันให้อัตโนมัติครับ',
           en: 'Scan the QR code with your banking app. Payment is confirmed automatically.' },
-        { id: 'qr_slip', where: 'KIOSK', when: 'แสดง QR ของร้าน แล้วให้ยกสลิปเข้ากล้อง',
-          th: 'สแกน QR เพื่อชำระเงิน โอนแล้วยกหน้าจอสลิปให้กล้องครับ',
-          en: 'Scan the QR code to pay, then hold your payment slip up to the camera.' },
+        /* ── สแกนสลิปที่คีออสก์ (07 ไฟล์ ตามคู่มือเสียง) ──
+           ปกติ 01→02→03→05 · อ่านสลิปไม่ได้ 02→04→06→03→05 · สลิปไม่ผ่านจริง 04→07 → ส่งต่อแคชเชียร์
+           03/04 เป็นเสียงบี๊บ (tone) ไม่ใช่เสียงพูด — ไม่มีไฟล์ก็สังเคราะห์บี๊บให้เอง */
+        { id: '01_scan_qr', where: 'KIOSK', when: 'ตู้แสดง QR ของร้านพร้อมเพย์ให้ลูกค้าจ่ายเงิน (หน้า QR ที่มีกล้องตรวจสลิป)',
+          th: 'กรุณาสแกนคิวอาร์โค้ดเพื่อชำระเงินค่ะ',
+          en: 'Please scan the QR code to pay.' },
+        { id: '02_show_slip', where: 'KIOSK', when: 'ต่อจาก 01 เมื่อกล้องเปิดพร้อมรอดูสลิป (ลูกค้าโอนเสร็จแล้วให้ยกสลิป)',
+          th: 'กรุณาหันหน้าจอมือถือที่แสดงสลิปเข้าหากล้องค่ะ',
+          en: 'Please hold your phone with the payment slip up to the camera.' },
+        { id: '03_slip_detected_pass', where: 'KIOSK', when: 'กล้องอ่านสลิปได้ และสลิปถูกต้อง — เสียงบี๊บสูงใส "ติ๊ง-ติ๊ง" (ไม่ใช่เสียงพูด)', tone: 'ok',
+          th: '(เสียงบี๊บสูงใส ติ๊ง-ติ๊ง)', en: '(bright high double beep)' },
+        { id: '04_slip_detected_nopass', where: 'KIOSK', when: 'กล้องเจอสลิปแต่อ่านไม่ได้หรือไม่ผ่าน — เสียงบี๊บต่ำ "ปู๊ด-ปู๊ด" (ไม่ใช่เสียงพูด)', tone: 'bad',
+          th: '(เสียงบี๊บต่ำ ปู๊ด-ปู๊ด)', en: '(low double buzz)' },
+        { id: '06_retry', where: 'KIOSK', when: 'ต่อจาก 04 เมื่อให้ลูกค้าลองแสดงสลิปใหม่ (อ่านไม่ครบ/ภาพไม่ชัด)',
+          th: 'กรุณาแสดงสลิปอีกครั้งค่ะ',
+          en: 'Please show the slip again.' },
+        { id: '07_invalid_slip', where: 'KIOSK', when: 'ลองครบจำนวนครั้งแล้วยังไม่ผ่าน หรือสลิปผิด (ยอดไม่ตรง ผู้รับไม่ใช่ร้าน สลิปซ้ำ) ต่อจาก 04',
+          th: 'ไม่สามารถยืนยันการชำระเงินได้ กรุณาติดต่อแคชเชียร์ค่ะ',
+          en: 'We could not confirm your payment. Please contact the cashier.' },
         { id: 'qr', where: 'KIOSK', when: 'แสดง QR ของร้าน (ไม่มีกล้องตรวจสลิป)',
           th: 'สแกน QR เพื่อชำระเงิน โอนแล้วกดปุ่ม โอนแล้ว ครับ',
           en: 'Scan the QR code to pay, then tap I have paid.' },
-        { id: 'slip_retry', where: 'KIOSK', when: 'อ่านสลิปไม่ผ่าน ให้ยกใหม่',
-          th: 'อ่านสลิปไม่ชัด กรุณาวางสลิปให้ตรงกรอบอีกครั้งครับ',
-          en: 'We could not read the slip. Please hold it inside the frame again.' },
         { id: 'card', where: 'KIOSK', when: 'ส่งยอดไปเครื่องรับบัตร (Beam Bolt)',
           th: 'กรุณาแตะบัตร หรือสแกนจ่ายที่เครื่องข้างจอครับ',
           en: 'Please tap your card or scan to pay on the terminal beside the screen.' },
-        { id: 'paid', where: 'KIOSK', when: 'ชำระสำเร็จ ส่งเข้าครัวแล้ว', chime: true,
+        { id: '05_success', where: 'KIOSK', when: 'ชำระด้วยการสแกนสลิปสำเร็จ และพิมพ์ใบเสร็จ (ต่อจาก 03)', chime: true,
+          th: 'ชำระเงินสำเร็จ รับใบเสร็จ ขอบคุณค่ะ',
+          en: 'Payment complete. Please take your receipt. Thank you.' },
+        { id: 'paid', where: 'KIOSK', when: 'ชำระสำเร็จ ส่งเข้าครัวแล้ว (ทางอื่นที่ไม่ใช่สแกนสลิป เช่น Beam/บัตร)', chime: true,
           th: 'ชำระเงินเรียบร้อย ส่งออเดอร์เข้าครัวแล้ว กรุณารอเรียกหมายเลขครับ',
           en: 'Payment complete. Your order is with the kitchen. Please wait for your number.' },
         { id: 'pay_counter', where: 'KIOSK', when: 'เลือกจ่ายเงินสด (ไปจ่ายที่เคาน์เตอร์)',

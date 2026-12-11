@@ -72,6 +72,32 @@
         return new Promise((ok) => setTimeout(ok, 700));
     }
 
+    /** บี๊บสองครั้ง — 'ok' สูงใส ติ๊ง-ติ๊ง (สลิปผ่าน) · 'bad' ต่ำ ปู๊ด-ปู๊ด (สลิปไม่ผ่าน) */
+    function beep(kind, volume) {
+        const ok = kind !== 'bad';
+        const freq = ok ? 1568 : 220, len = ok ? 0.14 : 0.24, gap = ok ? 0.2 : 0.34, peak = (ok ? 0.22 : 0.16) * volume;
+        try {
+            audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state !== 'running') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            [0, 1].forEach((i) => {
+                const t0 = now + i * gap;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = ok ? 'sine' : 'square';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), t0 + 0.01);
+                gain.gain.setValueAtTime(Math.max(0.001, peak), t0 + len - 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+                osc.connect(gain).connect(audioCtx.destination);
+                osc.start(t0);
+                osc.stop(t0 + len + 0.02);
+            });
+        } catch (e) { /* ไม่มี WebAudio — เงียบ */ }
+        return new Promise((done) => setTimeout(done, (gap + len) * 1000 + 80));
+    }
+
     function playFile(key, volume, my) {
         return new Promise((ok, fail) => {
             const a = new Audio(fileUrl(key));
@@ -112,11 +138,13 @@
             try { await playFile(key, o.volume, my); return; } catch (e) { /* ตกไปทางสำรอง */ }
         }
         if (my !== token) return;
+        const c = window.RFVoiceCues && RFVoiceCues.get(id);
+        // เสียงบี๊บไม่ใช่คำพูด — ห้ามให้เสียงสังเคราะห์อ่านคำอธิบาย
+        if (c && c.tone) { await beep(c.tone, o.volume); return; }
         if (o.tts) {
             const p = speak(cueText(id, o.lang), o.lang, o.volume);
             if (p) { await p; return; }
         }
-        const c = window.RFVoiceCues && RFVoiceCues.get(id);
         if (c && c.chime) await chime(o.volume);
     }
 

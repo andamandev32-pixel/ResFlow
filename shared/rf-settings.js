@@ -50,6 +50,8 @@
      */
     const DEFS = {
         autoPrintReceipt:     { label: 'พิมพ์ใบเสร็จเองเมื่อชำระแล้ว', def: true, check: bool, layers: HQ_BRANCH },
+        // คีออสก์ตรวจสลิป/รับชำระเองแล้วพิมพ์ใบเสร็จให้ลูกค้าที่ตู้ — เคาน์เตอร์ไม่ต้องพิมพ์ซ้ำ (ค่าเริ่มปิด)
+        counterReceiptOnKioskPaid: { label: 'พิมพ์ใบเสร็จที่เคาน์เตอร์เมื่อคีออสก์ตรวจสลิปผ่าน', def: false, check: bool, layers: HQ_BRANCH },
 
         /* ── รูปแบบบริการ (P2) ── */
         serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },

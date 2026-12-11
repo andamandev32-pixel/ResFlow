@@ -65,3 +65,10 @@ test('ทุกค่าเริ่มต้นผ่านกติกาข�
         assert.ok(d.layers.length, k);
     }
 });
+
+test('ใบเสร็จที่เคาน์เตอร์เมื่อคีออสก์ตรวจสลิปผ่าน: ค่าเริ่มปิด · รับเฉพาะ true/false · HQ ตั้งได้', () => {
+    assert.equal(RFSettings.resolve({}).values.counterReceiptOnKioskPaid, false);
+    assert.equal(RFSettings.validate('counterReceiptOnKioskPaid', true, 'BRANCH'), null);
+    assert.match(RFSettings.validate('counterReceiptOnKioskPaid', 'yes', 'BRANCH'), /เปิด\/ปิด/);
+    assert.equal(RFSettings.validate('counterReceiptOnKioskPaid', false, 'HQ'), null);
+});

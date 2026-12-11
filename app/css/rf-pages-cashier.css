@@ -359,4 +359,7 @@ body[data-page="orders"] .btn.cf-btn-danger { color: var(--status-danger, #c6282
 body[data-page="orders"] .btn.cf-btn-danger:hover { background: var(--status-danger-bg, #fdecec); }
 
 /* QR ร้านใต้หน้ารับเงินสด */
-.cf-cash-qr svg { width: min(220px, 70vw); height: auto; }
+.cf-cash-qr svg { width: min(240px, 70vw); height: auto; }
+/* รับชำระ: เงินสดซ้าย · QR ร้านขวา เห็นพร้อมกัน — จอแคบพับเป็นแนวตั้งเอง */
+.cf-pay-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; align-items: start; }
+.cf-pay-col-qr { border-left: 1px solid var(--border-light, #e5e5e5); padding-left: 24px; }

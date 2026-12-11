@@ -209,8 +209,10 @@ const CashierPage = {
 
         Drawer.open({
             title: 'รับชำระเงินสด — ' + CFApp.esc(o.orderNo),
-            width: '520px',
+            width: '900px',
             contentHtml: `
+              <div class="cf-pay-cols">
+               <div class="cf-pay-col">
                 <div class="ds-section-label">รายการ</div>
                 ${this._itemsHtml(orderId)}
 
@@ -233,13 +235,16 @@ const CashierPage = {
                     <span class="cf-amount-big" id="changeOut" style="font-size:26px">—</span>
                 </div>
                 <div id="cashWarn"></div>
-
-                <div class="ds-section-label" style="margin-top:20px">หรือให้ลูกค้าโอนผ่าน QR ร้าน</div>
-                <div id="cashQr"><div class="ds-note">กำลังออก QR…</div></div>`,
+               </div>
+               <div class="cf-pay-col cf-pay-col-qr">
+                <div class="ds-section-label">หรือให้ลูกค้าโอนผ่าน QR ร้าน</div>
+                <div id="cashQr"><div class="ds-note">กำลังออก QR…</div></div>
+               </div>
+              </div>`,
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
                 <button class="btn btn-primary" id="btnTakeCash" onclick="CashierPage.takeCash()" disabled>
-                    <i data-lucide="check" class="icon-sm"></i> รับชำระ
+                    <i data-lucide="check" class="icon-sm"></i> รับเงินสด
                 </button>`,
             onOpen: (body) => {
                 refreshIcons();

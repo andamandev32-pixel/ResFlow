@@ -629,7 +629,17 @@ async function renderReceipt(c, branchId, o, wantWidth) {
  */
 async function queueAutoReceipt(c, branchId, orderId, ctx) {
     try {
-        if ((await settingsOf(c, branchId)).autoPrintReceipt === false) return;
+        const st = await settingsOf(c, branchId);
+        if (st.autoPrintReceipt === false) return;
+        // คีออสก์ยืนยันการจ่ายเอง (สลิปผ่านกล้อง / Beam) แล้วพิมพ์ใบเสร็จให้ลูกค้าที่ตู้ — เคาน์เตอร์ข้ามได้ถ้าร้านตั้งไว้
+        // แคชเชียร์รับเงินสด/ยืนยันแทน (verify_method = STAFF) ยังพิมพ์ตามเดิม
+        if (!st.counterReceiptOnKioskPaid) {
+            const k = (await c.query(
+                `SELECT 1 FROM cf_order o JOIN payment p ON p.order_id = o.id AND p.status = 'PAID'
+                  WHERE o.id = $1 AND o.channel = 'KIOSK' AND p.verify_method IN ('CAMERA','GATEWAY') LIMIT 1`,
+                [orderId])).rows.length;
+            if (k) return;
+        }
         const { enqueue, printerFor, targetOf } = require('../print/worker');
         const p = await printerFor(c, branchId, null);
         if (!p || !targetOf(p, false)) return;

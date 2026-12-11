@@ -98,6 +98,13 @@ Object.assign(DashPage, {
                 </div>
                 <div class="sip-field">
                     <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+                        <span>พิมพ์ใบเสร็จที่เคาน์เตอร์ด้วย เมื่อคีออสก์ตรวจสลิปผ่าน<br>
+                            <small>ปิดไว้ = ลูกค้าได้ใบเสร็จจากตู้ใบเดียว (ตู้ต้องผูกเครื่องพิมพ์ ไม่งั้นจะไม่มีใบเสร็จ) · แคชเชียร์รับเงินเองยังพิมพ์ตามเดิม</small></span>
+                        ${CFApp.onOff('counterKiosk', !!CFStore.settings().counterReceiptOnKioskPaid, 'DashPage.setCounterReceiptKiosk($)')}
+                    </div>
+                </div>
+                <div class="sip-field">
+                    <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
                         <span>งานที่พิมพ์ไม่ออก — ดูงานที่ค้าง สั่งพิมพ์ซ้ำ หรือย้ายไปเครื่องอื่น</span>
                         <button type="button" class="btn btn-outline btn-sm" onclick="DashPage.openFailedJobs()">
                             <i data-lucide="triangle-alert" class="icon-sm"></i> เปิดดู</button>
@@ -136,6 +143,18 @@ Object.assign(DashPage, {
             await CFStore.cmd('patch', '/api/settings', { autoPrintReceipt: on });
             CFApp.markBox('autoReceipt', on);
             showToast(on ? 'เปิดพิมพ์ใบเสร็จอัตโนมัติแล้ว' : 'ปิดพิมพ์ใบเสร็จอัตโนมัติแล้ว', 'success');
+        } catch (err) {
+            showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000);
+        }
+    },
+
+    /** บันทึกทันทีที่กด — ส่งเฉพาะคีย์นี้ */
+    async setCounterReceiptKiosk(on) {
+        if (!!CFStore.settings().counterReceiptOnKioskPaid === on) return;
+        try {
+            await CFStore.cmd('patch', '/api/settings', { counterReceiptOnKioskPaid: on });
+            CFApp.markBox('counterKiosk', on);
+            showToast(on ? 'เคาน์เตอร์จะพิมพ์ใบเสร็จซ้ำเมื่อคีออสก์ตรวจสลิปผ่าน' : 'เคาน์เตอร์ไม่พิมพ์ใบเสร็จซ้ำเมื่อคีออสก์ตรวจสลิปผ่าน', 'success');
         } catch (err) {
             showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000);
         }

@@ -37,5 +37,18 @@
 </div>
 
 <script src="js/page-display.js"></script>
+<script>
+// เต็มจอ: ดับเบิลคลิก/แตะสองครั้งที่โลโก้ สลับเข้า-ออก · เปิดผ่าน ops\screen-edge.bat จะเต็มจออยู่แล้ว
+(function () {
+    const root = document.documentElement;
+    if (!root.requestFullscreen) return;
+    const toggle = () => {
+        const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+        if (p && p.catch) p.catch(() => {});
+    };
+    // ผูกที่ document เพราะหน้านี้วาดใหม่ทั้งก้อน (โลโก้ถูกสร้างใหม่ทุกครั้ง)
+    document.addEventListener('dblclick', (e) => { if (e.target.closest('.cfd-logo')) toggle(); });
+})();
+</script>
 </body>
 </html>

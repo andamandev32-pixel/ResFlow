@@ -6,7 +6,10 @@
    ไม่มีเงา · สีหลักตามธีม back-office (AndamanTech) — สำเร็จ/พร้อม ยังเป็นเขียว
    ══════════════════════════════════════════════════════════════════ */
 @media (min-width: 1000px) {
-    body:has(> .mc-navbar) { padding-left: 232px; }
+    /* แถบบนสุดของทุกหน้า (วันเวลา · กระดิ่ง · เต็มจอ) สูง --rf-topbar — กันที่ไว้ที่ body ที่เดียว
+       เนื้อหาทุกหน้า (หน้าเลื่อนปกติ · ออเดอร์ · ครัว) จึงเริ่มใต้แถบเท่ากันหมด ไม่ต้องกันที่ทีละหน้า */
+    :root { --rf-topbar: 52px; }
+    body:has(> .mc-navbar) { padding-left: 232px; padding-top: var(--rf-topbar); }
 
     body:has(> .mc-navbar) .mc-navbar {
         position: fixed; top: 0; bottom: 0; left: 0; width: 232px; height: auto;
@@ -102,19 +105,19 @@
     .mc-navbar .mc-nav-right .mc-dd-menu::before { top: 0; left: -20px; width: 20px; height: 100%; }
 
     /* หน้าแบบหลายช่อง (ออเดอร์) สูงเต็มจอ — ไม่มีแถบบนให้หักความสูงแล้ว */
-    .ds-shell { height: 100vh; }
+    .ds-shell { height: calc(100vh - var(--rf-topbar)); }
 
     /* ── เนื้อหาห่างขอบมากขึ้น ── */
-    .page-container { padding: 52px 40px 40px; }     /* เว้นบนสุดให้วันเวลา/กระดิ่ง/เต็มจอ มุมขวาบน — แถบสูง 36 เริ่มที่ 14 → ห่างแถวถัดไป 2px */
+    .page-container { padding: 0 40px 40px; }      /* บนสุดไม่ต้องเว้นแล้ว — body เว้นให้แถบมุมขวาบนไว้แล้ว */
 
     /* ── ของที่เคยอิงความสูงแถบบน ── */
-    .cf-help-cards { top: 16px; max-height: calc(100vh - 32px); }
+    .cf-help-cards { top: calc(var(--rf-topbar) + 8px); max-height: calc(100vh - var(--rf-topbar) - 24px); }
     .cf-noshift-bar { padding-left: 24px; }
-    body[data-page="kds"] .cf-kds-page { min-height: 100vh; }
-    body[data-page="kds"].cf-kitchen-mode { padding-left: 0; }
-    body[data-page="closing"] .cf-cl-side, .cf-rp-nav { top: 16px; }
+    body[data-page="kds"] .cf-kds-page { min-height: calc(100vh - var(--rf-topbar)); }
+    body[data-page="kds"].cf-kitchen-mode { padding-left: 0; padding-top: 0; }   /* โหมดจอครัวซ่อนแถบเมนูทั้งหมด */
+    body[data-page="closing"] .cf-cl-side, .cf-rp-nav { top: calc(var(--rf-topbar) + 8px); }
     .rf-drawer-order { height: calc(100vh - 110px); }
-    .rf-pos-host { height: calc(100vh - 154px); }                    /* +24 ตามที่เว้นบนสุดของ .page-container */
+    .rf-pos-host { height: calc(100vh - 154px); }                    /* หักแถบมุมขวาบน (--rf-topbar) ที่ body เว้นไว้ */
     body[data-page="pos"] .rf-pos-host { height: calc(100vh - 140px); }
 }
 /* ── ปุ่มยุบ/ขยายเมนู + โหมดย่อ (แถบไอคอน 72px) ── */
@@ -145,4 +148,4 @@
     body.rf-sb-collapsed .mc-navbar .mc-nav-left { scrollbar-width: none; }
 }
 @media (max-width: 999px) { .rf-sb-toggle, .rf-fs-toggle { display: none !important; } }
-@media print { body:has(> .mc-navbar) { padding-left: 0; } }
+@media print { body:has(> .mc-navbar) { padding-left: 0; padding-top: 0; } }

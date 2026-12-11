@@ -230,11 +230,28 @@ const RFSidebar = {
                 fs.title = on ? 'ออกจากเต็มจอ' : 'เต็มจอ';
                 fs.setAttribute('aria-label', fs.title);
             };
+            // เต็มจอแบบ API หลุดทุกครั้งที่เปลี่ยนหน้า (กดเมนูไปหน้าอื่น) เปิดหน้าต่างพิมพ์ หรือเปิดหน้าต่างใหม่
+            // → จำว่าพนักงานอยากเต็มจอ (ต่อเครื่อง) แล้วเข้าเต็มจอใหม่ตอนแตะ/กดครั้งแรกของหน้าถัดไป
+            // (เบราว์เซอร์ไม่ยอมให้เข้าเต็มจอเองโดยไม่มีการแตะ) · ปุ่มนี้เป็นทางเดียวที่ล้างค่าที่จำไว้
+            const FS_KEY = 'resflow.fullscreen';
+            const want = () => { try { return localStorage.getItem(FS_KEY) === '1'; } catch { return false; } };
+            const remember = (on) => { try { localStorage.setItem(FS_KEY, on ? '1' : '0'); } catch { /* ไม่เป็นไร */ } };
             fs.addEventListener('click', () => {
-                const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+                const on = !document.fullscreenElement;
+                remember(on);
+                const p = on ? root.requestFullscreen() : document.exitFullscreen();
                 if (p && p.catch) p.catch(() => { /* เบราว์เซอร์ไม่ให้ — ใช้ F11 แทน */ });
             });
             document.addEventListener('fullscreenchange', paintFs);
+            if (want() && !document.fullscreenElement) {
+                const reenter = () => {
+                    document.removeEventListener('click', reenter, true);
+                    document.removeEventListener('keydown', reenter, true);
+                    if (want() && !document.fullscreenElement) root.requestFullscreen().catch(() => {});
+                };
+                document.addEventListener('click', reenter, true);
+                document.addEventListener('keydown', reenter, true);
+            }
             paintFs();
             nav.appendChild(fs);
         }

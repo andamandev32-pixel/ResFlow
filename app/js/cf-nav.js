@@ -214,6 +214,37 @@ const RFSidebar = {
         logo.parentNode.insertBefore(row, logo);
         row.appendChild(logo);
         row.appendChild(b);
+        // ปุ่มเต็มจอ/ออกเต็มจอ มุมขวาบน — ใช้ Fullscreen API จึงออกได้ด้วยการกดปุ่ม (F11 ของเบราว์เซอร์ JS สั่งออกไม่ได้
+        // ops\screen-edge.bat จึงเปิดแคชเชียร์/POS แบบขยายเต็มหน้าต่าง แล้วให้พนักงานกดปุ่มนี้เองถ้าต้องการเต็มจอ)
+        const root = document.documentElement;
+        const nav = document.querySelector('.mc-navbar .mc-nav-right');
+        if (nav && root.requestFullscreen && !document.getElementById('rfFsToggle')) {
+            const ICON = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+            const ENTER = ICON('M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3');
+            const EXIT = ICON('M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3');
+            const fs = document.createElement('button');
+            fs.type = 'button'; fs.id = 'rfFsToggle'; fs.className = 'rf-fs-toggle';
+            const paintFs = () => {
+                const on = !!document.fullscreenElement;
+                fs.innerHTML = on ? EXIT : ENTER;
+                fs.title = on ? 'ออกจากเต็มจอ' : 'เต็มจอ';
+                fs.setAttribute('aria-label', fs.title);
+            };
+            fs.addEventListener('click', () => {
+                const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+                if (p && p.catch) p.catch(() => { /* เบราว์เซอร์ไม่ให้ — ใช้ F11 แทน */ });
+            });
+            document.addEventListener('fullscreenchange', paintFs);
+            paintFs();
+            nav.appendChild(fs);
+        }
+        // วันที่ข้างเวลา (ตัวนาฬิกาของ DS เขียนแค่เวลา) — แสดงผ่าน CSS ::before จาก data-date
+        const paintDate = () => {
+            const c = document.getElementById('dsNavClock');
+            if (c) c.dataset.date = new Date().toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+        };
+        paintDate();
+        setInterval(paintDate, 30000);
         // โหมดย่อเหลือแต่ไอคอน — ใส่ชื่อเป็น tooltip
         document.querySelectorAll('.mc-navbar .mc-nav-left .mc-nav-link, .mc-navbar .mc-nav-left .mc-dd-item').forEach((el) => { if (!el.title) el.title = el.textContent.replace(/\s+/g, ' ').trim(); });
         this.apply(this.isCollapsed());

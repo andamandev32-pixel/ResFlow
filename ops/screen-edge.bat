@@ -188,13 +188,15 @@ if /i "%ROLE%"=="kiosk" call :start_printer_agent
 if /i "%ROLE%"=="kiosk" (
   start "" "%BROWSER%" --kiosk "%SERVER%/app/%PAGE%" %KTYPE% %COMMON% --use-fake-ui-for-media-stream --kiosk-printing
 ) else if /i "%ROLE%"=="pos" (
-  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-fullscreen %COMMON% --use-fake-ui-for-media-stream
+  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-maximized %COMMON% --use-fake-ui-for-media-stream
 ) else if /i "%ROLE%"=="tables" (
   start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" %COMMON%
 ) else if /i "%ROLE%"=="cashier" (
-  rem cashier moves between pages (cashier / closing / orders) - an app window, not --kiosk,
-  rem in full screen (no title/taskbar). F11 leaves full screen when staff need Windows.
-  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-fullscreen %COMMON% --use-fake-ui-for-media-stream
+  rem cashier moves between pages (cashier / closing / orders) - an app window, not --kiosk.
+  rem Opens maximized (not --start-fullscreen): a window started in browser full screen cannot be left
+  rem by a button on the page. Staff press the full-screen button at the top right of the page
+  rem (Fullscreen API) to go full screen and press it again to leave - F11 works too.
+  start "" "%BROWSER%" --app="%SERVER%/app/%PAGE%" --start-maximized %COMMON% --use-fake-ui-for-media-stream
 ) else (
   start "" "%BROWSER%" --kiosk "%SERVER%/app/%PAGE%" %KTYPE% %COMMON%
 )

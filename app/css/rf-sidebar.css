@@ -68,13 +68,19 @@
         flex-direction: column; align-items: stretch; gap: 4px; flex: none;
         padding-top: 10px; border-top: var(--hairline) solid var(--cf-line, var(--brand-border));
     }
-    /* วันเวลาไปมุมขวาบนของหน้าจอ (navbar ไม่มี transform จึงอิง viewport ได้) */
-    .mc-navbar .mc-nav-clock { position: fixed; top: 14px; right: 24px; z-index: 40; padding: 6px 12px;
-        background: #fff; border: var(--hairline) solid var(--cf-line, var(--brand-border)); border-radius: 10px;
-        font-size: 14px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-    .mc-navbar .cf-sound-toggle { order: 2; width: 100%; height: 36px; margin: 0; justify-content: flex-start; padding: 0 12px; gap: 10px;
-        border: 0; background: none; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; }
-    .mc-navbar .cf-sound-toggle::after { content: 'เสียงเตือน'; }
+    /* มุมขวาบนของหน้าจอ: [วันที่ เวลา] [กระดิ่งเสียงเตือน] — navbar ไม่มี transform จึงอิง viewport ได้
+       วันที่มาจาก data-date ของนาฬิกา (cf-nav.js) — ตัวนาฬิกาของ DS เขียนทับแค่ข้อความเวลา
+       ไม่มีการ์ดคลุม · หน้ากันที่ด้านบนไว้ที่ .page-container ด้านล่าง ไม่ให้ชนชิปสถานะ */
+    .mc-navbar .rf-fs-toggle { position: fixed; top: 14px; right: 24px; z-index: 40; width: 36px; height: 36px; padding: 0;
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-secondary);
+        border: var(--hairline) solid var(--cf-line, var(--brand-border)); border-radius: 10px; background: #fff; }
+    .mc-navbar .rf-fs-toggle:hover { background: var(--brand-bg); color: #111; }
+    .mc-navbar .mc-nav-clock { position: fixed; top: 14px; right: 116px; z-index: 40; height: 36px;
+        display: inline-flex; align-items: center; gap: 10px; padding: 0;
+        font-size: 15px; font-weight: 600; color: var(--text-secondary); line-height: 1; font-variant-numeric: tabular-nums; }
+    .mc-navbar .mc-nav-clock::before { content: attr(data-date); font-weight: 500; color: var(--text-muted); }
+    .mc-navbar .cf-sound-toggle { position: fixed; top: 14px; right: 68px; z-index: 40; width: 36px; height: 36px; margin: 0; flex: none;
+        border: var(--hairline) solid var(--cf-line, var(--brand-border)); border-radius: 10px; background: #fff; }
     .mc-navbar .cf-sound-toggle:hover { background: var(--brand-bg); }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown { order: 3; margin: 0; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn {
@@ -99,7 +105,7 @@
     .ds-shell { height: 100vh; }
 
     /* ── เนื้อหาห่างขอบมากขึ้น ── */
-    .page-container { padding: 28px 40px 40px; }
+    .page-container { padding: 52px 40px 40px; }     /* เว้นบนสุดให้วันเวลา/กระดิ่ง/เต็มจอ มุมขวาบน — แถบสูง 36 เริ่มที่ 14 → ห่างแถวถัดไป 2px */
 
     /* ── ของที่เคยอิงความสูงแถบบน ── */
     .cf-help-cards { top: 16px; max-height: calc(100vh - 32px); }
@@ -108,8 +114,8 @@
     body[data-page="kds"].cf-kitchen-mode { padding-left: 0; }
     body[data-page="closing"] .cf-cl-side, .cf-rp-nav { top: 16px; }
     .rf-drawer-order { height: calc(100vh - 110px); }
-    .rf-pos-host { height: calc(100vh - 130px); }
-    body[data-page="pos"] .rf-pos-host { height: calc(100vh - 116px); }
+    .rf-pos-host { height: calc(100vh - 154px); }                    /* +24 ตามที่เว้นบนสุดของ .page-container */
+    body[data-page="pos"] .rf-pos-host { height: calc(100vh - 140px); }
 }
 /* ── ปุ่มยุบ/ขยายเมนู + โหมดย่อ (แถบไอคอน 72px) ── */
 @media (min-width: 1000px) {
@@ -131,8 +137,6 @@
     body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-link,
     body.rf-sb-collapsed .mc-navbar .mc-nav-left .mc-dd-item { justify-content: center; padding: 9px 0; font-size: 0; gap: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-dropdown + .mc-nav-link { margin-top: 6px; }
-    body.rf-sb-collapsed .mc-navbar .cf-sound-toggle { justify-content: center; padding: 0; }
-    body.rf-sb-collapsed .mc-navbar .cf-sound-toggle::after { content: none; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { justify-content: center; padding: 9px 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn::after { content: none !important; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { display: none; }
@@ -140,5 +144,5 @@
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { font-size: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-left { scrollbar-width: none; }
 }
-@media (max-width: 999px) { .rf-sb-toggle { display: none !important; } }
+@media (max-width: 999px) { .rf-sb-toggle, .rf-fs-toggle { display: none !important; } }
 @media print { body:has(> .mc-navbar) { padding-left: 0; } }

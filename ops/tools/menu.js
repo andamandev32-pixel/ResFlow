@@ -63,11 +63,9 @@ function stopApi() {
 }
 
 async function startApi() {
-    // งาน ResFlow ใน Task Scheduler เปิดเฉพาะส่วนที่ดับอยู่ · เครื่องที่ไม่ได้ตั้งงานไว้ → เรียกสคริปต์เปิดระบบตรง ๆ
-    if (spawnSync('schtasks', ['/Run', '/TN', 'ResFlow'], { stdio: 'ignore' }).status !== 0) {
-        require('child_process').spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-            '-File', path.join(OPS, 'run-resflow.ps1')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    }
+    // เปิด API ตรง ไม่พึ่ง Task "ResFlow" — สคริปต์เปิดระบบถือ mutex จนตัวอ่านสลิปขึ้น (พังทีรอได้ ~13 นาที)
+    // ระหว่างนั้นสั่ง Task ซ้ำแล้วถูกเมิน → API ดับค้าง (10/12/2569) · ขั้นนี้ฐานข้อมูลพร้อมอยู่แล้ว (เพิ่ง migrate)
+    require('./start-api').startApi();
     for (let t = Date.now() + 60000; Date.now() < t;) {
         if ((await get(`http://127.0.0.1:${PORT}/api/health`)).ok) return true;
         sleep(2000);

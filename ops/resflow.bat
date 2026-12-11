@@ -167,6 +167,15 @@ if "%PYOK%"=="1" (
         exit /b 1
     )
 )
+rem  Slip reader (paddle) needs the Visual C++ 2015-2022 x64 runtime. Without it:
+rem  "DLL load failed while importing libpaddle" (seen 10/12/2569). Not fatal here.
+if exist "%SystemRoot%\System32\vcruntime140_1.dll" (
+    echo        VC++ runtime ... already installed
+) else (
+    echo        VC++ runtime ... installing
+    %WG% --id Microsoft.VCRedist.2015+.x64
+    if not exist "%SystemRoot%\System32\vcruntime140_1.dll" echo  [!] VC++ runtime install failed - the slip reader will not start. Run again later.
+)
 
 rem ---- 4. WSL (Docker Desktop runs on it) --------------------------
 wsl --status >nul 2>&1

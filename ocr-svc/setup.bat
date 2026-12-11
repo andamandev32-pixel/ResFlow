@@ -7,6 +7,11 @@ rem  Needs Python 3.11 (python.org, tick "Add to PATH").
 rem ================================================================
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
+rem paddle needs the Visual C++ 2015-2022 x64 runtime ("DLL load failed while importing libpaddle")
+if not exist "%SystemRoot%\System32\vcruntime140_1.dll" (
+    echo Installing Visual C++ runtime...
+    winget install -e --silent --accept-package-agreements --accept-source-agreements --id Microsoft.VCRedist.2015+.x64
+)
 py -3.11 -m venv .venv || goto :fail
 .venv\Scripts\python.exe -m pip install --upgrade pip || goto :fail
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto :fail

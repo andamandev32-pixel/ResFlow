@@ -46,7 +46,8 @@
 | `tools/menu.js` | เมนูดูแลระบบ |
 | `tools/setup-shop.js` | ตั้งเครื่องหลักทั้งชุด (.env · Docker · ฐาน · แพ็กเกจ · migrate · seed · เปิดเอง · ไฟร์วอลล์) |
 | `tools/rotate-db-password.js` | เปลี่ยนรหัสฐานแล้วแก้ `.env` ให้ตรง (ปลอดภัยต่อการล้มกลางทาง) |
-| `tools/restart-api.bat` | หยุด API แล้วสั่ง Task `ResFlow` ให้เปิดใหม่ รอจน `/api/health` ตอบ |
+| `tools/restart-api.bat` | หยุด API แล้วสั่ง Task `ResFlow` ให้เปิดใหม่ · 15 วิยังไม่ขึ้นก็เปิดเองด้วย `start-api.js` · รอจน `/api/health` ตอบ |
+| `tools/start-api.js` | เปิด API ตรง (ซ่อนหน้าต่าง · log ลง `logs\api*.log`) — ขั้นสุดท้ายของ "อัปเดตระบบ" ใช้ตัวนี้ ไม่พึ่ง Task เพราะสคริปต์เปิดระบบอาจยังติดลองเปิดตัวอ่านสลิปอยู่ |
 
 ตัวแปร env ที่ใช้: `RF_BACKUP_DIR` · `RF_BACKUP_KEEP_DAYS` · `RF_DB_CONTAINER` (ค่าเริ่ม `resflow-db`) · `RF_OFFSITE` · `RF_OFFSITE_KEEP` · `PGDATABASE` / `PGUSER` / `PGPORT`
 

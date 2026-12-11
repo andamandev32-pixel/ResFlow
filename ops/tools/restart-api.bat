@@ -21,6 +21,10 @@ if errorlevel 1 (
   rem no autostart task on this machine - run the startup script directly
   start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0..\run-resflow.ps1"
 )
+rem The startup script may still be busy (slip reader retries can take ~13 min)
+rem and then ignores this run -> after 15 s start the API ourselves if still down.
+timeout /t 15 /nobreak >nul
+node "%~dp0start-api.js"
 
 echo Waiting for the API (up to 60 seconds)...
 powershell -NoProfile -Command ^

@@ -225,7 +225,7 @@ if not defined DIR (
     set "DIR=C:\resflow"
     fsutil fsinfo drivetype D: 2>nul | find /i "Fixed" >nul
     if not errorlevel 1 set "DIR=D:\resflow"
-)........
+)
 
 if exist "%DIR%\.git" (
     echo.

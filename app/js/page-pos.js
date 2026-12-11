@@ -180,10 +180,27 @@ const PosPage = {
         } catch (err) { showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000); }
     },
 
+    /** เสียงบอกขั้นตอนสแกนสลิป — ชุดเดียวกับคีออสก์ (shared/rf-voice-cues.js) · หน้านี้เป็นไทยเสมอ · id เป็นอาร์เรย์ = เล่นต่อกัน */
+    cue(id, append) {
+        const c = CFStore.settings() || {};
+        if (!id || c.voiceEnabled === false || !window.RFVoice) return;
+        RFVoice.playSeq([].concat(id), {
+            lang: 'th',
+            volume: (c.voiceVolume == null ? 80 : c.voiceVolume) / 100,
+            tts: c.voiceTts !== false,
+            interrupt: !append && c.voiceInterrupt !== false,
+        });
+    },
+    loadVoiceFiles() {
+        if (!window.RFVoice) return;
+        CFApi.get('/api/voice/files').then((r) => RFVoice.setAvailable(r.files)).catch(() => { /* ไม่รู้ก็ลองไฟล์เอง */ });
+    },
+
     async payQr() {
         try {
             const bill = await this.createBill('WAITING_PAYMENT');
             const qr = await CFApi.post('/api/orders/' + encodeURIComponent(bill.orderId) + '/qr', {});
+            this.cue('01_scan_qr');                 // ให้ลูกค้าสแกน QR จ่าย
             this._qrPayload = qr.payload;
             const cart = this.pending.cart;
             this.pending = null;
@@ -236,6 +253,7 @@ const PosPage = {
         v.play().catch(() => {});
         refreshIcons();
         this.autoScan();
+        this.cue('02_show_slip');                   // กล้องพร้อม — ให้ลูกค้ายกสลิปเข้ากล้อง
     },
     /** เห็น QR บนสลิปเมื่อไร ถ่ายส่งตรวจเอง (เหมือนคีออสก์) · ถ่ายแล้วไม่ผ่าน = รอให้สลิปพ้นกรอบก่อนค่อยถ่ายซ้ำ */
     async autoScan() {
@@ -299,12 +317,14 @@ const PosPage = {
             const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
             const r = await CFApi.upload('/api/orders/' + encodeURIComponent(b.orderId) + '/slip', blob, 'slip.jpg');
             if (r.outcome === 'PAID') {
+                this.cue(['03_slip_detected_pass', '05_success']);
                 this.stopCam(); this._qrBill = null;
                 this.done('บิล ' + b.orderNo + ' ชำระแล้ว (สลิปผ่าน) · ส่งเข้าครัวแล้ว');
                 return;
             }
             const got = r.parsed || {};
             if (r.outcome === 'REVIEW') {
+                this.cue(['04_slip_detected_nopass', '07_invalid_slip']);
                 this.stopCam(); this._qrBill = null;
                 Drawer.close();
                 showToast('บิล ' + b.orderNo + ' รอตรวจสลิป (ยอดในสลิป ฿' + CFApp.money(got.amount || 0) +
@@ -316,9 +336,12 @@ const PosPage = {
                 : got.amount == null ? 'อ่านยอดเงินไม่ออก ถือสลิปนิ่ง ๆ ให้เห็นยอด'
                 : 'อ่านสลิปไม่ชัด ลองถ่ายใหม่';
             if (msg) msg.textContent = why + (r.triesLeft ? ' · ลองได้อีก ' + r.triesLeft + ' ครั้ง' : '');
+            // สลิปไม่ตรงจริง → 07 ติดต่อแคชเชียร์ · แค่อ่านไม่ครบ/ไม่ชัด → 06 ให้แสดงใหม่
+            this.cue(['04_slip_detected_nopass', r.verdict === 'FAIL' && bad ? '07_invalid_slip' : '06_retry']);
         } catch (err) {
             const st = err.data && err.data.orderStatus;
             if (st === 'PAID' || st === 'SENT_TO_KITCHEN') {
+                this.cue(['03_slip_detected_pass', '05_success']);
                 this.stopCam(); this._qrBill = null;
                 this.done('บิล ' + b.orderNo + ' ชำระแล้ว'); return;
             }
@@ -359,6 +382,7 @@ const PosPage = {
 
     boot() {
         CFApp.boot({ page: 'pos' });
+        this.loadVoiceFiles();
         const host = document.getElementById('posHost');
         if (CFStore.mode !== 'api') {
             host.innerHTML = `<div class="ds-empty-state"><div class="ds-empty-state-title">POS ต้องต่อเครื่องแม่ข่ายของสาขา</div>

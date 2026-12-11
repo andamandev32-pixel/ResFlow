@@ -71,7 +71,7 @@
 
         /* ── ชำระเงิน ── */
         qrTimeoutSec:         { label: 'เวลารอสแกน QR (วินาที)', def: 60, check: int(15, 600), layers: HQ_BRANCH },
-        slipMode:             { label: 'การตรวจสลิป', def: 'review', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
+        slipMode:             { label: 'การตรวจสลิป', def: 'auto', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
         // เทียบผู้รับเงินบนสลิป — พร้อมเพย์ของร้านนับเป็นบัญชีร้านอยู่แล้ว · สลิปบางธนาคารโชว์ชื่อ/เลขบัญชีจริงแทน
         shopAccountName:      { label: 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', def: '', check: str(100), layers: HQ_BRANCH },
         shopAccountNos:       { label: 'เลขบัญชีรับเงิน', def: '', check: str(200), layers: HQ_BRANCH },

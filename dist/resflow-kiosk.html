@@ -2115,8 +2115,8 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
 
     /**
      * การตรวจสลิปด้วยกล้องคีออสก์ (§14, §17)
-     * ค่าเริ่ม review — เอกสาร §15 ให้ OCR เป็นหลักฐานประกอบ ไม่ใช่ตัวตัดสินเดียว
-     * ร้านที่วัดความแม่นกับสลิปจริงแล้วค่อยเปิด auto เอง
+     * ค่าเริ่ม auto — สลิปผ่านครบทุกกฎแล้วส่งครัวเลย · ที่ไม่ผ่านยังเข้าคิวแคชเชียร์เสมอ
+     * (ตั้ง review ได้ถ้าร้านอยากให้แคชเชียร์ยืนยันทุกใบ)
      */
     const CF_SLIP_MODES = [
         { v: 'review', label: 'ให้แคชเชียร์ยืนยัน' },
@@ -3291,7 +3291,7 @@ function CF_SEED(now) {
             taxId: '0835566001234',
             vatPercent: 7,
             qrTimeoutSec: 60,
-            slipMode: 'review',             // review | auto | off — ดู CF_SLIP_MODES
+            slipMode: 'auto',           // review | auto | off — ดู CF_SLIP_MODES
             cashMode: 'A',
             kdsWarnMin: 3,
             kdsDangerMin: 6,

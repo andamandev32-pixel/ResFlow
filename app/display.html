@@ -47,7 +47,13 @@
         if (p && p.catch) p.catch(() => {});
     };
     // ผูกที่ document เพราะหน้านี้วาดใหม่ทั้งก้อน (โลโก้ถูกสร้างใหม่ทุกครั้ง)
-    document.addEventListener('dblclick', (e) => { if (e.target.closest('.cfd-logo')) toggle(); });
+    // นับแตะสองครั้งเองจาก click (ภายใน 0.5 วิ) — dblclick บน Android Chrome ไม่แน่นอน และต้องเป็นเหตุการณ์จากการสัมผัสจริงจึงเข้าเต็มจอได้
+    let last = 0;
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.cfd-logo')) { last = 0; return; }
+        const now = Date.now();
+        if (now - last < 500) { last = 0; toggle(); } else last = now;
+    });
 })();
 </script>
 </body>

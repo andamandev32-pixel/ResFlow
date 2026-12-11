@@ -28,7 +28,7 @@ body.cf-display {
 }
 .cfd-brand { flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
              padding: 0 3vmin; background: #fff; border-bottom: 0.8px solid var(--brand-border); }
-.cfd-logo { height: 9.4vmin; width: auto; }
+.cfd-logo { height: 9.4vmin; width: auto; touch-action: manipulation; }   /* แตะสองครั้งไม่ซูม — ใช้สลับเต็มจอ (display.html) */
 .cfd-title { flex: 1; min-width: 0; align-self: center; margin: 0; padding: 0 3vmin; color: #fff;
              font-size: 4.4vmin; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfd-right { display: flex; align-items: center; gap: 2vmin; padding-right: 3vmin; }

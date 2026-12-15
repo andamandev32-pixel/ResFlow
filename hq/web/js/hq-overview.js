@@ -1,75 +1,94 @@
 /**
- * ResFlow HQ — ภาพรวมข้ามสาขา (ยอดขาย บิล สินค้าขายดี วิธีชำระ)
+ * ResFlow HQ — ภาพรวม แยกตามสาขาที่เลือกในเมนูข้าง (หรือทุกสาขา)
+ * ยอด วิธีชำระ สินค้าขายดี ความเคลื่อนไหวล่าสุด และตารางเทียบสาขา
  * ตัวเลขมาจากข้อมูลที่สาขาส่งขึ้นมา — หน่วงตามรอบซิงก์ไม่กี่วินาที สาขาที่ออฟไลน์อยู่จะยังไม่รวมยอดล่าสุด
  */
 (function () {
     'use strict';
-    const st = { from: null, to: null, branch: '' };
+    const st = { from: null, to: null };
     const METHOD = { CASH: 'เงินสด', QR: 'QR พร้อมเพย์', CARD: 'บัตร', EWALLET: 'e-wallet' };
+    const DONE = ['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED', 'SERVED'];
+    const clock = (t) => (t ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
 
-    const kpi = (icon, value, label, critical) => `
-        <div class="sip-kpi ${critical ? 'critical' : ''}">
-            <i data-lucide="${icon}" class="sip-kpi-icon icon-lg"></i>
-            <div class="sip-kpi-value">${value}</div>
-            <div class="sip-kpi-label">${label}</div>
-        </div>`;
+    const kpi = (label, value, note, alert) =>
+        `<div class="hq-kpi ${alert ? 'is-alert' : ''}"><small>${label}</small><b>${value}</b>${note ? `<em>${note}</em>` : ''}</div>`;
+    const none = (text) => `<div class="hq-empty">${text}</div>`;
 
     async function render(host) {
+        const e = HQ.esc;
         st.from = st.from || HQ.today();
         st.to = st.to || HQ.today();
-        const q = `from=${st.from}&to=${st.to}` + (st.branch ? '&hqBranchId=' + encodeURIComponent(st.branch) : '');
-        const d = await HQ.api('GET', '/api/hq/overview?' + q);
-        const e = HQ.esc, t = d.totals;
-        const offline = HQ.branches.filter((b) => b.paired && !b.online);
+        await HQ.loadBranches();
+        const sel = HQ.branchId;
+        const branch = HQ.branches.find((b) => b.id === sel);
+        const q = `from=${st.from}&to=${st.to}`;
+        const scope = (branch ? [branch] : HQ.branches).filter((b) => b.paired);
+
+        const [all, mine, lives] = await Promise.all([
+            HQ.api('GET', '/api/hq/overview?' + q),
+            sel ? HQ.api('GET', '/api/hq/overview?' + q + '&hqBranchId=' + encodeURIComponent(sel)) : null,
+            Promise.all(scope.map((b) => HQ.api('GET', `/api/hq/live/${encodeURIComponent(b.id)}?hours=24`)
+                .then((r) => r.orders.map((o) => ({ ...o, code: b.code }))))),
+        ]);
+        const d = mine || all, t = d.totals;
+        const orders = [].concat(...lives).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        const active = orders.filter((o) => !DONE.includes(o.status)).length;
+        const offline = scope.filter((b) => !b.online);
+        const oneDay = st.from === st.to;
+        const period = !oneDay ? `${st.from} ถึง ${st.to}` : st.from === HQ.today() ? 'วันนี้' : st.from;
+
+        const pill = !scope.length ? '<span class="hq-pill"><span class="hq-dot off"></span>ยังไม่จับคู่</span>'
+            : offline.length ? `<span class="hq-pill"><span class="hq-dot warn"></span>${branch ? 'สาขาออฟไลน์ · ติดต่อล่าสุด ' + e(HQ.ago(branch.lastSeenAt))
+                : 'ติดต่อไม่ได้: ' + offline.map((b) => e(b.code)).join(', ')}</span>`
+            : `<span class="hq-pill is-ok"><span class="hq-dot ok"></span>${branch ? 'เครื่องแม่ข่ายสาขา ออนไลน์' : `ออนไลน์ ${scope.length} สาขา`} · อัปเดต ${clock(Date.now())}</span>`;
+
+        const rows = HQ.branches.map((b) => ({ id: b.id, name: b.name || b.code,
+            ...(all.branches.find((x) => x.hqBranchId === b.id) || { sales: 0, bills: 0 }) })).sort((a, b) => b.sales - a.sales);
 
         host.innerHTML = `
-        ${HQ.header('chart-column', 'ภาพรวมทุกสาขา', st.from === st.to ? 'วันที่ ' + st.from : `${st.from} ถึง ${st.to}`)}
+        <div class="hq-head"><h1>ภาพรวม${e(period)} · ${e(branch ? branch.name || branch.code : 'ทุกสาขา')}</h1>${pill}</div>
         <form class="hq-toolbar" onsubmit="event.preventDefault();HQ.views.overview.apply()">
             <div class="sip-field"><label class="sip-label" for="ovFrom">ตั้งแต่</label>
                 <input class="sip-input" type="date" id="ovFrom" value="${st.from}"></div>
             <div class="sip-field"><label class="sip-label" for="ovTo">ถึง</label>
                 <input class="sip-input" type="date" id="ovTo" value="${st.to}"></div>
-            <div class="sip-field"><label class="sip-label" for="ovBr">สาขา</label>
-                <select class="sip-input" id="ovBr">${HQ.branchOptions(st.branch, 'ทุกสาขา')}</select></div>
             <button class="btn btn-primary" type="submit"><i data-lucide="refresh-cw" class="icon-sm"></i> แสดงยอด</button>
         </form>
-        ${offline.length ? `<div class="ds-note" style="margin-bottom:12px"><i data-lucide="wifi-off" class="icon-sm"></i>
-            สาขาที่ติดต่อไม่ได้ตอนนี้: ${offline.map((b) => e(b.code)).join(', ')} — ยอดล่าสุดของสาขานี้จะเข้ามาเมื่อกลับมาออนไลน์</div>` : ''}
-        <div class="ds-kpi-grid">
-            ${kpi('wallet', HQ.baht(t.sales), 'ยอดขาย')}
-            ${kpi('receipt', HQ.int(t.bills), 'จำนวนบิล')}
-            ${kpi('calculator', HQ.baht(t.bills ? t.sales / t.bills : 0), 'เฉลี่ยต่อบิล')}
-            ${kpi('ban', HQ.int(t.cancelled), 'บิลยกเลิก', t.cancelled > 0)}
+        <div class="hq-kpis">
+            ${kpi('ยอดขาย', HQ.baht(t.sales), t.bills ? 'เฉลี่ยต่อบิล ' + HQ.baht(t.sales / t.bills) : '')}
+            ${kpi('จำนวนบิลที่ขายได้', HQ.int(t.bills))}
+            ${kpi('บิลกำลังดำเนินการ', HQ.int(active), '24 ชั่วโมงล่าสุด')}
+            ${kpi('บิลยกเลิก', HQ.int(t.cancelled), '', t.cancelled > 0)}
         </div>
-        <div class="hq-grid2">
-            <div class="section-card"><div class="section-header"><div class="section-title"><i data-lucide="store" class="mi"></i> ยอดรายสาขา</div></div>
-                <div class="card-body">${d.branches.length ? `<table class="data-table compact">
-                    <thead><tr><th>สาขา</th><th class="num">ยอดขาย</th><th class="num">บิล</th><th class="num">เฉลี่ย/บิล</th><th class="num">ยกเลิก</th></tr></thead>
-                    <tbody>${d.branches.map((b) => `<tr><td><b>${e(b.code)}</b> <span class="hq-sub">${e(b.name)}</span></td>
-                        <td class="num">${HQ.baht(b.sales)}</td><td class="num">${HQ.int(b.bills)}</td>
-                        <td class="num">${HQ.baht(b.bills ? b.sales / b.bills : 0)}</td><td class="num">${HQ.int(b.cancelled)}</td></tr>`).join('')}</tbody>
-                </table>` : HQ.empty('ยังไม่มียอดในช่วงนี้')}</div></div>
-            <div class="section-card"><div class="section-header"><div class="section-title"><i data-lucide="credit-card" class="mi"></i> วิธีชำระ</div></div>
-                <div class="card-body">${d.methods.length ? `<table class="data-table compact">
-                    <thead><tr><th>วิธี</th><th class="num">บิล</th><th class="num">ยอด</th><th class="num">สัดส่วน</th></tr></thead>
-                    <tbody>${d.methods.map((m) => `<tr><td>${e(METHOD[m.method] || m.method)}</td><td class="num">${HQ.int(m.bills)}</td>
-                        <td class="num">${HQ.baht(m.amount)}</td><td class="num">${t.sales ? Math.round(m.amount / t.sales * 100) : 0}%</td></tr>`).join('')}</tbody>
-                </table>` : HQ.empty('ยังไม่มีการชำระในช่วงนี้')}</div></div>
+        <div class="hq-cols">
+            <section class="hq-card">
+                <h2>ยอดตามช่องทางชำระ</h2>
+                ${d.methods.length ? d.methods.map((m) => `<div class="hq-bar"><span>${e(METHOD[m.method] || m.method)}</span>
+                    <i style="--w:${t.sales ? Math.min(100, Math.round(m.amount / t.sales * 100)) : 0}%"></i><b>${HQ.baht(m.amount)}</b></div>`).join('')
+                    : none('ยังไม่มีการชำระในช่วงนี้')}
+                <h2 class="hq-h2-gap">เมนูขายดี</h2>
+                ${d.topProducts.length ? d.topProducts.slice(0, 8).map((p, i) => `<div class="hq-line"><span>${i + 1}. ${e(p.name)}</span><b>${HQ.int(p.qty)}</b></div>`).join('')
+                    : none('ยังไม่มีรายการขาย')}
+            </section>
+            <section class="hq-card">
+                <h2>ความเคลื่อนไหวล่าสุด</h2>
+                ${orders.length ? orders.slice(0, 12).map((o) => `<div class="hq-line">
+                    <span><b>${e(o.tableLabel ? 'โต๊ะ ' + o.tableLabel : o.orderNo)}</b> ${e((CF_STATUS[o.status] || {}).label || o.status)}
+                        ${branch ? '' : `<span class="hq-sub">${e(o.code)}</span>`}</span>
+                    <time>${clock(o.createdAt)}</time></div>`).join('') : none('ยังไม่มีออเดอร์ใน 24 ชั่วโมงล่าสุด')}
+            </section>
+            <section class="hq-card">
+                <h2>เทียบทุกสาขา</h2>
+                ${rows.length ? `<table class="hq-cmp"><thead><tr><th>สาขา</th><th class="num">ยอดขาย</th><th class="num">บิล</th></tr></thead>
+                    <tbody>${rows.map((b) => `<tr class="${b.id === sel ? 'is-on' : ''}" onclick="HQ.pickBranch('${e(b.id)}')">
+                        <td><button type="button">${e(b.name)}</button></td><td class="num">${HQ.baht(b.sales)}</td><td class="num">${HQ.int(b.bills)}</td></tr>`).join('')}</tbody></table>`
+                    : none('ยังไม่มีสาขา')}
+            </section>
         </div>
-        <div class="hq-grid2" style="margin-top:16px">
-            <div class="section-card"><div class="section-header"><div class="section-title"><i data-lucide="trophy" class="mi"></i> สินค้าขายดี</div></div>
-                <div class="card-body">${d.topProducts.length ? `<table class="data-table compact">
-                    <thead><tr><th>#</th><th>สินค้า</th><th class="num">จำนวน</th><th class="num">ยอด</th></tr></thead>
-                    <tbody>${d.topProducts.map((p, i) => `<tr><td class="num">${i + 1}</td><td>${e(p.name)}</td>
-                        <td class="num">${HQ.int(p.qty)}</td><td class="num">${HQ.baht(p.revenue)}</td></tr>`).join('')}</tbody>
-                </table>` : HQ.empty('ยังไม่มีรายการขาย')}</div></div>
-            <div class="section-card"><div class="section-header"><div class="section-title"><i data-lucide="calendar-days" class="mi"></i> รายวัน</div></div>
-                <div class="card-body">${d.daily.length ? `<table class="data-table compact">
-                    <thead><tr><th>วันที่</th><th>สาขา</th><th class="num">ยอดขาย</th><th class="num">บิล</th></tr></thead>
-                    <tbody>${d.daily.map((r) => `<tr><td>${e(r.day)}</td><td>${e(r.code)}</td>
-                        <td class="num">${HQ.baht(r.sales)}</td><td class="num">${HQ.int(r.bills)}</td></tr>`).join('')}</tbody>
-                </table>` : HQ.empty('ยังไม่มีข้อมูล')}</div></div>
-        </div>`;
+        ${!oneDay && d.daily.length ? `<section class="hq-card" style="margin-top:12px"><h2>รายวัน</h2>
+            <table class="hq-cmp"><thead><tr><th>วันที่</th><th>สาขา</th><th class="num">ยอดขาย</th><th class="num">บิล</th></tr></thead>
+            <tbody>${d.daily.map((r) => `<tr><td>${e(r.day)}</td><td>${e(r.code)}</td><td class="num">${HQ.baht(r.sales)}</td><td class="num">${HQ.int(r.bills)}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
+        HQ.renderNav();
     }
 
     HQ.views.overview = {
@@ -83,7 +102,6 @@
         apply() {
             st.from = document.getElementById('ovFrom').value || HQ.today();
             st.to = document.getElementById('ovTo').value || st.from;
-            st.branch = document.getElementById('ovBr').value;
             HQ.refresh();
         },
     };

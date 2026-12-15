@@ -12,12 +12,11 @@
         clearInterval(timer);
         if (view.stop) view.stop();
         document.title = view.title + ' — ResFlow HQ';
-        document.querySelectorAll('.mc-nav-link, .mc-nav-item a').forEach((a) => {
-            a.classList.toggle('active', (a.getAttribute('href') || '').endsWith('#' + name));
-        });
+        HQ.renderNav();
+        document.body.dataset.page = view.page || 'hq';
         host.innerHTML = '<div class="hq-empty">กำลังโหลด…</div>';
         try {
-            if (!HQ.branches.length) await HQ.loadBranches();
+            if (!HQ.branches.length) { await HQ.loadBranches(); HQ.renderNav(); }
             await view.render(host);
         } catch (err) {
             host.innerHTML = HQ.empty('โหลดข้อมูลไม่สำเร็จ', HQ.esc(err.message));
@@ -27,6 +26,7 @@
     }
 
     window.addEventListener('hashchange', show);
-    document.addEventListener('DOMContentLoaded', show);
+    // sprite ภาพวาดประกอบสินค้าต้องอยู่ในหน้าก่อนวาดตาราง · CFApp.esc คือของที่ cf-kiosk-art ใช้
+    document.addEventListener('DOMContentLoaded', () => { window.CFApp = { esc: (v) => HQ.esc(v) }; CFKioskArt.mount(); show(); });
     HQ.refresh = show;
 })();

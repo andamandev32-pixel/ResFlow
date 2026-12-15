@@ -1,6 +1,7 @@
 /**
  * ResFlow HQ — เข้าสู่ระบบส่วนกลาง (แยกจากผู้ใช้ของสาขา)
  *   POST /api/hq/login { username, password }  · POST /api/hq/logout · GET /api/hq/me
+ *   POST /api/hq/password { current, next }  — เปลี่ยนรหัสของตัวเอง
  * session token อยู่ใน cookie httpOnly · ฐานเก็บแค่ sha256
  */
 'use strict';
@@ -8,6 +9,7 @@ const { ApiError, handle, sha256, randomToken, rateLimit } = require('../lib');
 
 const COOKIE = 'rf_hq';
 const TTL_H = 12;
+const MIN_PASSWORD = 10;          // เท่ากับ tools/create-user — HQ อยู่บนอินเทอร์เน็ต
 
 async function currentUser(db, req) {
     const t = req.cookies && req.cookies[COOKIE];
@@ -51,6 +53,22 @@ function registerAuth(app, { db, argon2: injected }) {
         const t = req.cookies && req.cookies[COOKIE];
         if (t) await db.query('DELETE FROM hq_session WHERE token_hash = $1', [sha256(t)]);
         reply.clearCookie(COOKIE, { path: '/' });
+    }));
+
+    app.post('/api/hq/password', handle(async (req) => {
+        const me = await requireUser(db, req);
+        rateLimit('password:' + me.id, 10);
+        const b = req.body || {};
+        const next = String(b.next || '');
+        const r = await db.query('SELECT password_hash FROM hq_user WHERE id = $1', [me.id]);
+        if (!await argon2.verify(r.rows[0].password_hash, String(b.current || ''))) {
+            throw new ApiError(400, 'รหัสผ่านเดิมไม่ถูกต้อง');    // ไม่ใช้ 401 — หน้าเว็บจะเด้งไปล็อกอิน
+        }
+        if (next.length < MIN_PASSWORD) throw new ApiError(400, `รหัสผ่านใหม่ต้องยาวอย่างน้อย ${MIN_PASSWORD} ตัว`);
+        await db.query('UPDATE hq_user SET password_hash = $2 WHERE id = $1', [me.id, await argon2.hash(next)]);
+        // เครื่องอื่นที่ล็อกอินค้างไว้หลุดหมด เครื่องนี้อยู่ต่อ
+        await db.query('DELETE FROM hq_session WHERE user_id = $1 AND token_hash <> $2', [me.id, sha256(req.cookies[COOKIE])]);
+        return { ok: true };
     }));
 
     app.get('/api/hq/me', handle(async (req) => {

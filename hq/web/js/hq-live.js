@@ -5,12 +5,11 @@
 (function () {
     'use strict';
     const e = (s) => HQ.esc(s);
-    let branchId = null;
 
     async function render(host) {
         const paired = HQ.branches.filter((b) => b.paired);
         if (!paired.length) { host.innerHTML = HQ.header('activity', 'ออเดอร์สด') + HQ.empty('ยังไม่มีสาขาที่จับคู่', 'ไปที่เมนู "สาขา" เพื่อจับคู่'); return; }
-        if (!branchId || !paired.some((b) => b.id === branchId)) branchId = paired[0].id;
+        const branchId = paired.some((b) => b.id === HQ.branchId) ? HQ.branchId : paired[0].id;
         const d = await HQ.api('GET', '/api/hq/live/' + encodeURIComponent(branchId) + '?hours=6');
         const b = HQ.branches.find((x) => x.id === branchId) || {};
         const active = d.orders.filter((o) => !['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED', 'SERVED'].includes(o.status));
@@ -40,6 +39,6 @@
         title: 'ออเดอร์สด',
         render,
         every: Object.assign((host) => render(host).then(() => window.refreshIcons && refreshIcons()).catch(() => {}), { ms: 5000 }),
-        pick(id) { branchId = id; HQ.refresh(); },
+        pick(id) { HQ.branchId = id; HQ.refresh(); },
     };
 })();

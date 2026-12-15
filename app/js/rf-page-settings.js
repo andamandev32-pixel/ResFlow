@@ -1,0 +1,245 @@
+/**
+ * ResFlow — หน้าตั้งค่าสาขา (settings.html) · หน้าตาและการเรียงแบบ "ค่าตั้งกลาง" ของ HQ
+ * ══════════════════════════════════════════════════════════════════
+ * แท็บค่าตั้ง = ตาราง แถวละหนึ่งค่า กด "ตั้งค่า" แก้ทีละค่า · รายการแท็บ/แถว/ตัวเลือกมาจาก shared/rf-settings-ui.js
+ * (ชุดเดียวกับ HQ) · บันทึกส่งคีย์เดียว จึงไม่ตรึงค่าอื่นไว้ที่ชั้นสาขา · "เลิกตั้ง" ส่ง null
+ * แท็บของสาขาเอง (เครื่องพิมพ์ · อุปกรณ์ · ผู้ใช้ · ส่วนกลาง · จัดเมนู) ใช้ฟอร์มของ DashPage
+ * โดยแทน DashPage.panel / done ให้แสดงในหน้าแทน drawer
+ * ลิงก์ตรงแต่ละแท็บ: settings.html#kiosk
+ */
+(function () {
+    'use strict';
+    const { GROUPS, CHOICES, HINTS, show } = RFSettingsUI;
+    const $ = (id) => document.getElementById(id);
+    const e = (s) => CFApp.esc(s);
+
+    // เก็บตัวเปิดเดิมไว้ก่อน แล้วแทนชื่อเดิมด้วยการสลับแท็บ — ปุ่ม "กลับ" และ save ที่เรียกชื่อเดิมจะได้พาไปถูกแท็บ
+    const route = { openPrinters: 'printers', openDevices: 'devices', openUsers: 'users', openHqLink: 'hq' };
+    const open = {};
+    [...Object.keys(route), 'openMenuSettings'].forEach((n) => { open[n] = DashPage[n]; });
+
+    /* ── คีย์ที่เป็นข้อมูลสาขา ไม่อยู่ในทะเบียนค่าตั้ง ── */
+    const BRANCH_ONLY = {
+        taxId: { label: 'เลขผู้เสียภาษี (13 หลัก)', def: '' },
+        vatRegistered: { label: 'จดภาษีมูลค่าเพิ่ม (VAT)', def: false },
+    };
+    const def = (key) => RFSettings.DEFS[key] || BRANCH_ONLY[key];
+
+    function groups() {
+        const rest = new Set(Object.keys(RFSettings.DEFS).filter((k) => !RFSettings.DEFS[k].unused && k !== 'menuLayout'));
+        const out = GROUPS.map(([id, icon, label, hint, keys]) => {
+            keys.forEach((k) => rest.delete(k));
+            return { id, icon, label, hint, keys: keys.filter((k) => def(k) && !def(k).unused) };
+        });
+        if (rest.size) out.push({ id: 'other', icon: 'ellipsis', label: 'อื่น ๆ', hint: '', keys: [...rest] });
+        return out;
+    }
+
+    // [id, ไอคอน, ชื่อ, ตัววาด, บทบาท]
+    const TABS = [
+        ...groups().map((g) => [g.id, g.icon, g.label, () => renderGroup(g)]),
+        ['printers', 'printer', 'เครื่องพิมพ์', () => open.openPrinters.call(DashPage)],
+        ['devices', 'wifi', 'อุปกรณ์', () => open.openDevices.call(DashPage)],
+        ['users', 'users', 'ผู้ใช้และสิทธิ์', () => open.openUsers.call(DashPage), ['ADMIN']],
+        ['hq', 'cloud', 'ส่วนกลาง', () => open.openHqLink.call(DashPage)],
+    ];
+    const LIVE_LISTS = ['printers', 'devices', 'users'];   // ไม่มีปุ่มบันทึก — วาดใหม่ตามข้อมูลได้เลย
+    let tab = null;
+    let dirty = false;
+    let seen = '';
+    let editing = null;
+
+    const tabs = () => TABS.filter((t) => !t[4] || t[4].includes(CFAuth.getRole()));
+    const meta = (key) => ((CFStore.db && CFStore.db.settingsMeta) || {})[key] || {};
+    const isColumn = (key) => RFSettings.BRANCH_FIELDS.includes(key);
+
+    function current(key) {
+        const s = CFStore.settings();
+        if (key === 'kioskDiningMode') return CF_DINING_MODE(s);
+        if (key === 'vatRegistered') return !!s[key];
+        return s[key] === undefined || s[key] === null ? def(key).def : s[key];
+    }
+
+    /** ที่มาของค่าที่ใช้อยู่ */
+    function origin(key) {
+        const m = meta(key);
+        if (m.locked) return '<span class="rf-set-lock"><i data-lucide="lock" class="icon-sm"></i>ส่วนกลางล็อก</span>';
+        if (m.from === 'HQ') return 'ส่วนกลาง';
+        if (m.from === 'BRANCH' || m.from === 'DEVICE') return 'สาขาตั้งเอง';
+        if (isColumn(key) && current(key) !== def(key).def) return 'สาขาตั้งเอง';
+        return '<span class="rf-set-sub">ค่าเริ่มต้น</span>';
+    }
+    const editable = (key) => !meta(key).locked && (isColumn(key) || def(key).layers.includes('BRANCH'));
+
+    function renderGroup(g) {
+        $('rfSetTable').innerHTML = `
+        <div class="section-card rf-set-group"><div class="card-body">
+            <div class="rf-set-group-head"><h2>${g.label}</h2><span class="rf-set-sub">${g.hint}</span></div>
+            <div class="table-responsive"><table class="data-table compact rf-set-table">
+                <thead><tr><th>ค่าตั้ง</th><th>ค่าเริ่มต้นของระบบ</th><th>ค่าของสาขานี้</th><th>ที่มา</th><th></th></tr></thead>
+                <tbody>${g.keys.map((k) => `<tr>
+                    <td>${e(def(k).label)}</td>
+                    <td class="rf-set-sub">${e(show(k, def(k).def))}</td>
+                    <td><b>${e(show(k, current(k)))}</b></td>
+                    <td>${origin(k)}</td>
+                    <td style="text-align:right">${editable(k)
+                        ? `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.edit('${k}')"><i data-lucide="pencil" class="icon-sm"></i> ตั้งค่า</button>`
+                        : `<span class="rf-set-sub">${meta(k).locked ? '' : 'ตั้งที่ส่วนกลาง'}</span>`}</td></tr>`).join('')}
+                </tbody>
+            </table></div>
+        </div></div>`;
+        // แท็บเมนู: ใต้ตารางมีตัวจัดแถบเมนูของสาขา (แอดมินคนเดียว)
+        if (g.id === 'menu' && CFAuth.getRole() === 'ADMIN') open.openMenuSettings.call(DashPage);
+        refreshIcons();
+    }
+
+    function control(key, v) {
+        if (CHOICES[key]) return CFApp.boxSel('rsVal', CHOICES[key], v, 'RFSettingsPage.pick($)');
+        if (typeof def(key).def === 'boolean') {
+            return CFApp.onOff('rsVal', v, 'RFSettingsPage.pick($)', { labels: key === 'vatRegistered' ? ['จด', 'ไม่จด'] : undefined });
+        }
+        if (typeof def(key).def === 'number') return `<input class="sip-input" id="rsVal" type="number" step="any" value="${e(v)}">`;
+        if (key === 'receiptFooter' || key === 'address') return `<textarea class="sip-textarea" id="rsVal" rows="3">${e(v)}</textarea>`;
+        return `<input class="sip-input" id="rsVal" value="${e(v)}">`;
+    }
+
+    /** อ่านและตรวจค่าจากฟอร์ม — undefined = ไม่ผ่าน (แจ้งแล้ว) · เซิร์ฟเวอร์ตรวจช่วงค่าซ้ำอีกชั้น */
+    function read(key) {
+        const fail = (msg) => { showToast(msg, 'error', 4000); };
+        if (CHOICES[key] || typeof def(key).def === 'boolean') {
+            if (key === 'vatRegistered' && editing.value && !CFStore.settings().taxId) return fail('ร้านจด VAT ต้องใส่เลขผู้เสียภาษีก่อน');
+            return editing.value;
+        }
+        const raw = $('rsVal').value.trim();
+        if (typeof def(key).def === 'number') {
+            return raw === '' || !isFinite(Number(raw)) ? fail('ต้องเป็นตัวเลข') : Number(raw);
+        }
+        if (key === 'shopName' && !raw) return fail('ต้องใส่ชื่อร้าน');
+        if (key === 'taxId') {
+            const d = raw.replace(/[^0-9]/g, '');
+            if (raw && d.length !== 13) return fail('เลขผู้เสียภาษีต้องมี 13 หลัก');
+            if (!d && CFStore.settings().vatRegistered) return fail('ร้านจด VAT ต้องมีเลขผู้เสียภาษี');
+            return d;
+        }
+        if (key === 'promptpayId') {
+            const d = raw.replace(/[^0-9]/g, '');
+            return raw && ![10, 13, 15].includes(d.length) ? fail('พร้อมเพย์ต้องเป็นเบอร์โทร 10 หลัก เลข 13 หลัก หรือ e-wallet 15 หลัก') : d;
+        }
+        return raw;
+    }
+
+    function paintTabs() {
+        $('rfSetTabs').innerHTML = tabs().map(([id, icon, label]) => `
+            <button type="button" role="tab" class="rf-tab ${id === tab ? 'is-on' : ''}" aria-selected="${id === tab}"
+                    onclick="RFSettingsPage.go('${id}')"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`).join('');
+        refreshIcons();
+        RFTabs.mount($('rfSetTabs'));   // หลังใส่ไอคอน ความกว้างจึงจะจริง
+    }
+
+    /** ข้อมูลที่แท็บนี้แสดง — เปลี่ยนเมื่อไหร่ค่อยวาดใหม่ (ค่าจาก HQ มาถึงแบบเรียลไทม์) */
+    function signature() {
+        const db = CFStore.db || {};
+        const list = tab === 'users' ? CFStore.all('users') : LIVE_LISTS.includes(tab) ? CFStore.all('devices') : null;
+        return JSON.stringify([CFStore.settings(), db.settingsMeta, list]);
+    }
+
+    DashPage.panel = function (spec) {
+        if (spec.tab && spec.tab !== tab) return;          // ผลที่ตอบช้ากว่าการสลับแท็บ
+        const body = $('rfSetBody'), foot = $('rfSetFoot');
+        body.innerHTML = spec.contentHtml;
+        foot.innerHTML = spec.footerHtml || '';
+        foot.querySelectorAll('button[onclick="Drawer.close()"]').forEach((b) => {
+            if (b.textContent.trim() !== 'ยกเลิก') { b.remove(); return; }
+            b.textContent = 'คืนค่าเดิม';
+            b.setAttribute('onclick', 'RFSettingsPage.reload()');
+        });
+        foot.hidden = !foot.querySelector('button');
+        dirty = false;
+        if (spec.onOpen) spec.onOpen();
+        refreshIcons();
+    };
+    DashPage.done = () => RFSettingsPage.reload();
+
+    const RFSettingsPage = {
+        async go(id) {
+            const t = tabs().find((x) => x[0] === id) || tabs()[0];
+            if (dirty && t[0] !== tab) {
+                const leave = await Drawer.confirm({ title: 'ยังไม่ได้บันทึก', message: 'ออกจากแท็บนี้โดยทิ้งสิ่งที่แก้ไว้?',
+                    confirmText: 'ทิ้งการแก้ไข', danger: true });
+                if (!leave) { history.replaceState(null, '', '#' + tab); return; }
+            }
+            const changed = t[0] !== tab;
+            tab = t[0];
+            history.replaceState(null, '', '#' + tab);
+            paintTabs();
+            CFApp.closeDrawers();
+            if (changed) { $('rfSetTable').innerHTML = ''; $('rfSetBody').innerHTML = ''; $('rfSetFoot').hidden = true; window.scrollTo(0, 0); }
+            this.reload();
+        },
+        reload() {
+            dirty = false;
+            seen = signature();
+            tabs().find((x) => x[0] === tab)[3]();
+        },
+
+        edit(key) {
+            editing = { key, value: current(key) };
+            const own = !isColumn(key) && meta(key).from === 'BRANCH';
+            Drawer.open({
+                title: e(def(key).label), width: CFApp.DRAWER_W,
+                contentHtml: CFApp.card('ค่าตั้ง', `<div class="sip-field">${control(key, editing.value)}
+                        ${HINTS[key] ? `<div class="ds-note">${e(HINTS[key])}</div>` : ''}</div>`)
+                    + (own ? CFApp.card('ที่ตั้งไว้แล้ว', CFApp.row(`สาขาตั้งเอง: ${e(show(key, editing.value))}`,
+                            'เลิกตั้ง = กลับไปใช้ค่าของส่วนกลาง หรือค่าเริ่มต้นของระบบ',
+                            `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.unset()">เลิกตั้ง</button>`), { flush: true }) : ''),
+                footerHtml: `<button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
+                    <button class="btn btn-primary" onclick="RFSettingsPage.save()"><i data-lucide="save" class="icon-sm"></i> บันทึก</button>`,
+                onOpen: () => refreshIcons(),
+            });
+        },
+        pick(v) { editing.value = v; CFApp.markBox('rsVal', v); },
+        save() {
+            const { key } = editing;
+            const value = read(key);
+            if (value === undefined) return;
+            if (value === current(key)) { Drawer.close(); showToast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
+            this.send(key, value, 'บันทึก "' + def(key).label + '" แล้ว');
+        },
+        unset() { this.send(editing.key, null, 'เลิกตั้งแล้ว'); },
+        async send(key, value, message) {
+            try {
+                await CFStore.cmd('patch', '/api/settings', { [key]: value });
+                Drawer.close();
+                showToast(message, 'success');
+                if (!dirty) this.reload();
+            } catch (err) {
+                showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000);
+            }
+        },
+    };
+    window.RFSettingsPage = RFSettingsPage;
+
+    Object.keys(route).forEach((n) => { DashPage[n] = () => RFSettingsPage.go(route[n]); });
+
+    // แก้ตัวจัดเมนูหรือฟอร์มส่วนกลางแล้วยังไม่บันทึก = ห้ามวาดทับ
+    const markDirty = () => { if (!LIVE_LISTS.includes(tab)) dirty = true; };
+    const body = $('rfSetBody');
+    body.addEventListener('input', markDirty);
+    body.addEventListener('change', markDirty);
+    body.addEventListener('click', (ev) => { if (ev.target.closest('.ds-seg')) markDirty(); });
+    const order = DashPage.mdOrder;
+    DashPage.mdOrder = function (l, ids) { markDirty(); order.call(this, l, ids); };
+    window.addEventListener('beforeunload', (ev) => { if (dirty) ev.preventDefault(); });
+    window.addEventListener('hashchange', () => RFSettingsPage.go(location.hash.slice(1)));
+
+    CFBoot.ready(() => {
+        CFApp.boot({ page: 'settings' });
+        RFSettingsPage.go(location.hash.slice(1));
+        CFStore.subscribe(() => {
+            if (dirty || Drawer.isOpen() || signature() === seen) return;
+            const y = window.scrollY;
+            RFSettingsPage.reload();
+            window.scrollTo(0, y);
+        });
+    });
+})();

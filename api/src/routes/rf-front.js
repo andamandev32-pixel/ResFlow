@@ -221,7 +221,7 @@ function registerFront(app, deps) {
             const items = await itemsForStation(c, o.id, station, roundNo);
             if (!items.length) throw new ApiError(404, 'สถานีนี้ไม่มีรายการในออเดอร์');
 
-            const { printerFor, enqueue } = require('../print/worker');
+            const { printerFor, enqueue, slipShop } = require('../print/worker');
             const { kitchenSlip } = require('../print/raster');
             const escpos = require('../print/escpos');
             const printer = await printerFor(c, branchId(), station);
@@ -229,6 +229,7 @@ function registerFront(app, deps) {
             const doc = kitchenSlip({
                 order: o, items, station, stationLabel: CF_STATIONS[station].label, width, roundNo,
                 dots: printer && printer.print_dots ? printer.print_dots : undefined,
+                ...await slipShop(c, branchId(), await settingsOf(c, branchId())),
             });
             const jobId = await enqueue(c, branchId(), {
                 orderId: o.id, deviceId: printer ? printer.id : null, docType: 'KITCHEN_SLIP', paperWidth: width,

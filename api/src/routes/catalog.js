@@ -15,7 +15,7 @@
 'use strict';
 const crypto = require('crypto');
 const { audit, touch, ApiError, branchCode } = require('./orders');
-const { assertBranchOwned } = require('./admin');
+const { assertBranchOwned, assertMenuEditable } = require('./admin');
 const { publish } = require('./stream');
 
 const SERVE_TYPES = ['HOT', 'ICED', 'FRAPPE', 'STD'];
@@ -34,6 +34,7 @@ function registerCatalog(app, deps) {
         const ctx = await context(req);
         requirePerm(ctx, 'MENU_EDIT');
         const out = await tx(async (c) => {
+            await assertMenuEditable(c, branchId());
             const r = await fn(c, req, ctx);
             await audit(c, branchId(), {
                 eventType: 'PRODUCT_UPDATE', actorKind: ctx.actorKind,
@@ -216,6 +217,7 @@ function registerProductTools(app, deps) {
         const ids = [...new Set(((req.body || {}).ids || []).map(String))];
         if (!ids.length || ids.length > 500) throw new ApiError(400, 'รายการสินค้าไม่ถูกต้อง');
         await tx(async (c) => {
+            await assertMenuEditable(c, branchId());
             const n = (await c.query('SELECT count(*)::int AS n FROM product WHERE branch_id = $1 AND id = ANY($2)',
                 [branchId(), ids])).rows[0].n;
             if (n !== ids.length) throw new ApiError(400, 'มีสินค้าที่ไม่พบ');
@@ -246,6 +248,7 @@ function registerProductTools(app, deps) {
         const serves = (b.serveTypes || []).filter((s) => SERVE_TYPES.includes(s));
 
         const out = await tx(async (c) => {
+            await assertMenuEditable(c, branchId());
             for (const id of ids) await assertBranchOwned(c, 'product', id, branchId(), 'สินค้า');
             const rows = (await c.query(
                 `SELECT pp.product_id, pp.serve_type, pp.price, p.name_th FROM product_price pp

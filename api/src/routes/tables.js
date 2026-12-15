@@ -142,6 +142,9 @@ async function openTable(c, branchId, tableId, body, ctx, opts) {
     if (!t.active) throw new ApiError(409, 'โต๊ะนี้ปิดใช้งานอยู่');
     const open = await c.query("SELECT id FROM table_session WHERE table_id = $1 AND status <> 'CLOSED'", [tableId]);
     if (open.rows.length) throw new ApiError(409, `โต๊ะ ${t.label} เปิดอยู่แล้ว`);
+    // ยังไม่มีเมนู (สาขาใหม่ยังไม่เชื่อมส่วนกลาง) — เปิดไปก็ได้บิลเปล่าที่สั่งอะไรไม่ได้
+    const menu = await c.query('SELECT 1 FROM product WHERE branch_id = $1 AND active AND deleted_at IS NULL LIMIT 1', [branchId]);
+    if (!menu.rows.length) throw new ApiError(409, 'ยังไม่มีเมนู — เชื่อมต่อส่วนกลางก่อนเปิดโต๊ะ');
 
     const shift = await requireOpenShift(c, branchId);
     const { bdate, orderNo, orderId } = await nextOrderNo(c, branchId);
@@ -196,9 +199,9 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
     if (!o) throw new ApiError(404, 'ไม่พบบิล');
 
     const dup = (await c.query(
-        'SELECT round_no, subtotal FROM order_round WHERE order_id = $1 AND client_uuid = $2',
+        'SELECT round_no, subtotal, status FROM order_round WHERE order_id = $1 AND client_uuid = $2',
         [orderId, clientUuid])).rows[0];
-    if (dup) return { orderId, roundNo: dup.round_no, subtotal: Number(dup.subtotal), duplicate: true };
+    if (dup) return { orderId, roundNo: dup.round_no, subtotal: Number(dup.subtotal), duplicate: true, pending: dup.status === 'PENDING' };
 
     if (o.service_mode !== 'OPEN_TABLE') throw new ApiError(409, 'บิลนี้เป็นแบบจ่ายก่อน — สั่งเพิ่มไม่ได้');
     if (o.status === 'BILL_REQUESTED') throw new ApiError(409, 'เรียกเก็บเงินแล้ว — แจ้งพนักงานหากต้องการสั่งเพิ่ม');
@@ -208,7 +211,9 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
     if (input.expectTotal != null && Math.abs(Number(input.expectTotal) - subtotal) > 0.001) {
         throw new ApiError(409, 'ยอดไม่ตรงกับราคาปัจจุบัน กรุณาตรวจสอบรายการอีกครั้ง', { serverTotal: subtotal });
     }
-    await reserveStock(c, branchId, lines);
+    // ลูกค้าสั่งผ่านใบ QR + สาขาตั้ง "รอพนักงานรับ" → พักรอบไว้ก่อน (ไม่ตัดสต็อก ไม่บวกยอด ไม่เข้าครัว)
+    const pending = channel === 'TABLE_QR' && (await settingsOf(c, branchId)).qrOrderMode === 'CONFIRM';
+    if (!pending) await reserveStock(c, branchId, lines);
 
     const last = (await c.query(
         `SELECT COALESCE(max(r.round_no), 0) AS rn,
@@ -218,9 +223,10 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
     let lineNo = Number(last.ln);
 
     await c.query(
-        `INSERT INTO order_round (order_id, round_no, channel, device_id, user_id, client_uuid, subtotal)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [orderId, roundNo, channel, ctx.deviceId || null, ctx.actorUserId || null, clientUuid, subtotal]);
+        `INSERT INTO order_round (order_id, round_no, channel, device_id, user_id, client_uuid, subtotal, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [orderId, roundNo, channel, ctx.deviceId || null, ctx.actorUserId || null, clientUuid, subtotal,
+         pending ? 'PENDING' : 'SENT']);
 
     for (const l of lines) {
         lineNo += 1;
@@ -240,6 +246,14 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
         }
     }
 
+    if (pending) {
+        await audit(c, branchId, {
+            eventType: 'ROUND_PENDING', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+            deviceId: ctx.deviceId, ip: ctx.ip, payload: { round: roundNo, channel, lines: lines.length, subtotal },
+        });
+        await touch(c, branchId, 'orders', orderId, 'update');
+        return { orderId, roundNo, subtotal, pending: true };
+    }
     await c.query(
         `UPDATE cf_order SET subtotal = subtotal + $2, total = total + $2,
                 rev = nextval('global_rev') WHERE id = $1`, [orderId, subtotal]);
@@ -251,6 +265,49 @@ async function addRound(c, branchId, orderId, input, ctx, channel) {
     await sendToKitchen(c, branchId, o, ctx, roundNo);
     await touch(c, branchId, 'orders', orderId, 'update');
     return { orderId, roundNo, subtotal };
+}
+
+/** พนักงานรับรอบที่ลูกค้าสั่ง (โหมดรอรับ) → ตัดสต็อก · บวกยอด · เข้าครัว เหมือนรอบปกติ */
+async function acceptRound(c, branchId, orderId, roundNo, ctx) {
+    const o = (await c.query('SELECT * FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE', [orderId, branchId])).rows[0];
+    if (!o) throw new ApiError(404, 'ไม่พบบิล');
+    const r = (await c.query('SELECT status, subtotal FROM order_round WHERE order_id = $1 AND round_no = $2 FOR UPDATE', [orderId, roundNo])).rows[0];
+    if (!r) throw new ApiError(404, 'ไม่พบรอบนี้');
+    if (r.status === 'SENT') return { orderId, roundNo, already: true };        // กดซ้ำ/สองเครื่องกดพร้อมกัน
+    if (r.status !== 'PENDING') throw new ApiError(409, 'รอบนี้ถูกปฏิเสธไปแล้ว');
+    if (o.status !== 'OPEN_TAB') throw new ApiError(409, 'บิลนี้เรียกเก็บเงินหรือปิดแล้ว — ปฏิเสธรอบนี้ หรือย้อนบิลกลับไปสั่งเพิ่มก่อน');
+    const items = (await c.query(`SELECT product_id, qty FROM order_item WHERE order_id = $1 AND round_no = $2 AND item_status = 'DRAFT'`, [orderId, roundNo])).rows;
+    await reserveStock(c, branchId, items.map((i) => ({ productId: i.product_id, qty: i.qty })));
+    await c.query(`UPDATE order_round SET status = 'SENT' WHERE order_id = $1 AND round_no = $2`, [orderId, roundNo]);
+    await c.query(
+        `UPDATE cf_order SET subtotal = subtotal + $2, total = total + $2, rev = nextval('global_rev') WHERE id = $1`,
+        [orderId, Number(r.subtotal)]);
+    await audit(c, branchId, {
+        eventType: 'ROUND_ACCEPTED', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip, payload: { round: roundNo, subtotal: Number(r.subtotal) },
+    });
+    await sendToKitchen(c, branchId, o, ctx, roundNo);
+    await touch(c, branchId, 'orders', orderId, 'update');
+    return { orderId, roundNo };
+}
+
+/** พนักงานปฏิเสธรอบที่ลูกค้าสั่ง — รายการถูกยกเลิก ลูกค้าเห็นเหตุผลบนหน้าสั่งอาหาร */
+async function rejectRound(c, branchId, orderId, roundNo, reason, ctx) {
+    const o = (await c.query('SELECT id FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE', [orderId, branchId])).rows[0];
+    if (!o) throw new ApiError(404, 'ไม่พบบิล');
+    const r = (await c.query('SELECT status FROM order_round WHERE order_id = $1 AND round_no = $2 FOR UPDATE', [orderId, roundNo])).rows[0];
+    if (!r) throw new ApiError(404, 'ไม่พบรอบนี้');
+    if (r.status === 'REJECTED') return { orderId, roundNo, already: true };
+    if (r.status !== 'PENDING') throw new ApiError(409, 'รอบนี้เข้าครัวไปแล้ว — ยกเลิกรายการที่หน้าบิลแทน');
+    const why = String(reason || '').trim().slice(0, 120) || null;
+    await c.query(`UPDATE order_round SET status = 'REJECTED', reject_reason = $3 WHERE order_id = $1 AND round_no = $2`, [orderId, roundNo, why]);
+    await c.query(`UPDATE order_item SET item_status = 'VOID' WHERE order_id = $1 AND round_no = $2`, [orderId, roundNo]);
+    await audit(c, branchId, {
+        eventType: 'ROUND_REJECTED', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip, reason: why, payload: { round: roundNo },
+    });
+    await touch(c, branchId, 'orders', orderId, 'update');
+    return { orderId, roundNo };
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -297,7 +354,7 @@ async function visitByToken(c, branchId, raw, opts) {
 
 /** สรุปบิลให้ลูกค้าดู: ไม่มีชื่อพนักงาน ไม่มีข้อมูลการชำระ */
 async function tabSummary(c, orderId) {
-    const o = (await c.query('SELECT id, order_no, status, total FROM cf_order WHERE id = $1', [orderId])).rows[0];
+    const o = (await c.query('SELECT id, order_no, status, total, discount FROM cf_order WHERE id = $1', [orderId])).rows[0];
     const items = (await c.query(
         `SELECT i.round_no, i.name_snapshot, p.name_en, i.qty, i.unit_price, i.item_status,
                 COALESCE((SELECT jsonb_agg(label ORDER BY sort) FROM order_item_modifier WHERE order_item_id = i.id), '[]') AS mods,
@@ -308,8 +365,13 @@ async function tabSummary(c, orderId) {
            FROM order_item i LEFT JOIN product p ON p.id = i.product_id
           WHERE i.order_id = $1 AND i.item_status <> 'VOID'
           ORDER BY i.line_no`, [orderId])).rows;
+    // ทุกรอบที่สั่ง (เวลา + สถานะ) — ลูกค้าเห็นว่าแต่ละรอบสั่งตอนไหน ได้ของครบหรือยัง · รอรับ/ปฏิเสธก็อยู่ในนี้
+    const rounds = (await c.query(
+        `SELECT round_no, status, reject_reason, created_at FROM order_round
+          WHERE order_id = $1 ORDER BY round_no`, [orderId])).rows;
     return {
-        orderId: o.id, orderNo: o.order_no, status: o.status, total: Number(o.total),
+        orderId: o.id, orderNo: o.order_no, status: o.status, total: Number(o.total), discount: Number(o.discount),
+        rounds: rounds.map((r) => ({ round: r.round_no, status: r.status, reason: r.reject_reason || null, at: r.created_at })),
         items: items.map((i) => ({ round: i.round_no, name: i.name_snapshot, nameEn: i.name_en || '', qty: i.qty,
             unitPrice: Number(i.unit_price), status: i.item_status, mods: i.mods, modsEn: i.mods_en })),
     };
@@ -485,6 +547,21 @@ function registerTables(app, deps) {
         return out;
     }));
 
+    /** รับ/ปฏิเสธรอบที่ลูกค้าสั่งผ่านใบ QR (โหมดรอรับ) — พนักงานที่รับเงินได้ */
+    for (const act of ['accept', 'reject']) {
+        app.post(`/api/orders/:id/rounds/:n/${act}`, handle(async (req) => {
+            const ctx = await context(req);
+            requirePerm(ctx, 'PAY_RECEIVE');
+            const n = parseInt(req.params.n, 10);
+            if (!(n >= 1)) throw new ApiError(400, 'เลขรอบไม่ถูกต้อง');
+            const out = await tx((c) => (act === 'accept'
+                ? acceptRound(c, branchId(), req.params.id, n, ctx)
+                : rejectRound(c, branchId(), req.params.id, n, (req.body || {}).reason, ctx)));
+            publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
+            return out;
+        }));
+    }
+
     /* ── ใบ QR ของลูกค้า: ดูบิล · เรียกเก็บเงิน (ได้เสมอ) · สั่งเพิ่ม (ถ้าเปิด allowTableQr) ── */
     const qrCtx = (req, t) => ({
         actorKind: 'KIOSK', actorUserId: null, deviceId: 'QR:' + t.id,
@@ -500,6 +577,7 @@ function registerTables(app, deps) {
                 shop: { name: settings.shopName, logo: settings.brandLogo },
                 tab: await tabSummary(c, t.order_id),
                 canOrder: settings.allowTableQr !== false,
+                confirmMode: settings.qrOrderMode === 'CONFIRM',      // สั่งแล้วรอพนักงานรับก่อนเข้าครัว
                 // จ่ายบิลเองบนมือถือด้วย QR ของ Beam (ยืนยันเอง ปิดบิลได้ทันที)
                 canPay: !!settings.payBeamQr && require('../payments').beamOnline(),
             };
@@ -530,6 +608,8 @@ function registerTables(app, deps) {
             const { t } = await visitByToken(c, branchId(), req.params.token);
             const o = (await c.query('SELECT status FROM cf_order WHERE id = $1', [t.order_id])).rows[0];
             if (o.status === 'BILL_REQUESTED') return { orderId: t.order_id, status: o.status };
+            const wait = await c.query(`SELECT 1 FROM order_round WHERE order_id = $1 AND status = 'PENDING' LIMIT 1`, [t.order_id]);
+            if (wait.rows.length) throw new ApiError(409, 'มีรายการที่รอพนักงานรับอยู่ — รอสักครู่หรือเรียกพนักงาน');
             await transition(c, branchId(), t.order_id, 'BILL_REQUESTED',
                 { reason: 'ลูกค้าเรียกเก็บเงินผ่าน QR' }, qrCtx(req, t));
             return { orderId: t.order_id, status: 'BILL_REQUESTED' };
@@ -539,5 +619,5 @@ function registerTables(app, deps) {
     }));
 }
 
-module.exports = { registerTables, listTables, saveTable, openTable, addRound, tabSummary, publicMenu,
+module.exports = { registerTables, listTables, saveTable, openTable, addRound, acceptRound, rejectRound, tabSummary, publicMenu,
                    visitByToken, tokenFrom, visitUrl };

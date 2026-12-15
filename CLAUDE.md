@@ -28,6 +28,10 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
 - id ที่คนอ่านมีรหัสสาขา: ออเดอร์ `O-<สาขา>-<ปปดดวว>-A001` · รอบขาย `SH-<สาขา>-…` · สินค้าที่สาขาสร้าง `P-<สาขา>-…`
 - เมนูที่ `source = 'HQ'` สาขาแก้ไม่ได้ (`assertBranchOwned` ใน `routes/admin.js`) ยกเว้นสถานะหมด
   (`PATCH /api/products/:id/availability`) · route ใหม่ที่แก้เมนูต้องเรียก `assertBranchOwned` ด้วย
+- **ลูกค้าสั่งผ่านใบ QR** (`qrOrderMode`): `CONFIRM` = รอบเป็น `PENDING` (ไม่บวกยอด/ไม่ตัดสต็อก/ไม่เข้าครัว) จนกด `acceptRound` · ที่คืนสต็อกต้องข้ามรอบ PENDING (`restockOrder`) · HQ คุมสินค้าแค่ เปิดขาย/ปิดขาย (`PATCH /api/hq/products/:id/sale`) ส่วน "หมด" ของสาขา
+- **เมนูมาจาก HQ ทางเดียว** (`menuFromHqOnly` ค่าเริ่มต้นเปิด · ปิดได้ที่ HQ เท่านั้น): สาขาดูเมนู/ราคาได้อย่างเดียวแม้ยังไม่จับคู่ · สาขาจริงใหม่ใช้ `npm run seed -- --no-menu` · route ใหม่ที่แก้เมนูต้องเรียก `assertMenuEditable` ด้วย
+- ช่วงเวลาขาย (`avail_from`/`avail_to` · เวลาไทย) **บังคับจริง**: `CFRulesCore.inSaleWindow` / `offHours` ใน `priceCart` และหน้าจอลูกค้า
+- สต็อก (`stock_qty`) เป็นของสาขา ไม่ซิงก์ลงจาก HQ · เมนูจาก HQ ก็ยังตั้งได้ที่ `PATCH /api/products/:id/availability` (`stockQty`)
 - **ค่าตั้ง**: ประกาศคีย์ใน `shared/rf-settings.js` ก่อนเสมอ (ค่าเริ่มต้น · ตรวจ · ชั้นที่ตั้งได้)
   - อ่านผ่าน `settingsOf()` / `effectiveSettings()` เท่านั้น ห้าม SELECT app_setting ตรง (จะข้ามล็อกของ HQ)
   - หน้าเว็บส่งเฉพาะคีย์ที่ผู้ใช้เปลี่ยน — ส่งทั้งฟอร์มจะตรึงค่าไว้ที่ชั้นสาขาโดยไม่ตั้งใจ
@@ -41,6 +45,8 @@ ResFlow คือแพลตฟอร์มร้านอาหารหลา
   - บิลเปิดโต๊ะ: สถานะบิลไม่เปลี่ยนตามครัว (OPEN_TAB → BILL_REQUESTED → รอชำระ → PAID → COMPLETED เอง)
 - ทุกช่องทางคิดราคาผ่าน `priceCart()` ใน `routes/orders.js` · สั่งเพิ่มผ่าน `addRound()` ใน `routes/tables.js`
 - ส่งซ้ำต้องได้ผลเดิม: บิลใช้ `clientUuid` + `submitAs` (สร้างพร้อมส่งไปรอชำระในคำขอเดียว) · รอบใช้ `clientUuid` ต่อบิล
+- **ย้ายโต๊ะ / ส่วนลดท้ายบิล** (`routes/rf-bill.js`): ย้าย = ย้าย `table_session` (ใบ QR เดิมใช้ต่อ) · ส่วนลดเก็บเป็นบาทใน `cf_order.discount`
+  และ `total = subtotal − discount` เสมอ (สั่งเพิ่มบวกทั้งสองช่อง) · แคชเชียร์ไม่เกิน `cashierDiscountLimit` · ให้ไม่ได้ระหว่างรอโอน/ตรวจสลิป
 - **ใบ QR ประจำการเข้าร้าน** (migration 006): หนึ่งใบ = การเข้าร้านหนึ่งครั้ง = บิลหนึ่งใบ — ไม่ใช่ QR ประจำโต๊ะ
   · token อยู่ที่ `table_session.qr_token` ใช้ได้จนปิดบิล (`visitByToken` ค้นเฉพาะ session ที่ยังไม่ CLOSED)
   · พิมพ์ใบเองตอนเปิดโต๊ะ (`autoPrintVisitQr`, งานพิมพ์ `VISIT_QR`, `raster.visitSlip`) · พิมพ์ซ้ำได้ token เดิม

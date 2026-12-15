@@ -59,10 +59,15 @@
             <button class="btn btn-outline" onclick="MenuPage.openGroups()">
                 <i data-lucide="list-checks" class="icon-sm"></i> กลุ่มตัวเลือก
             </button>
-            <button class="btn btn-primary" onclick="MenuPage.openProduct()">
+            <button class="btn btn-primary js-menu-write" onclick="MenuPage.openProduct()">
                 <i data-lucide="plus" class="icon-sm"></i> เพิ่มรายการสินค้า
             </button>
         </div>
+    </div>
+
+    <div class="cf-lock-note" id="menuViewOnly" style="display:none">
+        <i data-lucide="lock" class="icon-sm"></i>
+        <span>เมนูและราคาจัดการจากส่วนกลาง — สาขาดูได้อย่างเดียว เปลี่ยนได้เฉพาะสถานะ "หมด" และจำนวนสต็อก</span>
     </div>
 
     <div class="ds-kpi-grid" id="kpiStrip"></div>
@@ -81,7 +86,7 @@
             <div class="section-actions cf-menu-tools">
                 <button class="ds-chip-toggle" id="fOnSale" onclick="MenuPage.toggleFilter('onSale')">เฉพาะที่เปิดขาย</button>
                 <button class="ds-chip-toggle" id="fSoldOut" onclick="MenuPage.toggleFilter('soldOut')">เฉพาะสินค้าหมด</button>
-                <button class="btn btn-outline btn-sm" data-role-gate="ADMIN MANAGER" onclick="MenuPage.openBulkPrice()"
+                <button class="btn btn-outline btn-sm js-menu-write" data-role-gate="ADMIN MANAGER" onclick="MenuPage.openBulkPrice()"
                         title="ปรับราคาทุกรายการที่ผ่านตัวกรองตอนนี้ (ทุกหน้า) ทีเดียว">
                     <i data-lucide="tags" class="icon-sm"></i> ปรับราคาหลายรายการ</button>
             </div>

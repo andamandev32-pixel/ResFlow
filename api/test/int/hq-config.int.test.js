@@ -151,6 +151,83 @@ test('ค่าตั้งกลางแบบล็อก → สาขาไ
     assert.equal(eff.settings.qrTimeoutSec, 120);
 });
 
+test('HQ เพิ่มกลุ่มตัวเลือกใหม่ กำหนดว่าใช้กับอะไร และย้ายค่าเริ่มต้น → สาขาได้ตาม', async () => {
+    const opt = (id, over) => Object.assign({ id, nameTh: id, priceDelta: 0, sort: 1, active: true, isDefault: false }, over);
+    const body = (over) => Object.assign({ nameTh: 'กลุ่มทดสอบ', type: 'SINGLE', sort: 900, serveTypes: ['STD'], categoryIds: ['C-SUKI'],
+        options: [opt('MO-T1', { isDefault: true }), opt('MO-T2', { priceDelta: 10 })] }, over);
+    const put = async (b) => {
+        const r = await call('PUT', '/api/hq/modifier-groups/MG-T', b);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        await pullOnce(A);
+    };
+    const rules = async () => (await A.query(`SELECT id, serve_type, category_id FROM modifier_rule WHERE group_id = 'MG-T' ORDER BY serve_type, category_id`)).rows;
+    const def = async () => (await A.query(`SELECT id FROM modifier_option WHERE group_id = 'MG-T' AND is_default`)).rows.map((r) => r.id);
+
+    await put(body());
+    const first = await rules();
+    assert.equal(first.length, 2);
+    assert.deepEqual(await def(), ['MO-T1']);
+
+    // ย้ายค่าเริ่มต้นไปตัวหลัง (เคยชน unique index ได้) และเอาหมวดออก — กฎที่เหลือใช้ id เดิม
+    await put(body({ categoryIds: [], options: [opt('MO-T1'), opt('MO-T2', { isDefault: true })] }));
+    assert.deepEqual(await def(), ['MO-T2']);
+    const after = await rules();
+    assert.deepEqual(after, first.filter((r) => r.serve_type === 'STD'));
+
+    await put(body({ type: 'MULTI', maxSelect: 2 }));
+    assert.equal((await A.query(`SELECT max_select FROM modifier_group WHERE id = 'MG-T'`)).rows[0].max_select, 2);
+    assert.deepEqual(await def(), []);
+    assert.equal((await call('PUT', '/api/hq/modifier-groups/MG-T', body({ categoryIds: ['ไม่มี'] }))).status, 400);
+    for (const t of ['modifier_rule', 'modifier_option']) await A.query(`DELETE FROM ${t} WHERE group_id = 'MG-T'`);
+    await A.query(`DELETE FROM modifier_group WHERE id = 'MG-T'`);
+});
+
+test('อัปโหลดรูปที่ HQ → สาขาดาวน์โหลดมาเก็บในเครื่อง', async () => {
+    const fs = require('fs');
+    const data = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF]), require('crypto').randomBytes(200)]);
+    const up = await call('POST', '/api/hq/media', { data: data.toString('base64') });
+    assert.equal(up.status, 200, JSON.stringify(up.body));
+    assert.equal((await call('POST', '/api/hq/media', { data: Buffer.from('<svg/>').toString('base64') })).status, 415);
+    const p = (await call('GET', '/api/hq/menu')).body.products.find((x) => x.id === 'P-SK1');
+    const file = path.join(__dirname, '..', '..', '..', 'data', up.body.url);
+    try {
+        assert.equal((await call('PUT', '/api/hq/products/P-SK1', { ...fields(p), imageUrl: up.body.url })).status, 200);
+        await pullOnce(A);
+        assert.ok(fs.readFileSync(file).equals(data));
+        assert.equal((await A.query(`SELECT image_url FROM product WHERE id = 'P-SK1'`)).rows[0].image_url, up.body.url);
+    } finally {
+        fs.rmSync(file, { force: true });
+        await A.query(`UPDATE product SET image_url = $1 WHERE id = 'P-SK1'`, [p.image_url]);
+    }
+});
+
+test('HQ แก้คำอธิบาย ต้นทุน ช่วงเวลาขาย → สาขาได้ตาม · ไม่ส่งช่องมา = คงเดิม', async () => {
+    const get = async () => (await call('GET', '/api/hq/menu')).body.products.find((x) => x.id === 'P-SK1');
+    const row = async () => (await A.query(`SELECT p.description_th, p.avail_from::text AS f, pp.cost::float AS cost
+        FROM product p JOIN product_price pp ON pp.product_id = p.id AND pp.serve_type = 'STD' WHERE p.id = 'P-SK1'`)).rows[0];
+    const put = async (over) => {
+        const r = await call('PUT', '/api/hq/products/P-SK1', { ...fields(await get()), ...over });
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        await pullOnce(A);
+    };
+    await put({ descriptionTh: 'น้ำซุปกระดูกหมู', costs: { STD: 21.5 }, availFrom: '10:00', availTo: '14:00' });
+    assert.deepEqual(await row(), { description_th: 'น้ำซุปกระดูกหมู', f: '10:00:00', cost: 21.5 });
+    await put({});
+    assert.deepEqual(await row(), { description_th: 'น้ำซุปกระดูกหมู', f: '10:00:00', cost: 21.5 });
+    assert.equal((await call('PUT', '/api/hq/products/P-SK1', { ...fields(await get()), availFrom: '10:00', availTo: '' })).status, 400);
+    await put({ descriptionTh: '', costs: {}, availFrom: '', availTo: '' });
+    assert.deepEqual(await row(), { description_th: null, f: null, cost: null });
+});
+
+test('HQ กรอกข้อมูลร้านรายสาขา → ลงคอลัมน์ของสาขา และสาขาแก้ไม่ได้', async () => {
+    const r = await call('PUT', '/api/hq/settings', { hqBranchId: idMain, key: 'address', value: '99 ถนนทดสอบ', locked: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await pullOnce(A);
+    assert.equal((await A.query('SELECT address FROM branch WHERE id = $1', [brA])).rows[0].address, '99 ถนนทดสอบ');
+    const { saveSettingsLayer } = require('../../src/settings');
+    await assert.rejects(A.tx((c) => saveSettingsLayer(c, brA, { layer: 'BRANCH' }, { address: 'อื่น' })), (e) => e.status === 409);
+});
+
 test('ลบสินค้าออกจากเมนูกลาง → สาขาซ่อน แต่บิลเก่าที่อ้างสินค้ายังอยู่', async () => {
     const used = (await A.query(`SELECT product_id FROM order_item GROUP BY product_id ORDER BY count(*) DESC LIMIT 1`)).rows[0].product_id;
     assert.equal((await call('DELETE', '/api/hq/products/' + encodeURIComponent(used))).status, 200);

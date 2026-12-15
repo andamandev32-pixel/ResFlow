@@ -127,25 +127,6 @@
 /* ============================================================
    หน้าโต๊ะ (tables.html)
    ============================================================ */
-.rf-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
-.rf-table {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 112px;
-    padding: 12px 14px; text-align: left; cursor: pointer; font-family: var(--font-main);
-    background: #fff; border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px;
-    transition: background .15s, border-color .15s;
-}
-.rf-table:hover { border-color: var(--primary); }
-.rf-table-label { font-size: 24px; font-weight: 700; color: #111; font-variant-numeric: tabular-nums; }
-.rf-table-state { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; }
-.rf-table-meta { font-size: 13px; color: var(--text-secondary, #444); font-variant-numeric: tabular-nums; }
-.rf-table.is-free  .rf-table-state { color: var(--text-muted, #666); }
-.rf-table.is-open  { border-color: var(--status-info, #3579EA); }
-.rf-table.is-open  .rf-table-state { color: var(--status-info-strong, #1E5BC6); }
-.rf-table.is-bill  { border-color: #F0C040; background: #FFFBEA; }
-.rf-table.is-bill  .rf-table-state { color: #8A6400; }
-.rf-table.is-pay   { border-color: var(--status-success, #06C755); }
-.rf-table.is-pay   .rf-table-state { color: var(--status-success-strong, #058739); }
-
 .rf-tab-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .rf-muted { color: var(--text-muted, #666); font-size: 14px; }
 .rf-round { border: 0.8px solid var(--brand-border, #DFDFDF); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }

@@ -93,5 +93,18 @@
         return problems;
     }
 
-    return { CFRulesCore: { groupsFor, hiddenFor, optionsOf, defaultsFor, validate } };
+    /**
+     * อยู่ในช่วงเวลาขายไหม · from/to/now เป็น "HH:MM" · ไม่ตั้ง = ขายทั้งวัน
+     * ช่วงข้ามเที่ยงคืนได้ (22:00–02:00) · เวลา "ถึง" ไม่นับรวม
+     */
+    function inSaleWindow(from, to, now) {
+        if (!from || !to || from === to) return true;
+        return from < to ? (now >= from && now < to) : (now >= from || now < to);
+    }
+    /** เวลาไทยตอนนี้ "HH:MM" — ไม่ขึ้นกับเขตเวลาของเครื่อง */
+    const shopTime = (at) => new Date((at || Date.now()) + 7 * 3600e3).toISOString().slice(11, 16);
+    /** สินค้า (ฝั่งหน้าเว็บ) อยู่นอกเวลาขายตอนนี้ */
+    const offHours = (p) => !!p && !inSaleWindow(p.availFrom, p.availTo, shopTime());
+
+    return { CFRulesCore: { groupsFor, hiddenFor, optionsOf, defaultsFor, validate, inSaleWindow, shopTime, offHours } };
 });

@@ -188,5 +188,11 @@ async function ticketPayment(c, orderId) {
     return r.rows[0] || null;
 }
 
-module.exports = { ticketPayment, sendRaw, sendTo, targetOf, enqueue, printerFor, drain, startWorker,
+/** ข้อมูลหัวใบ (ชื่อร้าน ที่อยู่) ของสลิปครัว · settings = ค่าตั้งที่อ่านผ่าน settingsOf() แล้ว */
+async function slipShop(c, branchId, settings) {
+    const branch = (await c.query('SELECT * FROM branch WHERE id = $1', [branchId])).rows[0];
+    return { branch, settings };
+}
+
+module.exports = { slipShop, ticketPayment, sendRaw, sendTo, targetOf, enqueue, printerFor, drain, startWorker,
                    RETRY_MAX, RETRY_DELAY_MS };

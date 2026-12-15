@@ -27,6 +27,14 @@ test('ลำดับ: เครื่อง > สาขา > HQ > ค่าเ�
     assert.equal(meta.qrTimeoutSec.from, 'HQ');
 });
 
+test('พร้อมเพย์: ส่วนกลางไม่ตั้ง = ไม่ทับของสาขา · ตั้งแล้ว = ล็อกเสมอ', () => {
+    assert.equal('promptpayId' in RFSettings.resolve({}).values, false);
+    assert.equal('promptpayId' in RFSettings.resolve({ hq: { promptpayId: '' } }).values, false);
+    const { values, meta } = RFSettings.resolve({ hq: { promptpayId: '0812345678' } });
+    assert.equal(values.promptpayId, '0812345678');
+    assert.equal(meta.promptpayId.locked, true);
+});
+
 test('HQ ล็อกแล้ว สาขาและเครื่องตั้งทับไม่ได้', () => {
     const { values, meta } = RFSettings.resolve({
         hq: { kioskIdleSec: 120 }, hqLocked: { kioskIdleSec: true },

@@ -141,3 +141,118 @@ body.rf-tp .rf-cdlg-btn { flex: 1; min-height: var(--tap); padding: 0 calc(var(-
     background: #fff; font: inherit; font-size: calc(var(--u) * 1.9); font-weight: 700; color: #111; cursor: pointer; }
 body.rf-tp .rf-cdlg-btn.is-main { background: var(--primary); border-color: var(--primary); color: #fff; }
 @media (prefers-reduced-motion: reduce) { body.rf-tp .rf-cdlg { animation: none; } }
+
+/* ============================================================
+   หน้าสั่งอาหารแบบมีรูป (rich) + ตะกร้าแถบล่าง (cartMode:'bar')
+   พื้นหลังหน้าเป็นสีเทาอ่อน การ์ดขาว · ไม่มีเงา · ปุ่มกด ≥ 44px
+   ============================================================ */
+body.rf-tp .rf-op.is-bar { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0; }
+body.rf-tp .is-bar .rf-op-menu { background: none; border: 0; border-radius: 0; padding: 0; gap: calc(var(--u) * 1); }
+body.rf-tp .is-bar .rf-op-cats { padding: 2px 0; }
+body.rf-tp .is-bar .rf-op-cat { min-height: calc(var(--u) * 5.2); padding: 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 1.8); }
+body.rf-tp .is-bar .rf-op-searchbox { position: relative; display: flex; align-items: center; }
+body.rf-tp .is-bar .rf-op-searchbox > svg { position: absolute; left: calc(var(--u) * 1.4); color: var(--text-muted); pointer-events: none; }
+body.rf-tp .is-bar .rf-op-searchbox .rf-op-search { width: 100%; padding: 0 calc(var(--u) * 5) 0 calc(var(--u) * 4.6); }
+body.rf-tp .is-bar .rf-op-clearq { position: absolute; right: 4px; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+
+/* การ์ดเมนู: รูป 4:3 · ชื่อไม่เกิน 2 บรรทัด · ราคาเด่น · ปุ่ม + มุมรูป */
+body.rf-tp .is-bar .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1.2); padding-bottom: calc(var(--u) * 1.2); align-content: start; }
+@media (min-width: 560px) { body.rf-tp .is-bar .rf-op-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 22), 1fr)); } }
+body.rf-tp .rf-op-item.is-rich { padding: 0; min-height: 0; gap: 0; justify-content: flex-start; align-self: start; overflow: hidden; border: 1px solid var(--cf-line, #E6EAE7); }
+body.rf-tp .rf-op-item.is-rich .rf-op-item-pic { position: relative; display: block; width: 100%; height: 0; padding-bottom: 75%; background: var(--primary-bg, #FDECEA); overflow: hidden; }
+body.rf-tp .rf-op-item.is-rich .rf-op-item-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
+body.rf-tp .rf-op-item.is-rich .rf-op-item-pic b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--u) * 5); color: var(--primary-dark); }
+body.rf-tp .rf-op-item.is-rich:not(.is-out) .rf-op-item-pic::after {
+    content: '+'; position: absolute; right: calc(var(--u) * 1); bottom: calc(var(--u) * 1); width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4);
+    display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: #fff; font: 700 calc(var(--u) * 3)/1 var(--font-main);
+}
+body.rf-tp .rf-op-item.is-rich .rf-op-item-name {
+    padding: calc(var(--u) * 1.1) calc(var(--u) * 1.3) 0; font-size: calc(var(--u) * 2); line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(var(--u) * 2.6 + var(--u) * 1.1);
+}
+body.rf-tp .rf-op-item.is-rich .rf-op-item-sub { padding: calc(var(--u) * .4) calc(var(--u) * 1.3) calc(var(--u) * 1.3); font-size: calc(var(--u) * 2.2); }
+body.rf-tp .rf-op-item.is-rich:active:not(:disabled) { background: var(--primary-bg); }
+body.rf-tp .rf-op-item.is-out { background: #F4F5F4; }
+body.rf-tp .rf-op-item.is-out .rf-op-item-pic img { opacity: .35; filter: grayscale(1); }
+body.rf-tp .rf-op-item.is-out .rf-op-item-name, body.rf-tp .rf-op-item.is-out .rf-op-item-sub { color: var(--text-light, #999); }
+body.rf-tp .rf-op-out { position: absolute; inset: auto 0 0 0; z-index: 1; padding: calc(var(--u) * .5) 0; text-align: center; font-style: normal; font-weight: 800;
+    font-size: calc(var(--u) * 1.7); background: rgba(60, 64, 62, .78); color: #fff; }
+
+/* แถบตะกร้าล่าง — ติดล่างจอ เห็นยอดตลอด */
+body.rf-tp .rf-op-cartbar {
+    display: flex; align-items: center; gap: calc(var(--u) * 1.4); width: 100%; min-height: calc(var(--u) * 7.4); margin-top: var(--gap);
+    padding: 0 calc(var(--u) * 1.8); border: 0; border-radius: var(--r-lg); cursor: pointer;
+    background: var(--primary); color: #fff; font: 700 calc(var(--u) * 2.2) var(--font-main);
+}
+body.rf-tp .rf-op-cartbar:active { background: var(--primary-dark); }
+body.rf-tp .rf-op-cartbar-n { display: grid; place-items: center; min-width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); padding: 0 calc(var(--u) * .8);
+    border-radius: 999px; background: #fff; color: var(--primary-dark); font-weight: 800; font-size: calc(var(--u) * 2); }
+body.rf-tp .rf-op-cartbar-t { flex: 1; text-align: left; }
+body.rf-tp .rf-op-cartbar b { font-size: calc(var(--u) * 2.6); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* แผ่นตะกร้า — เลื่อนขึ้นจากล่าง */
+body.rf-tp .rf-op-sheet.is-cart { place-items: end center; padding: 0; background: rgba(17, 24, 20, .45); }
+body.rf-tp .rf-op-sheet.is-cart .rf-op-sheet-card { width: min(560px, 100%); max-height: 88dvh; border-radius: var(--r-lg) var(--r-lg) 0 0; border-width: 0; animation: rfSheetUp .18s ease-out; }
+@keyframes rfSheetUp { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+body.rf-tp .is-cart .rf-op-cart { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+body.rf-tp .is-cart .rf-op-cart-head { display: flex; align-items: center; gap: calc(var(--u) * 1); }
+body.rf-tp .is-cart .rf-op-cart-head > span { margin-right: auto; }
+body.rf-tp .rf-op-x.is-icon { width: var(--tap); height: var(--tap); min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; border-width: 1px; }
+body.rf-tp .rf-op-clear { min-height: 36px; padding: 0 calc(var(--u) * 1.4); border: 1px solid var(--cf-line, #E6EAE7); border-radius: 999px; background: #fff;
+    color: var(--status-danger-strong, #b42318); font: 700 calc(var(--u) * 1.7) var(--font-main); cursor: pointer; }
+body.rf-tp .rf-op-del { width: 40px; height: 40px; margin-left: auto; border: 0; border-radius: 10px; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+
+/* บรรทัดในตะกร้า (rich) */
+body.rf-tp .rf-op-line.is-rich { display: flex; gap: calc(var(--u) * 1.3); align-items: flex-start; }
+body.rf-tp .rf-op-line-pic { flex: none; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: var(--r); overflow: hidden; background: var(--primary-bg); display: grid; place-items: center; }
+body.rf-tp .rf-op-line-pic img { width: 100%; height: 100%; object-fit: cover; }
+body.rf-tp .rf-op-line-body { flex: 1; min-width: 0; display: grid; gap: calc(var(--u) * .6); }
+body.rf-tp .rf-op-line-top { display: flex; justify-content: space-between; gap: calc(var(--u) * 1); }
+body.rf-tp .rf-op-line-name { font-size: calc(var(--u) * 2.1); line-height: 1.3; }
+body.rf-tp .rf-op-line-name i { font-style: normal; color: var(--text-muted); font-weight: 600; }
+body.rf-tp .rf-op-line-price { font-weight: 800; font-size: calc(var(--u) * 2.1); }
+body.rf-tp .rf-op-line-mods { display: flex; flex-wrap: wrap; gap: 4px; }
+body.rf-tp .rf-op-line-mods span { padding: 1px calc(var(--u) * 1); border-radius: 999px; background: var(--brand-bg, #F5F5F5); font-size: calc(var(--u) * 1.6); color: var(--text-secondary, #444); }
+body.rf-tp .rf-op-line-ctl { display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
+body.rf-tp .rf-op-line-unit { font-size: calc(var(--u) * 1.6); color: var(--text-muted); }
+
+/* หน้าต่างเลือกตัวเลือก (rich): หัวมีรูป · จำนวนกับปุ่มเพิ่มแถวเดียวกัน */
+body.rf-tp .rf-op-sheet-head.is-rich { align-items: center; gap: calc(var(--u) * 1.4); }
+body.rf-tp .rf-op-sheet-img { width: calc(var(--u) * 7.4); height: calc(var(--u) * 7.4); border-radius: var(--r); object-fit: cover; flex: none; }
+body.rf-tp .rf-op-sheet-head.is-rich .rf-op-sheet-title { flex: 1; min-width: 0; }
+body.rf-tp .rf-op-sheet-price { display: block; margin-top: 2px; font-size: calc(var(--u) * 2.2); font-weight: 800; color: var(--primary-dark); }
+body.rf-tp .rf-op-foot-row { display: flex; gap: calc(var(--u) * 1.4); align-items: center; }
+body.rf-tp .rf-op-foot-row .rf-op-qty { flex: none; }
+body.rf-tp .rf-op-foot-row .rf-op-submit { flex: 1; }
+
+/* ── แถบ "สั่งแล้ว" จัดตามรอบ ── */
+body.rf-tp .rf-tp-round { border-bottom: 1px solid var(--border-light, #E8E8E8); }
+body.rf-tp .rf-tp-round:last-child { border-bottom: 0; }
+body.rf-tp .rf-tp-round-h { padding: calc(var(--u) * 1) calc(var(--u) * 1.6) 0; font-size: calc(var(--u) * 1.6); font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .02em; }
+body.rf-tp .rf-tp-round .rf-tp-line { border-bottom: 0; }
+body.rf-tp .rf-tp-st.is-ready { color: var(--status-success-strong, #047857); }
+
+/* ข้อความอธิบายการชำระเงิน: ตัวเล็ก ไม่เป็นกล่อง (ให้เมนูได้พื้นที่) — แถบ "เรียกเก็บเงินแล้ว" ยังเป็นกล่องเหลืองเด่น */
+body.rf-tp .rf-tp-banner:not(.is-bill) { padding: 0 calc(var(--u) * .4); border: 0; background: none; font-size: calc(var(--u) * 1.6); color: var(--text-muted, #666); }
+
+body.rf-tp .rf-tp-flag { display: inline-block; margin-left: calc(var(--u) * .6); padding: 0 calc(var(--u) * 1); border-radius: 999px; font-size: calc(var(--u) * 1.5); font-weight: 800; text-transform: none; letter-spacing: 0; }
+body.rf-tp .rf-tp-flag.is-wait { background: #FFF6DB; color: #6B4E00; border: 1px solid #F0C040; }
+body.rf-tp .rf-tp-flag.is-no { background: #FDECEA; color: var(--status-danger-strong, #B42318); border: 1px solid #F3B8B2; }
+
+/* ── ทั้งหน้าเลื่อนเป็นชั้นเดียว (ไม่มีกรอบเลื่อนซ้อนกรอบเลื่อน) · แถบตะกร้าเกาะขอบล่างจอ ── */
+html:has(body.rf-tp) { height: auto; }
+body.rf-tp { height: auto; min-height: 100dvh; }
+body.rf-tp .rf-tp-main { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
+body.rf-tp .rf-op.is-bar { height: auto; flex: 1 0 auto; grid-template-rows: auto auto; }
+body.rf-tp .is-bar .rf-op-grid { overflow: visible; }
+body.rf-tp .is-bar .rf-op-cats { position: sticky; top: 0; z-index: 5; background: var(--brand-bg, #F5F5F5); margin: 0 calc(var(--pad) * -1); padding: calc(var(--u) * .8) var(--pad); }
+body.rf-tp .rf-op-cartbar { position: sticky; bottom: calc(var(--u) * 1.2); z-index: 6; }
+
+/* แท็บ "ทั้งหมด" — หัวข้อหมวดคั่นเต็มแถว */
+body.rf-tp .rf-op-sec { grid-column: 1 / -1; margin: 10px 0 0; padding: 0 2px 6px; font-size: 16px; font-weight: 700; color: var(--text-primary, #222); border-bottom: 2px solid #D7210B; display: flex; align-items: baseline; gap: 8px; }
+body.rf-tp .rf-op-sec:first-child { margin-top: 0; }
+body.rf-tp .rf-op-sec small { font-size: 12px; font-weight: 500; color: #888; }
+/* รอบที่สั่ง: เวลา + ความคืบหน้า */
+body.rf-tp .rf-tp-round-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+body.rf-tp .rf-tp-flag.is-done { background: #e6f6ec; color: #17803d; }
+body.rf-tp .rf-tp-flag.is-cook { background: #fff4e0; color: #9a5b00; }

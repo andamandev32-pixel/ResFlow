@@ -234,7 +234,8 @@ function registerPrinters(app, { query, tx, branchId, helpers }) {
             const { CF_STATIONS } = require(path.join(__dirname, '..', '..', '..', 'shared', 'cf-consts.js'));
             const doc = kitchenSlip({ order: o, items, station, width, roundNo: round || 1,
                                       stationLabel: (CF_STATIONS[station] || {}).label || station,
-                                      dots: printer && printer.print_dots });
+                                      dots: printer && printer.print_dots,
+                                      ...await require('../print/worker').slipShop(c, branchId(), await settingsOf(c, branchId())) });
             return { doc, width, printer };
         });
         if (!r) throw new ApiError(404, 'สถานีนี้ไม่มีรายการในออเดอร์');

@@ -80,16 +80,28 @@ const PosPage = {
         Drawer.open({
             title: 'รับเงิน · ฿' + CFApp.money(total),
             width: '460px',
-            contentHtml: this.cashHtml(total),
+            contentHtml: this.cashHtml(),
             footerHtml: this.footerHtml(null),
             onOpen: () => { refreshIcons(); this.loadMethods(); },
             onClose: () => { this.pending = null; this.stopCam(); },
         });
         return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
     },
-    cashHtml(total) {
+    /** ยอดที่ต้องจ่ายของบิลที่กำลังรับเงิน (หลังส่วนลด) */
+    due() {
+        const p = this.pending;
+        return Math.round((p.total - (p.discount ? p.discount.amount : 0)) * 100) / 100;
+    },
+    cashHtml() {
+        const p = this.pending;
+        const total = this.due();
+        // สร้างบิลแล้วแก้ส่วนลดตรงนี้ไม่ได้ — ยอดของบิลเดิมต้องนิ่ง
+        const tool = p.billed ? '' : `<button type="button" class="btn btn-outline btn-sm" style="margin-bottom:12px" onclick="PosPage.discount()">
+                    <i data-lucide="badge-percent" class="icon-sm"></i> ${p.discount ? 'แก้ส่วนลด' : 'ส่วนลด'}</button>`;
         return `
+                ${p.discount ? RFBill.rows({ subtotal: p.total, discount: p.discount.amount }) : ''}
                 <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(total)}</b></div>
+                ${tool}
                 <div class="sip-field">
                     <label class="sip-label" for="posRecv">รับเงินสดมา (บาท)</label>
                     <input class="sip-input" id="posRecv" type="number" min="${total}" step="1"
@@ -97,6 +109,19 @@ const PosPage = {
                 </div>
                 <div class="rf-tab-total"><span>เงินทอน</span><b id="posChange">฿${CFApp.money(Math.ceil(total / 100) * 100 - total)}</b></div>
                 <div class="ds-note" style="margin-top:12px">ลูกค้าจะโอนจ่าย: กด "QR พร้อมเพย์" ระบบออก QR ตามยอดให้ลูกค้าสแกน จ่ายแล้วบิลเข้าครัวเอง</div>`;
+    },
+
+    async discount() {
+        const p = this.pending;
+        const d = await RFBill.draft(p.total, p.discount ? p.discount.amount : 0);
+        if (!d || this.pending !== p) return;
+        p.discount = d.value > 0 ? d : null;
+        this.repaintPay();
+    },
+    repaintPay() {
+        Drawer.setTitle('รับเงิน · ฿' + CFApp.money(this.due()));
+        Drawer.setContent(this.cashHtml());
+        this.loadMethods();
     },
 
     /** ปุ่มรับเงินตามช่องทางที่ใช้ได้ตอนนี้ (Beam ล่ม → ปุ่ม Beam หาย QR ของร้านกลับมา) */
@@ -142,9 +167,7 @@ const PosPage = {
                 // ล้ม/ยกเลิก → กลับหน้าเลือกวิธีรับเงินของบิลเดิม (เงินสดหลังจากนี้ก็ใช้บิลเดียวกัน)
                 onBack: () => {
                     this.pending = p;
-                    Drawer.setTitle('รับเงิน · ฿' + CFApp.money(p.total));
-                    Drawer.setContent(this.cashHtml(p.total));
-                    this.loadMethods();
+                    this.repaintPay();
                 },
             });
         } catch (err) { showToast(err.message || 'รับเงินไม่สำเร็จ', 'error', 5000); }
@@ -152,31 +175,35 @@ const PosPage = {
 
     change() {
         const v = Number(document.getElementById('posRecv').value) || 0;
-        document.getElementById('posChange').textContent = '฿' + CFApp.money(Math.max(0, v - this.pending.total));
+        document.getElementById('posChange').textContent = '฿' + CFApp.money(Math.max(0, v - this.due()));
     },
 
     /** สร้างบิลจ่ายก่อน (ช่องทาง POS) ส่งไปรอชำระในคำขอเดียว — กดซ้ำด้วย uuid เดิมได้บิลเดิม */
     async createBill(submitAs) {
         const p = this.pending;
-        return CFStore.cmd('post', '/api/orders', {
+        const bill = await CFStore.cmd('post', '/api/orders', {
             clientUuid: p.uuid, channel: 'POS', submitAs, expectTotal: p.total,
             paymentMethod: submitAs === 'WAITING_CASH' ? 'CASH' : 'QR',
             diningOption: this.dining,
             tableLabel: this.dining === 'DINE_IN' && this.tableLabel.trim() ? this.tableLabel.trim() : undefined,
             cart: p.cart.map((l) => ({ productId: l.productId, serveType: l.serveType, qty: l.qty,
                 mods: l.mods.map((m) => ({ optionId: m.optionId })) })),
+            discount: p.discount ? { type: p.discount.type, value: p.discount.value, reason: p.discount.reason } : undefined,
         });
+        p.billed = true;
+        return bill;
     },
 
     async payCash() {
         const p = this.pending;
         const recv = Number(document.getElementById('posRecv').value);
-        if (!(recv >= p.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
+        const due = this.due();
+        if (!(recv >= due)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
         try {
             const bill = await this.createBill('WAITING_CASH');
             const ok = await CFOrders.transition(bill.orderId, 'PAID', { received: recv, method: 'CASH' });
             if (ok === false) return;        // บิลยังอยู่ที่คิวรอชำระของแคชเชียร์ — ไม่หาย
-            this.done(`บิล ${bill.orderNo} ส่งเข้าครัวแล้ว · ทอน ฿${CFApp.money(recv - p.total)}`);
+            this.done(`บิล ${bill.orderNo} ส่งเข้าครัวแล้ว · ทอน ฿${CFApp.money(recv - due)}`);
         } catch (err) { showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000); }
     },
 
@@ -218,7 +245,7 @@ const PosPage = {
     },
 
     /* ── สแกนสลิปที่หน้า QR ──
-       ตัวสแกนอยู่ใน rf-slip-scan.js (ใช้ร่วมกับหน้ารายการออเดอร์) — ส่ง "ภาพ" ไปให้เซิร์ฟเวอร์ตรวจ (endpoint เดียวกับคีออสก์)
+       ตัวสแกนอยู่ใน rf-slip-scan.js (ใช้ร่วมกับหน้ารับเงิน) — ส่ง "ภาพ" ไปให้เซิร์ฟเวอร์ตรวจ (endpoint เดียวกับคีออสก์)
        ผ่านครบกฎ + ร้านตั้ง slipMode=auto → PAID · ไม่งั้นเข้าคิวตรวจของแคชเชียร์ */
     mountSlip(bill, payload) {
         const b = this._qrBill = { ...bill };

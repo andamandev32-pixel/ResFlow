@@ -85,6 +85,13 @@
     .mc-navbar .cf-sound-toggle { position: fixed; top: 14px; right: 68px; z-index: 40; width: 36px; height: 36px; margin: 0; flex: none;
         border: var(--hairline) solid var(--cf-line, var(--brand-border)); border-radius: 10px; background: #fff; }
     .mc-navbar .cf-sound-toggle:hover { background: var(--brand-bg); }
+    /* "ตั้งค่า" เป็นลิงก์แถวเดียวเหนือชื่อบัญชี */
+    .mc-navbar .mc-nav-right > .mc-nav-link { order: 2; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0;
+        padding: 9px 12px; box-sizing: border-box; border: 0; border-radius: 10px; background: none;
+        font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+    .mc-navbar .mc-nav-right > .mc-nav-link:hover { background: var(--brand-bg); color: #111; }
+    .mc-navbar .mc-nav-right > .mc-nav-link.active { background: var(--primary-bg); color: var(--primary-dark); }
+    .mc-navbar .mc-nav-right > .mc-nav-link svg { width: 18px; height: 18px; flex: none; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown { order: 3; margin: 0; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn {
         width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: 10px;
@@ -94,7 +101,6 @@
     .mc-navbar .mc-nav-right > .mc-nav-dropdown.open > .mc-nav-dd-btn { background: var(--brand-bg); color: #111; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-nav-ic svg { width: 18px; height: 18px; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-nav-ic { order: -1; }
-    .mc-navbar .mc-nav-right > .mc-nav-dropdown[data-group="settings"] > .mc-nav-dd-btn::after { content: 'ตั้งค่า'; order: 2; margin-right: auto; }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { order: 3; margin-left: auto; transform: rotate(-90deg); }
     .mc-navbar .mc-nav-right > .mc-nav-dropdown.open > .mc-nav-dd-btn .mc-caret { transform: rotate(-90deg); }
     /* เมนูของ ตั้งค่า/บัญชี เด้งออกด้านขวาของแถบ ชิดล่าง */
@@ -140,12 +146,14 @@
     body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-link,
     body.rf-sb-collapsed .mc-navbar .mc-nav-left .mc-dd-item { justify-content: center; padding: 9px 0; font-size: 0; gap: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-left > .mc-nav-dropdown + .mc-nav-link { margin-top: 6px; }
-    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { justify-content: center; padding: 9px 0; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { justify-content: center; padding: 9px 0; gap: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn::after { content: none !important; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn .mc-caret { display: none; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right .mc-dd-menu, body.rf-sb-collapsed .mc-navbar .mc-nav-right .mc-dd-menu-right { left: calc(100% + 12px) !important; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-dropdown > .mc-nav-dd-btn { font-size: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-left { scrollbar-width: none; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-link { justify-content: center; padding: 9px 0; gap: 0; }
+    body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-link > span { display: none; }
 }
 @media (max-width: 999px) { .rf-sb-toggle, .rf-fs-toggle { display: none !important; } }
 @media print { body:has(> .mc-navbar) { padding-left: 0; padding-top: 0; } }

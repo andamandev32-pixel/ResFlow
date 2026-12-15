@@ -48,7 +48,7 @@ Object.assign(DashPage, {
                 ${keys.map(([k]) => `<td>${mark(CF_PERMS[role][k])}</td>`).join('')}
             </tr>`).join('');
 
-        Drawer.open({
+        this.panel({
             title: 'ผู้ใช้และสิทธิ์',
             width: CFApp.DRAWER_W,
             contentHtml: CFApp.card('บัญชีผู้ใช้', `

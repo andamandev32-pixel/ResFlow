@@ -59,7 +59,7 @@ const CF_MENU = [
             { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks', roles: 'ADMIN MANAGER CASHIER' },
             { href: 'pos.html',     label: 'ขายหน้าร้าน',  icon: 'monitor',    roles: 'ADMIN MANAGER CASHIER' },
             // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
-            { href: 'cashier.html', label: 'รายการออเดอร์', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'cashier.html', label: 'รับเงิน', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
             { href: 'kds.html',     label: 'จอครัว',        icon: 'chefHat',    roles: 'ADMIN MANAGER KITCHEN' },
             { href: 'orders.html',  label: 'จัดการออเดอร์', icon: 'receipt' },
             // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
@@ -72,25 +72,8 @@ const CF_MENU = [
     // รายการสินค้ากับกลุ่มตัวเลือกอยู่หน้าเดียวกัน (menu.html มีแท็บ) — เป็นลิงก์เดียวแบบ cafeflow
     { link: 'menu.html', label: 'เมนูและสินค้า', icon: 'coffee', roles: 'ADMIN MANAGER' },
 
-    {
-        group: 'settings', label: '', icon: 'settings', alignRight: true,
-        title: 'ตั้งค่าระบบ', roles: 'ADMIN MANAGER',
-        items: [
-            // จัดกลุ่มแบบ cafeflow: ร้าน · อุปกรณ์หน้าร้าน · ส่วนกลาง (ปุ่มหัวหน้าภาพรวมเดิมย้ายมาไว้ที่นี่)
-            { section: 'ร้าน' },
-            { href: 'dashboard.html?shop=1',     label: 'ข้อมูลร้าน',            icon: 'store' },
-            { href: 'dashboard.html?users=1',    label: 'ผู้ใช้และสิทธิ์',        icon: 'users', roles: 'ADMIN' },
-            { href: 'dashboard.html?menus=1',    label: 'ตั้งค่าเมนู',            icon: 'sliders', roles: 'ADMIN' },
-            // "เปิดโหมดคีออสก์" เอาออกแบบ cafeflow — เปิดด้วย ops/screen-edge.bat
-            { section: 'อุปกรณ์หน้าร้าน' },
-            { href: 'dashboard.html?kiosk=1',    label: 'ตั้งค่าคีออสก์',        icon: 'tablet' },
-            { href: 'dashboard.html?display=1',  label: 'ตั้งค่าจอแสดงคิว',      icon: 'tv' },
-            { href: 'dashboard.html?printers=1', label: 'เครื่องพิมพ์',          icon: 'printer' },
-            { href: 'dashboard.html?devices=1',  label: 'อุปกรณ์ในเครือข่าย',    icon: 'wifi' },
-            { section: 'ส่วนกลาง' },
-            { href: 'dashboard.html?hq=1',       label: 'เชื่อมต่อส่วนกลาง',     icon: 'cloud' },
-        ],
-    },
+    // ตั้งค่า — หน้าเดียวแบ่งแท็บ (settings.html) แบบ "ค่าตั้งกลาง" ของ HQ
+    { link: 'settings.html', label: 'ตั้งค่า', icon: 'settings', roles: 'ADMIN MANAGER', title: 'ตั้งค่า' },
 
     // บัญชี — ปุ่มคือชื่อผู้ใช้ · ทุกบทบาทต้องเปลี่ยนรหัสของตัวเองได้ (ครัว/แคชเชียร์เข้าเมนูตั้งค่าไม่ได้)
     (() => {
@@ -127,7 +110,7 @@ const CF_REPORTS = [
 const CFMenuLayout = {
     LISTS: {
         nav: [['dashboard', 'ภาพรวม'], ['ops', 'หน้าร้าน'], ['reports', 'รายงาน'], ['menu', 'เมนูและสินค้า']],
-        ops: [['tables', 'โต๊ะ'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รายการออเดอร์'], ['kds', 'จอครัว'],
+        ops: [['tables', 'โต๊ะ'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รับเงิน'], ['kds', 'จอครัว'],
               ['orders', 'จัดการออเดอร์'], ['closing', 'ปิดรอบ / ปิดวัน']],
         reports: CF_REPORTS.map(([k, , l]) => [k, l]),
     },
@@ -291,14 +274,8 @@ DSNavbar.configure({
 document.addEventListener('DOMContentLoaded', () => {
     const right = document.querySelector('.mc-navbar .mc-nav-right');
     if (!right) return;
-    ['settings', 'account'].forEach((g) => {
-        const dd = document.querySelector(`.mc-navbar .mc-nav-dropdown[data-group="${g}"]`);
-        if (dd) right.appendChild(dd);
+    ['.mc-nav-link[data-slug="settings"]', '.mc-nav-dropdown[data-group="account"]'].forEach((sel) => {
+        const el = document.querySelector('.mc-navbar ' + sel);
+        if (el) right.appendChild(el);
     });
-    // รายการที่มี ?xxx / #xxx คือ "เปิดแผงตั้งค่า" ไม่ใช่หน้า — ไม่ไฮไลต์ว่าอยู่หน้านั้น
-    document.querySelectorAll('.mc-navbar .mc-dd-item.active').forEach((a) => {
-        if (/[?#]/.test(a.getAttribute('href') || '')) a.classList.remove('active');
-    });
-    const gear = document.querySelector('.mc-navbar .mc-nav-dropdown[data-group="settings"]');
-    if (gear) gear.classList.remove('active');
 });

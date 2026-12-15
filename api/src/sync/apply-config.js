@@ -12,6 +12,7 @@
 'use strict';
 const path = require('path');
 const { RFSettings } = require(path.join(__dirname, '..', '..', '..', 'shared', 'rf-settings.js'));
+const { BRANCH_COLUMNS } = require('../settings');
 
 async function applyConfig(c, br, snap) {
     const n = { categories: 0, products: 0, prices: 0, groups: 0, options: 0, rules: 0, settings: 0, hidden: 0 };
@@ -28,21 +29,24 @@ async function applyConfig(c, br, snap) {
     for (const p of snap.products || []) {
         await c.query(
             `INSERT INTO product (id, branch_id, category_id, group_th, name_th, name_en, image_url, art_key, station,
-                                  active, recommended, avail_from, avail_to, sort, source, deleted_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'HQ',NULL)
+                                  active, recommended, avail_from, avail_to, sort, description_th, description_en, source, deleted_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'HQ',NULL)
              ON CONFLICT (id) DO UPDATE SET category_id = EXCLUDED.category_id, group_th = EXCLUDED.group_th,
                     name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en, image_url = EXCLUDED.image_url,
                     art_key = EXCLUDED.art_key, station = EXCLUDED.station, active = EXCLUDED.active,
                     recommended = EXCLUDED.recommended, avail_from = EXCLUDED.avail_from, avail_to = EXCLUDED.avail_to,
-                    sort = EXCLUDED.sort, source = 'HQ', deleted_at = NULL`,
+                    sort = EXCLUDED.sort, description_th = EXCLUDED.description_th, description_en = EXCLUDED.description_en,
+                    source = 'HQ', deleted_at = NULL`,
             [p.id, br, p.category_id, p.group_th, p.name_th, p.name_en, p.image_url, p.art_key, p.station,
-             p.active !== false, !!p.recommended, p.avail_from || null, p.avail_to || null, p.sort || 0]);
+             p.active !== false, !!p.recommended, p.avail_from || null, p.avail_to || null, p.sort || 0,
+             p.description_th || null, p.description_en || null]);
         const serves = Object.keys(p.prices || {});
         for (const s of serves) {
             await c.query(
-                `INSERT INTO product_price (product_id, serve_type, price) VALUES ($1,$2,$3)
-                 ON CONFLICT (product_id, serve_type) DO UPDATE SET price = EXCLUDED.price
-                  WHERE product_price.price IS DISTINCT FROM EXCLUDED.price`, [p.id, s, p.prices[s]]);
+                `INSERT INTO product_price (product_id, serve_type, price, cost) VALUES ($1,$2,$3,$4)
+                 ON CONFLICT (product_id, serve_type) DO UPDATE SET price = EXCLUDED.price, cost = EXCLUDED.cost
+                  WHERE (product_price.price, product_price.cost) IS DISTINCT FROM (EXCLUDED.price, EXCLUDED.cost)`,
+                [p.id, s, p.prices[s], p.costs && p.costs[s] != null ? p.costs[s] : null]);
             n.prices++;
         }
         await c.query('DELETE FROM product_price WHERE product_id = $1 AND NOT (serve_type = ANY($2::text[]))', [p.id, serves]);
@@ -50,13 +54,18 @@ async function applyConfig(c, br, snap) {
     }
     for (const g of snap.modifierGroups || []) {
         await c.query(
-            `INSERT INTO modifier_group (id, branch_id, name_th, name_en, type, required, sort, active, source)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'HQ')
+            `INSERT INTO modifier_group (id, branch_id, name_th, name_en, type, required, sort, active, max_select, source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'HQ')
              ON CONFLICT (id) DO UPDATE SET name_th = EXCLUDED.name_th, name_en = EXCLUDED.name_en, type = EXCLUDED.type,
-                    required = EXCLUDED.required, sort = EXCLUDED.sort, active = EXCLUDED.active, source = 'HQ'`,
-            [g.id, br, g.name_th, g.name_en, g.type, !!g.required, g.sort || 0, g.active !== false]);
+                    required = EXCLUDED.required, sort = EXCLUDED.sort, active = EXCLUDED.active, max_select = EXCLUDED.max_select, source = 'HQ'`,
+            [g.id, br, g.name_th, g.name_en, g.type, !!g.required, g.sort || 0, g.active !== false, g.max_select || null]);
         n.groups++;
     }
+    // ค่าเริ่มต้นย้ายตัวได้ — ปลดตัวเก่าก่อน ไม่งั้น upsert ตัวใหม่ชน uq_mo_default แล้วทั้งภาพใช้ไม่ได้
+    await c.query(
+        `UPDATE modifier_option SET is_default = false
+          WHERE is_default AND group_id = ANY($1::text[]) AND NOT (id = ANY($2::text[]))`,
+        [ids(snap.modifierGroups || []), ids((snap.modifierOptions || []).filter((o) => o.is_default))]);
     for (const o of snap.modifierOptions || []) {
         await c.query(
             `INSERT INTO modifier_option (id, group_id, name_th, name_en, short_label, price_delta, is_default, sort, active, source)
@@ -96,6 +105,11 @@ async function applyConfig(c, br, snap) {
             `INSERT INTO app_setting (branch_id, key, value, layer, locked, updated_by) VALUES ($1,$2,$3,'HQ',$4,'HQ')`,
             [br, s.key, JSON.stringify(s.value), !!s.locked]);
         n.settings++;
+        // ข้อมูลร้านที่ส่วนกลางกรอก ต้องลงคอลัมน์จริงด้วย — ใบเสร็จ/จอคิว/รายงานอ่านจากตาราง branch ตรง ๆ
+        if (RFSettings.DEFS[s.key].column && s.value) {
+            await c.query(`UPDATE branch SET ${BRANCH_COLUMNS[s.key]} = $2 WHERE id = $1 AND ${BRANCH_COLUMNS[s.key]} IS DISTINCT FROM $2`,
+                [br, s.value]);
+        }
     }
     await c.query('UPDATE rf_node SET hq_config_rev = $1, hq_last_pull_at = now(), hq_last_error = NULL', [snap.rev]);
     return n;

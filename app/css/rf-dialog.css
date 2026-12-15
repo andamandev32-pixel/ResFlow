@@ -19,3 +19,15 @@
 .rf-dlg-foot .btn[disabled] { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .rf-dlg { animation: none; } }
 .rf-dlg-line { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: 18px; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+/* ส่วนลดท้ายบิล (rf-bill.js) */
+.rf-dlg-chip.is-on { border-color: var(--primary); background: var(--primary-bg); color: var(--primary-dark); }
+.rf-dlg-reason { margin-top: 8px; font-size: 15px; letter-spacing: 0; }
+.rf-dlg-left { margin-right: auto; }
+.rf-bill-preview { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font-weight: 700; }
+.rf-bill-preview b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.rf-bill-row { display: flex; justify-content: space-between; padding: 2px 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rf-bill-row.is-discount { color: var(--primary); font-weight: 700; }
+.rf-bill-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rf-move-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+.rf-move-grid .btn { min-height: 64px; flex-direction: column; justify-content: center; }
+.rf-move-grid small { font-weight: 400; opacity: .7; }

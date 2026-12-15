@@ -83,7 +83,7 @@ function toProduct(r, withCost) {
     };
     if (r.description_th) p.descriptionTh = r.description_th;
     if (r.description_en) p.descriptionEn = r.description_en;
-    // ช่วงเวลาขายจากเมนูกลาง (HH:MM) — แสดงอย่างเดียว ระบบยังไม่บังคับ
+    // ช่วงเวลาขายจากเมนูกลาง (HH:MM) — priceCart ปฏิเสธนอกเวลา หน้าจอลูกค้าขึ้น "นอกเวลาขาย"
     if (r.avail_from && r.avail_to) { p.availFrom = String(r.avail_from).slice(0, 5); p.availTo = String(r.avail_to).slice(0, 5); }
     // ต้นทุนต่อแบบเสิร์ฟ — ใส่เฉพาะเมื่อผู้ขอมีสิทธิ์ (withCost) · sparse เหมือน prices
     if (withCost) {
@@ -143,7 +143,7 @@ const ORDER_KITCHEN_JOIN = `
     LEFT JOIN LATERAL (
         SELECT jsonb_agg(jsonb_build_object(
                    'roundNo', r.round_no, 'channel', r.channel, 'createdAt', r.created_at,
-                   'subtotal', r.subtotal,
+                   'subtotal', r.subtotal, 'status', r.status, 'rejectReason', r.reject_reason,
                    'stations', COALESCE((SELECT jsonb_object_agg(s.station, s.status)
                                            FROM order_station_status s
                                           WHERE s.order_id = r.order_id AND s.round_no = r.round_no), '{}'::jsonb))
@@ -163,6 +163,7 @@ function toOrder(r) {
         rounds: (r.rounds || []).map((x) => ({
             roundNo: x.roundNo, channel: x.channel, createdAt: x.createdAt,
             subtotal: Number(x.subtotal || 0), stations: x.stations || {},
+            status: x.status || 'SENT', rejectReason: x.rejectReason || null,
         })),
         channel: r.channel || 'KIOSK',
         serviceMode: r.service_mode || 'PAY_FIRST',

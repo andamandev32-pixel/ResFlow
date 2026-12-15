@@ -250,6 +250,8 @@
 
         /** รอบที่เปิดอยู่ (§27) */
         openShift() { return this.all('shifts').find((s) => s.status === 'OPEN') || null; },
+        /** มีสินค้าเปิดขายไหม — ร้านใหม่ต้องเชื่อมต่อส่วนกลางรับเมนูก่อนจึงเปิดรอบได้ */
+        hasMenu() { return this.all('products').some((p) => p.active); },
 
         /* ── เขียน ─────────────────────────────────────────── */
         mutate(fn, reason) {

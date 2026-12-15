@@ -202,6 +202,11 @@ const CashierPage = {
             </div>`).join('');
     },
 
+    /** ให้ส่วนลดแล้วเปิดหน้ารับเงินใหม่ด้วยยอดใหม่ */
+    async discount(orderId) {
+        if (await RFBill.discount(orderId)) this.open(orderId);
+    },
+
     /* ── §12 รับเงินสด ─────────────────────────────────── */
     openReceiveCash(orderId) {
         const o = CFStore.byId('orders', orderId);
@@ -216,10 +221,13 @@ const CashierPage = {
                 <div class="ds-section-label">รายการ</div>
                 ${this._itemsHtml(orderId)}
 
+                <div style="margin-top:12px">${RFBill.rows(o)}</div>
                 <div class="flex flex-between" style="margin:14px 0 4px;align-items:baseline">
                     <span class="sip-label" style="margin:0">ยอดที่ต้องชำระ</span>
                     <span class="cf-amount-big">${CFApp.baht(o.total)}</span>
                 </div>
+                ${RFBill.canDiscount(o) ? `<button type="button" class="btn btn-outline btn-sm" onclick="CashierPage.discount('${o.id}')">
+                    <i data-lucide="badge-percent" class="icon-sm"></i> ${o.discount > 0 ? 'แก้ส่วนลด' : 'ส่วนลด'}</button>` : ''}
 
                 <div class="ds-section-label" style="margin-top:16px">รับเงินมา</div>
                 <input class="sip-input" id="cashIn" type="number" inputmode="decimal" min="0" step="1"
@@ -377,6 +385,8 @@ const CashierPage = {
                 </table>
                 </div>`}
 
+                ${CFStore.mode === 'api' ? '<div id="rvScan" style="margin:10px 0"></div>' : ''}
+
                 <div class="ds-section-label">รายการ</div>
                 ${this._itemsHtml(orderId)}
 
@@ -407,9 +417,29 @@ const CashierPage = {
                         onclick="CashierPage.confirmOverride()" disabled>
                     <i data-lucide="check" class="icon-sm"></i> ยืนยันการชำระ
                 </button>`,
-            onOpen: () => { refreshIcons(); this.loadSlips(orderId); },
+            onOpen: () => { refreshIcons(); this.loadSlips(orderId); this.mountReviewScan(orderId); },
+            onClose: () => this.stopReviewScan(),
         });
     },
+
+    /**
+     * สแกนสลิปในหน้าตรวจสอบ — ลูกค้ากดแจ้งพนักงาน/QR หมดเวลา แล้วยื่นสลิปมาให้
+     * ส่ง "ภาพ" ให้เซิร์ฟเวอร์ตัดสินด้วยกฎชุดเดียวกับคีออสก์ (ผ่านครบ = ปิดบิลเอง · ไม่ผ่าน = แสดงผลกฎให้แคชเชียร์ดู)
+     */
+    mountReviewScan(orderId) {
+        const host = document.getElementById('rvScan');
+        if (!host || typeof RFSlipScan === 'undefined') return;
+        this._rvScan = RFSlipScan.mount(host, {
+            orderId,
+            onPaid: () => {
+                Drawer.close();
+                const o = CFStore.byId('orders', orderId);
+                showToast('สลิปผ่าน' + (o ? ' — ' + o.orderNo : '') + ' ชำระแล้ว', 'success', 5000);
+            },
+            onReview: () => { this.loadSlips(orderId); },
+        });
+    },
+    stopReviewScan() { if (this._rvScan) { this._rvScan.stop(); this._rvScan = null; } },
 
     /**
      * ภาพสลิปจากกล้องคีออสก์ + ผลกฎ 4 ข้อ — มีเฉพาะเมื่อต่อเซิร์ฟเวอร์ในร้าน

@@ -47,18 +47,25 @@
     /**
      * ทะเบียน — label ใช้แสดงในหน้าตั้งค่าและข้อความผิดพลาด
      * layers คือชั้นที่ "ตั้งค่าได้" · ชั้น HQ ล็อกได้ทุกคีย์ที่ HQ ตั้งได้
+     * unused = ยังไม่มีโค้ดอ่านค่านี้ — ไม่โชว์ในหน้าตั้งค่า (เก็บคีย์ไว้ให้ค่าที่เคยบันทึกยังผ่านการตรวจ)
      */
     const DEFS = {
         autoPrintReceipt:     { label: 'พิมพ์ใบเสร็จเองเมื่อชำระแล้ว', def: true, check: bool, layers: HQ_BRANCH },
         // คีออสก์ตรวจสลิป/รับชำระเองแล้วพิมพ์ใบเสร็จให้ลูกค้าที่ตู้ — เคาน์เตอร์ไม่ต้องพิมพ์ซ้ำ (ค่าเริ่มปิด)
         counterReceiptOnKioskPaid: { label: 'พิมพ์ใบเสร็จที่เคาน์เตอร์เมื่อคีออสก์ตรวจสลิปผ่าน', def: false, check: bool, layers: HQ_BRANCH },
 
+        // เมนูมาจากส่วนกลางทางเดียว — สาขาดูเมนู/ราคาได้อย่างเดียว (ยังกด "หมด" ได้) ทั้งก่อนและหลังจับคู่
+        // ตั้งได้ที่ HQ เท่านั้น (ปิดเมื่อร้านให้สาขามีเมนูของตัวเอง) สาขาปลดเองไม่ได้
+        menuFromHqOnly:       { label: 'สาขาดูเมนูและราคาได้อย่างเดียว (แก้ที่ส่วนกลาง)', def: true, check: bool, layers: ['HQ'] },
+
         /* ── รูปแบบบริการ (P2) ── */
-        serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH },
+        serviceMode:          { label: 'รูปแบบบริการ', def: 'PAY_FIRST', check: oneOf('PAY_FIRST', 'OPEN_TABLE'), layers: HQ_BRANCH, unused: true },
         // จ่ายก่อนแล้วนั่งรอ: ถามเลขโต๊ะ/เลขป้ายตั้งโต๊ะ ให้พนักงานยกไปถูกที่ · ตั้งรายเครื่องได้ (คีออสก์หน้าร้านกลับบ้านไม่ต้องถาม)
         tableTagMode:         { label: 'ถามเลขโต๊ะ/ป้ายตั้งโต๊ะ', def: 'OFF', check: oneOf('OFF', 'TABLE_NO', 'TAG_NO'), layers: ALL },
         // ใบ QR ประจำการเข้าร้าน (แจกตอนเปิดโต๊ะ) — ดูบิล/เรียกเก็บเงินได้เสมอ ค่านี้คุมแค่การสั่งเพิ่ม
         allowTableQr:         { label: 'ให้ลูกค้าสั่งเพิ่มผ่านใบ QR', def: true, check: bool, layers: HQ_BRANCH },
+        // ลูกค้าสั่งผ่านใบ QR: AUTO = เข้าครัวทันที (พนักงานได้ยินเสียงแจ้ง) · CONFIRM = รอพนักงานกดรับก่อนเข้าครัว
+        qrOrderMode:          { label: 'ลูกค้าสั่งผ่านใบ QR', def: 'AUTO', check: oneOf('AUTO', 'CONFIRM'), layers: HQ_BRANCH },
         autoPrintVisitQr:     { label: 'พิมพ์ใบ QR ให้ลูกค้าเองตอนเปิดโต๊ะ', def: true, check: bool, layers: HQ_BRANCH },
         // ที่อยู่ที่มือถือลูกค้าเข้าถึงได้ (Wi-Fi ลูกค้า หรือ URL คลาวด์) · ว่าง = ใช้ที่อยู่ของเครื่องที่เปิดโต๊ะ
         publicBaseUrl:        { label: 'ที่อยู่สำหรับลิงก์ใน QR', def: '',
@@ -76,9 +83,17 @@
         slipMode:             { label: 'การตรวจสลิป', def: 'auto', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
         // เทียบผู้รับเงินบนสลิป — พร้อมเพย์ของร้านนับเป็นบัญชีร้านอยู่แล้ว · สลิปบางธนาคารโชว์ชื่อ/เลขบัญชีจริงแทน
         shopAccountName:      { label: 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', def: '', check: str(100), layers: HQ_BRANCH },
+        // คอลัมน์ branch.promptpay_id — สาขากรอกเอง · ถ้าส่วนกลางตั้ง จะใช้ของส่วนกลางและสาขาแก้ไม่ได้เสมอ (เงินเข้าเบอร์นี้)
+        promptpayId:          { label: 'พร้อมเพย์ของร้าน', def: '', column: true, layers: ['HQ'],
+                                check: (v) => (typeof v === 'string' && /^(\d{10}|\d{13}|\d{15})?$/.test(v))
+                                    ? null : 'ต้องเป็นเบอร์โทร 10 หลัก เลข 13 หลัก หรือ e-wallet 15 หลัก' },
+        // คอลัมน์ branch.name_th / address — ส่วนกลางกรอกให้ตอนเปิดสาขา (ตั้งรายสาขา) · เว้นว่าง = สาขากรอกเอง
+        shopName:             { label: 'ชื่อร้าน', def: '', column: true, layers: ['HQ'], check: str(120) },
+        address:              { label: 'ที่อยู่ร้าน', def: '', column: true, layers: ['HQ'], check: str(300) },
         shopAccountNos:       { label: 'เลขบัญชีรับเงิน', def: '', check: str(200), layers: HQ_BRANCH },
-        cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH },
+        cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH, unused: true },
         cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: HQ_BRANCH },
+        cashierDiscountLimit: { label: 'ส่วนลดสูงสุดที่แคชเชียร์ให้เองได้ (บาท)', def: 0, check: num(0, 100000), layers: HQ_BRANCH },
 
         /* ── ช่องทางชำระ (P3) ── Beam ปิดไว้จนกว่าร้านจะมีบัญชี · ตั้งรายเครื่องได้ (คีออสก์บางตัวไม่มีเครื่อง Bolt) */
         payBeamQr:            { label: 'QR พร้อมเพย์ผ่าน Beam (ยืนยันเอง)', def: false, check: bool, layers: ALL },
@@ -142,7 +157,7 @@
 
     function defaults() {
         const out = {};
-        for (const k of Object.keys(DEFS)) out[k] = DEFS[k].def;
+        for (const k of Object.keys(DEFS)) if (!DEFS[k].column) out[k] = DEFS[k].def;
         return out;
     }
 
@@ -178,6 +193,11 @@
         for (const [k, d] of Object.entries(DEFS)) {
             let v = d.def, from = 'DEFAULT';
             const ok = (x, layer) => x !== undefined && d.layers.includes(layer) && !d.check(x);
+            // คอลัมน์ของตาราง branch: ส่งค่าออกเฉพาะเมื่อส่วนกลางตั้ง (ไม่งั้นค่าว่างจะทับของสาขา)
+            if (d.column) {
+                if (hq[k] && ok(hq[k], 'HQ')) { values[k] = hq[k]; meta[k] = { from: 'HQ', locked: true }; }
+                continue;
+            }
 
             if (ok(hq[k], 'HQ')) { v = hq[k]; from = 'HQ'; }
             const isLocked = from === 'HQ' && !!locked[k];

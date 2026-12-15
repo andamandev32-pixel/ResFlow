@@ -135,6 +135,10 @@ async function priceCart(c, branchId, cart) {
         if (!row.active) throw new ApiError(409, `"${row.name_th}" ปิดการขายอยู่`);
         // ผู้จัดการอาจกดปิดขายกลางคันตอนลูกค้ากำลังเลือก — ต้องตรวจซ้ำที่นี่
         if (row.sold_out) throw new ApiError(409, `"${row.name_th}" หมดแล้ว`);
+        const from = row.avail_from && String(row.avail_from).slice(0, 5), to = row.avail_to && String(row.avail_to).slice(0, 5);
+        if (!CFRulesCore.inSaleWindow(from, to, CFRulesCore.shopTime())) {
+            throw new ApiError(409, `"${row.name_th}" ขายเฉพาะเวลา ${from}–${to}`);
+        }
 
         const prices = {};
         for (const [k, v] of Object.entries(row.prices || {})) prices[k] = Number(v);
@@ -216,6 +220,8 @@ async function restockOrder(c, branchId, orderId) {
         `SELECT i.product_id, sum(i.qty)::int AS n FROM order_item i
            JOIN product p ON p.id = i.product_id AND p.stock_qty IS NOT NULL
           WHERE i.order_id = $1 AND i.item_status <> 'VOID'
+            -- รอบที่ลูกค้าสั่งแล้วรอพนักงานรับ ยังไม่เคยตัดสต็อก → ไม่คืน
+            AND NOT EXISTS (SELECT 1 FROM order_round r WHERE r.order_id = i.order_id AND r.round_no = i.round_no AND r.status = 'PENDING')
           GROUP BY i.product_id ORDER BY i.product_id`, [orderId])).rows;
     if (!back.length) return;
     await c.query('SELECT 1 FROM product WHERE id = ANY($1) ORDER BY id FOR UPDATE',
@@ -339,9 +345,15 @@ async function createOrder(c, branchId, input, ctx) {
         payload: { lines: lines.length, total: subtotal },
     });
     await touch(c, branchId, 'orders', orderId, 'insert');
+    // ส่วนลดจากเคาน์เตอร์มาพร้อมการสร้างบิล — ยกเลิกกลางทางจะไม่เหลือบิลค้าง · คีออสก์/แท็บเล็ตส่งมาไม่ได้
+    let total = subtotal;
+    if (input.discount && Number(input.discount.value) > 0) {
+        if (!ctx.user || !CFPerms.can(ctx.user.role, 'PAY_RECEIVE')) throw new ApiError(403, 'บัญชีนี้ให้ส่วนลดไม่ได้');
+        ({ total } = await require('./rf-bill').setDiscount(c, branchId, orderId, input.discount, ctx));
+    }
     await submitIfAsked(c, branchId, orderId, input.submitAs, ctx);
 
-    return { orderId, orderNo, total: subtotal };
+    return { orderId, orderNo, total };
 }
 
 /** ส่งไปรอชำระ ถ้าผู้เรียกขอมา — ถึงแล้วก็ไม่ทำซ้ำ (retry ปลอดภัย) */
@@ -731,7 +743,7 @@ async function queueKitchenSlip(c, branchId, order, station, roundNo) {
     try {
         const { kitchenSlip } = require('../print/raster');
         const escpos = require('../print/escpos');
-        const { enqueue, printerFor } = require('../print/worker');
+        const { enqueue, printerFor, slipShop } = require('../print/worker');
 
         const printer = await printerFor(c, branchId, station);
         const width = (printer && printer.paper_width) || '58mm';
@@ -740,7 +752,8 @@ async function queueKitchenSlip(c, branchId, order, station, roundNo) {
 
         const label = (CF_STATIONS[station] && CF_STATIONS[station].label) || station;
         const doc = kitchenSlip({ order, items, station, stationLabel: label, width, roundNo,
-                                  dots: printer && printer.print_dots });
+                                  dots: printer && printer.print_dots,
+                                  ...await slipShop(c, branchId, await settingsOf(c, branchId)) });
         const payload = escpos.document({ bitmap: doc.bitmap, width: doc.width, height: doc.height });
 
         return await enqueue(c, branchId, {

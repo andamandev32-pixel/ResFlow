@@ -1,0 +1,16 @@
+/* ResFlow — แท็บขีดเส้นใต้แถวเดียว เลื่อนซ้ายขวาได้ · ใช้ร่วมกันระหว่างหน้าตั้งค่าสาขาและ "ค่าตั้งกลาง" ของ HQ (คู่กับ rf-tabs.js) */
+.rf-tabs-wrap { position: relative; display: flex; align-items: stretch; margin-bottom: 16px; border-bottom: 1px solid var(--brand-border, #E8E4E3); }
+.rf-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.rf-tabs::-webkit-scrollbar { display: none; }
+.rf-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent;
+    background: none; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: #555; cursor: pointer; }
+.rf-tab:hover { color: #111; border-bottom-color: #D9D4D3; }
+.rf-tab.is-on { color: var(--primary-dark); border-bottom-color: var(--primary); }
+.rf-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.rf-tab em { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #F0ECEB; font-style: normal; font-size: 12px; text-align: center; }
+/* ลูกศรลอยทับขอบ ไม่กินที่ — แท็บแรกจึงชิดขอบเดียวกับการ์ด */
+.rf-tabs-arrow { position: absolute; z-index: 1; top: 0; bottom: 1px; width: 44px; border: 0; padding: 0; font-size: 24px; line-height: 1; color: #555; cursor: pointer; }
+.rf-tabs-arrow.is-prev { left: 0; text-align: left; background: linear-gradient(to right, var(--brand-bg, #F6F5F5) 60%, transparent); }
+.rf-tabs-arrow.is-next { right: 0; text-align: right; background: linear-gradient(to left, var(--brand-bg, #F6F5F5) 60%, transparent); }
+.rf-tabs-arrow:hover { color: var(--primary-dark); }
+.rf-tabs-arrow[hidden] { display: none; }

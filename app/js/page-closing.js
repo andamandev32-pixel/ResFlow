@@ -162,6 +162,11 @@ const ClosingPage = {
         document.getElementById('openShiftCard').hidden = !!open;
         document.getElementById('closeLayout').hidden = !open;
         if (!open) {
+            const menu = CFStore.hasMenu();
+            document.getElementById('openShiftBtn').disabled = !menu;
+            document.getElementById('openShiftNote').textContent = menu
+                ? 'ตอนนี้ยังไม่รับออเดอร์ · นับเงินทอนในลิ้นชักแล้วกรอกด้านล่าง เพื่อให้ยอด "เงินสดที่ควรมี" ตอนปิดรอบถูกต้อง'
+                : 'ยังไม่มีเมนู · เชื่อมต่อส่วนกลางที่หน้าภาพรวมก่อน แล้วค่อยเปิดรอบ';
             document.getElementById('shiftLine').textContent = shift && shift.closedAt
                 ? 'รอบล่าสุดปิดเมื่อ ' + CFApp.dateTime(shift.closedAt) : 'ยังไม่มีรอบการขาย';
             refreshIcons();

@@ -86,47 +86,33 @@ Object.assign(DashPage, {
                 </td>
             </tr>`).join('');
 
-        Drawer.open({
+        this.panel({
             title: 'เครื่องพิมพ์',
             width: '640px',
-            contentHtml: `
-                <div class="sip-field">
-                    <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
-                        <span>พิมพ์ใบเสร็จเองเมื่อชำระแล้ว (เงินสดเปิดลิ้นชักให้)</span>
-                        ${CFApp.onOff('autoReceipt', CFStore.settings().autoPrintReceipt !== false, 'DashPage.setAutoReceipt($)')}
-                    </div>
-                </div>
-                <div class="sip-field">
-                    <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
-                        <span>พิมพ์ใบเสร็จที่เคาน์เตอร์ด้วย เมื่อคีออสก์ตรวจสลิปผ่าน<br>
-                            <small>ปิดไว้ = ลูกค้าได้ใบเสร็จจากตู้ใบเดียว (ตู้ต้องผูกเครื่องพิมพ์ ไม่งั้นจะไม่มีใบเสร็จ) · แคชเชียร์รับเงินเองยังพิมพ์ตามเดิม</small></span>
-                        ${CFApp.onOff('counterKiosk', !!CFStore.settings().counterReceiptOnKioskPaid, 'DashPage.setCounterReceiptKiosk($)')}
-                    </div>
-                </div>
-                <div class="sip-field">
-                    <div class="ds-note" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
-                        <span>งานที่พิมพ์ไม่ออก — ดูงานที่ค้าง สั่งพิมพ์ซ้ำ หรือย้ายไปเครื่องอื่น</span>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="DashPage.openFailedJobs()">
-                            <i data-lucide="triangle-alert" class="icon-sm"></i> เปิดดู</button>
-                    </div>
-                </div>
-                <div class="ds-section-label">แต่ละส่วนพิมพ์ที่ไหน</div>
-                <div class="table-responsive">
-                    <table class="data-table compact">
-                        <thead><tr><th>ส่วน</th><th>พิมพ์ออกที่</th></tr></thead>
-                        <tbody>${mapRows}</tbody>
-                    </table>
-                </div>
-                <div class="ds-note" style="margin:6px 0 16px">
-                    ส่วนที่ไม่มีเครื่องของตัวเองพิมพ์ออกที่เครื่องเคาน์เตอร์ · เปลี่ยนได้ที่ "ใช้พิมพ์ของส่วน" ของแต่ละเครื่อง
-                </div>
-                <div class="ds-section-label">รายการเครื่องพิมพ์</div>
-                <div class="table-responsive">
-                    <table class="data-table compact">
-                        <thead><tr><th>เครื่อง</th><th>ส่วน</th><th>กระดาษ</th><th>สถานะ</th><th></th></tr></thead>
-                        <tbody>${list || '<tr><td colspan="5" class="text-muted">ยังไม่มีเครื่องพิมพ์ — กด "เพิ่มเครื่องพิมพ์"</td></tr>'}</tbody>
-                    </table>
-                </div>`,
+            // หน้าตั้งค่ามีสวิตช์พวกนี้ในแท็บ "ใบเสร็จและการพิมพ์" แล้ว — เหลือเฉพาะใน drawer ของหน้าภาพรวม
+            contentHtml: (document.body.dataset.page === 'settings' ? '' : CFApp.card('การพิมพ์',
+                    CFApp.row('พิมพ์ใบเสร็จเองเมื่อชำระแล้ว', 'เงินสดเปิดลิ้นชักให้',
+                        CFApp.onOff('autoReceipt', CFStore.settings().autoPrintReceipt !== false, 'DashPage.setAutoReceipt($)')) +
+                    CFApp.row('พิมพ์ใบเสร็จที่เคาน์เตอร์ด้วย เมื่อคีออสก์ตรวจสลิปผ่าน',
+                        'ปิดไว้ = ลูกค้าได้ใบเสร็จจากตู้ใบเดียว (ตู้ต้องผูกเครื่องพิมพ์ ไม่งั้นจะไม่มีใบเสร็จ) · แคชเชียร์รับเงินเองยังพิมพ์ตามเดิม',
+                        CFApp.onOff('counterKiosk', !!CFStore.settings().counterReceiptOnKioskPaid, 'DashPage.setCounterReceiptKiosk($)')) +
+                    CFApp.row('งานที่พิมพ์ไม่ออก', 'ดูงานที่ค้าง สั่งพิมพ์ซ้ำ หรือย้ายไปเครื่องอื่น',
+                        `<button type="button" class="btn btn-outline btn-sm" onclick="DashPage.openFailedJobs()">
+                            <i data-lucide="triangle-alert" class="icon-sm"></i> เปิดดู</button>`), { flush: true })) +
+                CFApp.card('แต่ละส่วนพิมพ์ที่ไหน', `
+                    <div class="table-responsive">
+                        <table class="data-table compact">
+                            <thead><tr><th>ส่วน</th><th>พิมพ์ออกที่</th></tr></thead>
+                            <tbody>${mapRows}</tbody>
+                        </table>
+                    </div>`, { flush: true, hint: 'ส่วนที่ไม่มีเครื่องของตัวเองพิมพ์ออกที่เครื่องเคาน์เตอร์ · เปลี่ยนได้ที่ "ใช้พิมพ์ของส่วน" ของแต่ละเครื่อง' }) +
+                CFApp.card('รายการเครื่องพิมพ์', `
+                    <div class="table-responsive">
+                        <table class="data-table compact">
+                            <thead><tr><th>เครื่อง</th><th>ส่วน</th><th>กระดาษ</th><th>สถานะ</th><th></th></tr></thead>
+                            <tbody>${list || '<tr><td colspan="5" class="text-muted">ยังไม่มีเครื่องพิมพ์ — กด "เพิ่มเครื่องพิมพ์"</td></tr>'}</tbody>
+                        </table>
+                    </div>`, { flush: true }),
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
                 <button class="btn btn-primary" onclick="DashPage.editPrinter()">

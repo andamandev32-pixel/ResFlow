@@ -137,15 +137,15 @@ function createSheet(widthDots, { native = false } = {}) {
             return api;
         },
 
-        /** แถบดำตัวขาว — สิ่งที่ห้ามพลาดบนสลิป เช่น สถานะการจ่าย */
-        banner(text, o = {}) {
+        /** กรอบเส้นประตัวหนา — สิ่งที่ห้ามพลาดบนสลิป เช่น สถานะการจ่าย (ร้านไม่เอาแถบดำทึบ) */
+        boxed(text, o = {}) {
             let size = o.size || 24;
             const weight = o.bold === false ? '' : '700 ';
             measure.font = `${weight}${size}px "${fontFamily()}"`;
             const tw = measure.measureText(String(text)).width;
             if (tw > inner - 12) size = Math.floor(size * (inner - 12) / tw);
             const h = Math.round(size * 1.55);
-            ops.push({ t: 'banner', text: String(text), size, weight, y, h, pad, inner });
+            ops.push({ t: 'boxed', text: String(text), size, weight, y, h, pad, inner });
             y += h + (o.after != null ? o.after : 8);
             return api;
         },
@@ -159,9 +159,10 @@ function createSheet(widthDots, { native = false } = {}) {
             return api;
         },
 
-        rule(o = {}) {
-            ops.push({ t: 'rule', y, pad, inner, dashed: !!o.dashed, thick: !!o.thick });
-            y += o.thick ? 16 : 14;
+        /** เส้นคั่นเป็นเส้นประเสมอ */
+        rule() {
+            ops.push({ t: 'rule', y, pad, inner });
+            y += 14;
             return api;
         },
 
@@ -222,21 +223,23 @@ function createSheet(widthDots, { native = false } = {}) {
                     c.drawImage(op.img, op.x, op.y, op.w, op.h);
                     continue;
                 }
-                if (op.t === 'banner') {
-                    c.fillStyle = '#000';
-                    c.fillRect(op.pad, op.y, op.inner, op.h);
-                    c.fillStyle = '#fff';
+                if (op.t === 'boxed') {
+                    c.save();
+                    c.setLineDash([6, 5]);
+                    c.strokeStyle = '#000';
+                    c.lineWidth = 2;
+                    c.strokeRect(op.pad + 1, op.y + 1, op.inner - 2, op.h - 2);
+                    c.restore();
                     c.font = `${op.weight}${op.size}px "${fam}"`;
                     const bw = c.measureText(op.text).width;
                     c.fillText(op.text, op.pad + (op.inner - bw) / 2, op.y + (op.h - op.size * 1.12) / 2);
-                    c.fillStyle = '#000';
                     continue;
                 }
                 if (op.t === 'rule') {
                     c.save();
-                    if (op.dashed) c.setLineDash([4, 4]);
+                    c.setLineDash([6, 5]);
                     c.strokeStyle = '#000';
-                    c.lineWidth = op.thick ? 4 : 2;
+                    c.lineWidth = 2;
                     c.beginPath();
                     c.moveTo(op.pad, op.y + 6);
                     c.lineTo(op.pad + op.inner, op.y + 6);
@@ -307,41 +310,70 @@ const clock = (d) => new Date(d).toLocaleTimeString('th-TH', { hour: '2-digit', 
                                                                second: '2-digit', hour12: false });
 const dateTime = (d) => new Date(d).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
 
+const SERVE = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' };
+const diningText = (order) => (pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY' ? 'กลับบ้าน' : 'ทานที่ร้าน');
+
+/**
+ * หัวใบที่ใช้ร่วมกัน: โลโก้ → ชื่อร้าน → ที่อยู่ → เบอร์โทร
+ * โลโก้มีชื่อร้านอยู่แล้ว — พิมพ์ชื่อเป็นตัวหนังสือเฉพาะตอนไม่มีโลโก้ หรือใบที่ต้องมีชื่อ (ใบเสร็จ)
+ */
+function shopHead(s, { branch, settings, logo, ratio = 0.34, withName = false }) {
+    if (logo) s.image(logo, { ratio });
+    const name = (branch && branch.name_th) || '';
+    if (name && (withName || !logo)) s.wrap(name, { size: 26, bold: true, align: 'center', lh: 1.3 });
+    if (branch && branch.address) s.wrap(branch.address, { size: 18, align: 'center', lh: 1.35 });
+    const phone = String((settings && settings.shopPhone) || '').trim();
+    if (phone) s.line('โทร ' + phone, { size: 17, align: 'center' });
+    s.gap(4);
+}
+
+/** หมายเลขคิวตัวใหญ่ คั่นด้วยเส้นประบน-ล่าง */
+function queueNumber(s, no, size = 104) {
+    s.line('หมายเลขคิว', { size: 21, align: 'center' });
+    s.line(no, { size, bold: true, align: 'center', lh: 1.15 });
+    s.rule();
+}
+
+/** บรรทัด "1 ธ.ค. 2569 ······ 12:28 น." */
+function dateRow(s, when, size = 21) {
+    const at = new Date(when || Date.now());
+    s.row(at.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
+          at.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.',
+          { size });
+}
+
 /* ══════════════════════════════════════════════════════════════════
    สลิปครัว (§19) — สะกดเต็มคำเสมอ ไม่ว่ากระดาษจะแคบแค่ไหน
    ══════════════════════════════════════════════════════════════════ */
-function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo, dots }) {
+function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roundNo, dots, branch, settings }) {
     const W = dots || WIDTH[width] || WIDTH['58mm'];
     const s = createSheet(W);
     const big = 26;
-
-    s.line(stationLabel || station, { size: big, bold: true, align: 'center' });
-    s.rule();
-    s.row(pick(order, 'orderNo', 'order_no') || '—',
-          clock(pick(order, 'sentAt', 'sent_at', 'createdAt', 'created_at') || Date.now()),
-          { size: big + 6, bold: true });
-    // วันที่ของออเดอร์ (ไม่ใช่วันพิมพ์) — เลขคิววนใหม่ทุกวัน เก็บสลิปไว้ค้นย้อนหลังต้องรู้ว่าวันไหน
-    s.line('วันที่ ' + new Date(pick(order, 'sentAt', 'sent_at', 'createdAt', 'created_at') || Date.now())
-        .toLocaleDateString('th-TH', { dateStyle: 'medium' }), { size: 20 });
-    const dining = pick(order, 'diningOption', 'dining_option');
+    const sent = pick(order, 'sentAt', 'sent_at', 'createdAt', 'created_at') || Date.now();
     const kiosk = pick(order, 'kioskId', 'kiosk_id');
-    // กลับบ้านเป็นแถบดำ — ครัวต้องเห็นก่อนจัดจาน
-    if (dining === 'TAKE_AWAY') s.banner('กลับบ้าน', { size: big });
-    s.line([dining === 'TAKE_AWAY' ? null : 'ทานที่ร้าน', kiosk].filter(Boolean).join(' · '), { size: 20 });
+
+    shopHead(s, { branch, settings });      // ใบครัวไม่พิมพ์โลโก้ — ประหยัดกระดาษ
+    s.wrap('ใบครัว · ' + (stationLabel || station), { size: big + 4, bold: true, align: 'center', lh: 1.35 });
+    const takeAway = pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY';
+    const where = [takeAway ? null : 'ทานที่ร้าน', kiosk].filter(Boolean).join(' · ');
+    if (where) s.line(where, { size: 20, align: 'center' });
+    // กลับบ้านมีกรอบ — ครัวต้องเห็นก่อนจัดจาน
+    if (takeAway) s.boxed('กลับบ้าน', { size: big + 4 });
     // โต๊ะ: บิลเปิดโต๊ะพิมพ์ "โต๊ะ A3 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขโต๊ะ/ป้าย พิมพ์ "ส่งที่ 12"
     const table = pick(order, 'tableLabel', 'table_label');
     const openTable = pick(order, 'serviceMode', 'service_mode') === 'OPEN_TABLE';
     if (table || openTable) {
         const txt = openTable ? `โต๊ะ ${table || '—'} · รอบ ${roundNo || 1}` : `ส่งที่ ${table}`;
-        s.line(txt, { size: big, bold: true });
+        s.line(txt, { size: big + 4, bold: true, align: 'center' });
     }
-    s.rule({ dashed: true });
+    s.rule();
+    queueNumber(s, pick(order, 'orderNo', 'order_no') || '—', 88);
 
     for (const it of items) {
-        s.wrap(`${it.qty} × ${pick(it, 'nameSnapshot', 'name_snapshot')}`,
-               { size: big, bold: true, hang: `${it.qty} × `, lh: 1.35 });
-        const serve = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' }[pick(it, 'serveType', 'serve_type')];
-        if (serve) s.line('   แบบ: ' + serve, { size: 21 });
+        const qty = `${it.qty}× `;
+        s.wrap(qty + pick(it, 'nameSnapshot', 'name_snapshot'), { size: big, bold: true, hang: qty, lh: 1.35 });
+        const serve = SERVE[pick(it, 'serveType', 'serve_type')];
+        if (serve) s.line('แบบ: ' + serve, { size: 21 });
         for (const m of it.mods || []) s.wrap('• ' + m.label, { size: 21, indent: 24, hang: '• ' });  // เต็มคำเสมอ
         s.gap(6);
     }
@@ -349,6 +381,8 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
     s.rule();
     const count = items.reduce((n, it) => n + (Number(it.qty) || 0), 0);
     s.row(`รวม ${count} รายการ`, 'พิมพ์ ' + clock(Date.now()), { size: 18 });
+    // วันที่ของออเดอร์ (ไม่ใช่วันพิมพ์) — เลขคิววนใหม่ทุกวัน เก็บสลิปไว้ค้นย้อนหลังต้องรู้ว่าวันไหน
+    dateRow(s, sent, 20);
     const { canvas, height } = s.render();
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
 }
@@ -362,49 +396,34 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
     const s = createSheet(W);
     const base = narrow ? 21 : 23;
 
-    s.image(logo);
-    s.wrap(branch.name_th, { size: narrow ? 26 : 30, bold: true, align: 'center' });
-    if (branch.address && !narrow) s.wrap(branch.address, { size: 18, align: 'center', lh: 1.3 });
-    const phone = String((settings && settings.shopPhone) || '').trim();
-    if (phone) s.line('โทร ' + phone, { size: 17, align: 'center' });
+    shopHead(s, { branch, settings, logo, withName: true });
     if (branch.tax_id) s.line('เลขประจำตัวผู้เสียภาษี ' + branch.tax_id, { size: 17, align: 'center' });
-    s.gap(6);
     // ร้านจด VAT = ใบกำกับภาษีอย่างย่อ: เลขที่ต้องไม่ซ้ำ (เลขคิววนใหม่ทุกวัน จึงใช้รหัสบิล)
     const vat = !!branch.vat_registered;
-    s.wrap(vat ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : 'ใบเสร็จรับเงิน', { size: base, align: 'center' });
+    s.wrap(vat ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : 'ใบเสร็จรับเงิน',
+           { size: base + 4, bold: true, align: 'center', lh: 1.35 });
+    s.line(diningText(order), { size: base, align: 'center' });
     s.rule();
     const queueNo = pick(order, 'orderNo', 'order_no') || '—';
     // ใบเสร็จจากคีออสก์: ลูกค้าไม่มีใบรับออเดอร์แยก — เลขคิวต้องเด่นที่สุดในใบ
-    if (queueBlock) {
-        s.line('หมายเลขคิว', { size: narrow ? 19 : 21, align: 'center' });
-        s.line(queueNo, { size: narrow ? 80 : 104, bold: true, align: 'center', lh: 1.15 });
-        s.rule({ dashed: true });
-    }
+    if (queueBlock) queueNumber(s, queueNo, narrow ? 80 : 104);
     if (vat) {
         s.wrap('เลขที่ ' + (order.id || queueNo), { size: narrow ? 17 : 19 });
         s.row('คิว', queueNo, { size: base });
-    } else {
+    } else if (!queueBlock) {
         s.row('เลขที่', queueNo, { size: base });
     }
-    s.row('วันที่', dateTime(pick(order, 'paidAt', 'paid_at', 'createdAt', 'created_at')), { size: base });
     if (cashier) s.row('พนักงาน', cashier, { size: base });
-    s.row('รับที่', pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY'
-                    ? 'กลับบ้าน' : 'ทานที่ร้าน', { size: base });
-    s.rule({ dashed: true });
+    s.rule();
 
     for (const it of items) {
-        const serve = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' }[pick(it, 'serveType', 'serve_type')];
+        const serve = SERVE[pick(it, 'serveType', 'serve_type')];
         const name = pick(it, 'nameSnapshot', 'name_snapshot') + (serve ? ` (${serve})` : '');
-        if (narrow) {
-            // 58 มม. มีที่ราว 22 ตัวอักษร — ชื่อต้องได้บรรทัดของตัวเอง
-            s.wrap(name, { size: base });
-            s.row(`  ${it.qty} × ${money(it.unit_price)}`, money(it.qty * it.unit_price), { size: base });
-        } else {
-            s.wrap(`${name}  ×${it.qty}`, { size: base, right: money(it.qty * it.unit_price) });
-        }
+        const qty = `${it.qty}× `;
+        s.wrap(qty + name, { size: base, hang: qty, right: money(it.qty * it.unit_price), lh: 1.35 });
         // ใบเสร็จใช้ตัวย่อได้ ต่างจากสลิปครัว
         const mods = (it.mods || []).map((m) => pick(m, 'shortLabel', 'short_label', 'label')).filter(Boolean);
-        if (mods.length) s.wrap(mods.join(' · '), { size: narrow ? 17 : 18, indent: 16 });
+        if (mods.length) s.wrap(mods.join(' · '), { size: narrow ? 17 : 18, indent: 30 });
     }
 
     s.rule();
@@ -430,7 +449,9 @@ function receipt({ order, items, payment, branch, width = '80mm', cashier, dots,
         }
         if (payment.ref) s.wrap('อ้างอิง ' + payment.ref, { size: 17 });
     }
-    s.rule({ dashed: true });
+    s.rule();
+    dateRow(s, pick(order, 'paidAt', 'paid_at', 'createdAt', 'created_at'), base);
+    s.gap(6);
     s.line('ขอบคุณที่ใช้บริการ', { size: base, align: 'center' });
     if (queueBlock) {
         const tbl = pick(order, 'tableLabel', 'table_label');
@@ -469,7 +490,7 @@ function visitSlip({ shop, tableLabel, orderNo, openedAt, guests, url, width = '
     s.line(allowOrdering ? 'สแกนเพื่อสั่งเพิ่มและดูบิล' : 'สแกนเพื่อดูบิลและเรียกเก็บเงิน',
            { size: narrow ? 20 : 22, bold: true, align: 'center' });
     s.line('ชำระเงิน: ยื่นใบนี้ที่แคชเชียร์', { size: narrow ? 20 : 22, align: 'center' });
-    s.rule({ dashed: true });
+    s.rule();
     s.wrap('ใบนี้ใช้ได้เฉพาะการมาครั้งนี้ · ปิดบิลแล้วใช้ไม่ได้', { size: narrow ? 16 : 18, align: 'center' });
     const { canvas, height } = s.render();
     return { bitmap: toBits(canvas, W, height), width: W, height, canvas };
@@ -503,45 +524,37 @@ function kioskTicket({ order, items, branch, kind, width = '80mm', dots, setting
     const s = createSheet(W);
     const title = 30, base = 25, small = 21;
     const table = pick(order, 'tableLabel', 'table_label');
-    const dining = pick(order, 'diningOption', 'dining_option') === 'TAKE_AWAY' ? 'กลับบ้าน' : 'ทานที่ร้าน';
+    const dining = diningText(order);
 
-    // โลโก้บอกชื่อร้านอยู่แล้ว — พิมพ์ชื่อเป็นตัวหนังสือเฉพาะตอนไม่มีโลโก้
-    if (logo) s.image(logo, { ratio: 0.34 });
-    else s.wrap((branch && branch.name_th) || '', { size: title + 2, bold: true, align: 'center', lh: 1.3 });
-    s.gap(4);
+    shopHead(s, { branch, settings, logo });
     s.wrap('ใบรับออเดอร์ · ' + dining, { size: title, bold: true, align: 'center', lh: 1.35 });
     if (copy) s.line('(สำเนา)', { size: small, bold: true, align: 'center' });
     if (table) s.line('ส่งที่โต๊ะ ' + table, { size: base, bold: true, align: 'center' });
-    s.rule({ dashed: true });
-    s.line('หมายเลขคิว', { size: small, align: 'center' });
-    s.line(pick(order, 'orderNo', 'order_no') || '—', { size: 104, bold: true, align: 'center', lh: 1.15 });
-    s.rule({ dashed: true });
+    s.rule();
+    queueNumber(s, pick(order, 'orderNo', 'order_no') || '—');
 
     for (const it of items) {
         const qty = `${it.qty}× `;
         s.wrap(qty + (pick(it, 'nameSnapshot', 'name_snapshot') || ''),
                { size: base, hang: qty, right: shortMoney(it.qty * pick(it, 'unitPrice', 'unit_price')), lh: 1.35 });
-        const serve = { HOT: 'ร้อน', ICED: 'เย็น', FRAPPE: 'ปั่น' }[pick(it, 'serveType', 'serve_type')];
+        const serve = SERVE[pick(it, 'serveType', 'serve_type')];
         const mods = [serve, ...(it.mods || []).map((m) => m.label)].filter(Boolean);
         if (mods.length) s.wrap(mods.join(' · '), { size: 20, indent: 30, lh: 1.35 });
         s.gap(2);
     }
-    s.rule({ dashed: true });
+    s.rule();
     s.row('รวม', '฿' + shortMoney(order.total), { size: base + 8, bold: true, lh: 1.4 });
     if (kind === 'PAID') {
         s.wrap(paidText(payment), { size: small });
     } else {
         const [head, sub] = TICKET_UNPAID[kind] || TICKET_UNPAID.CASH;
         s.gap(4);
-        s.banner(head, { size: 23 });
+        s.boxed(head, { size: 23 });
         s.wrap(sub, { size: small, align: 'center' });
     }
-    s.rule({ dashed: true });
+    s.rule();
 
-    const at = new Date(pick(order, 'createdAt', 'created_at') || Date.now());
-    s.row(at.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }),
-          at.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.',
-          { size: small });
+    dateRow(s, pick(order, 'createdAt', 'created_at'), small);
     if (kind === 'PAID') {
         s.gap(6);
         s.wrap(table ? 'นั่งรอได้เลย พนักงานจะนำอาหารไปเสิร์ฟ' : 'รอเรียกหมายเลขที่จอ แล้วรับที่เคาน์เตอร์',
@@ -593,14 +606,14 @@ function testPage({ name, conn, width = '80mm', dots }) {
     s.row('กระดาษ', width === '58mm' ? '58 มม.' : '80 มม.', { size: base });
     s.row('ความละเอียด', `${dpi} dpi · ${W} จุด`, { size: base });
     s.row('ต่อแบบ', conn || '—', { size: base });
-    s.rule({ dashed: true });
+    s.rule();
     s.wrap('ดูกรอบสี่เหลี่ยมรอบใบนี้', { size: base, bold: true });
     s.wrap('ถูก: เห็นเส้นกรอบครบทั้งซ้ายและขวา ห่างขอบกระดาษไม่เกิน 4 มม.', { size: base - 2, hang: 'ถูก: ' });
     s.wrap('ผิด: เส้นกรอบด้านขวาขาดหาย = ตั้งกว้างเกิน เลือกความละเอียด 180 dpi (หรือกระดาษ 58 มม.)',
            { size: base - 2, hang: 'ผิด: ' });
     s.wrap('ผิด: นอกกรอบเหลือที่ว่างเกิน 4 มม. = ตั้งแคบไป เลือก 203 dpi (หรือกระดาษ 80 มม.)',
            { size: base - 2, hang: 'ผิด: ' });
-    s.rule({ dashed: true });
+    s.rule();
     s.wrap('ภาษาไทยต้องอ่านออก สระและวรรณยุกต์ไม่หลุด: น้ำแข็ง ผู้ใหญ่ กิ่งก้าน ฤๅษี', { size: base - 2 });
     s.line('0123456789 ฿1,234.50', { size: base, bold: true });
     s.line(dateTime(Date.now()), { size: 16, align: 'center' });

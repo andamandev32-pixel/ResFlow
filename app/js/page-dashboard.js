@@ -181,7 +181,9 @@ const DashPage = {
 
         /* ── รอบการขาย ── */
         const shift = CFStore.openShift();
-        if (!shift) {
+        if (!CFStore.hasMenu()) {
+            add('danger', 'link', 'ยังไม่มีเมนู', 'เชื่อมต่อส่วนกลางด้านล่างก่อน แล้วค่อยเปิดรอบ', '');
+        } else if (!shift) {
             add('danger', 'lock', 'ยังไม่เปิดรอบการขาย', 'คีออสก์ยังไม่รับออเดอร์ · นับเงินทอนในลิ้นชักแล้วเปิดรอบ',
                 canShift ? go('ไปเปิดรอบ', 'closing.html') : '');
         } else {
@@ -330,7 +332,7 @@ const DashPage = {
         const SELL = ['ADMIN', 'MANAGER', 'CASHIER'];
         document.getElementById('quick').innerHTML = [
             ['pos', 'monitor', 'ขายหน้าร้าน', 'คีย์ออเดอร์ให้ลูกค้า', 0, SELL],
-            ['cashier', 'banknote', 'รายการออเดอร์', pay ? 'เงินสด · ตรวจสลิป' : 'ไม่มีรายการค้าง', pay, SELL],
+            ['cashier', 'banknote', 'รับเงิน', pay ? 'เงินสด · ตรวจสลิป' : 'ไม่มีรายการค้าง', pay, SELL],
             ['kds', 'chef-hat', 'จอครัว', cook ? `กำลังทำ ${cook} ใบ` : 'ไม่มีออเดอร์ในครัว', cook, ['ADMIN', 'MANAGER', 'KITCHEN']],
             ['orders', 'receipt', 'ออเดอร์', 'ค้นหา ยกเลิก พิมพ์ซ้ำ', 0, null],
         ].filter(([key, , , , , roles]) => shown.includes(key) && (!roles || roles.includes(role)))
@@ -397,6 +399,10 @@ const DashPage = {
        เชื่อมต่อส่วนกลาง (HQ · P6) — ผู้จัดการเห็นสถานะซิงก์ และจับคู่ด้วยรหัสจากหน้า HQ
        token ประจำสาขาอยู่ฝั่งเซิร์ฟเวอร์เท่านั้น หน้านี้ไม่เคยเห็น
        ══════════════════════════════════════════════════════ */
+    /** ฟอร์มตั้งค่า: บนหน้าภาพรวมเปิดเป็น drawer · settings.html แทน panel/done ให้แสดงในแท็บ (rf-page-settings.js) */
+    panel(spec) { Drawer.open(spec); },
+    done() { Drawer.close(); },
+
     async openHqLink() {
         if (CFStore.mode !== 'api') { showToast('การเชื่อมส่วนกลางใช้ได้เมื่อเปิดผ่านเครื่องแม่ข่ายของสาขา', 'info'); return; }
         let s;
@@ -405,23 +411,21 @@ const DashPage = {
         const e = CFApp.esc;
         const ago = (t) => (t ? new Date(t).toLocaleString('th-TH') : 'ยังไม่เคย');
         const status = s.paired
-            ? `<div class="ds-note" style="margin-bottom:12px">
-                   <b>เชื่อมกับส่วนกลางแล้ว</b> · รหัสสาขา <b>${e(s.branchCode || '')}</b><br>
-                   ส่วนกลาง: ${e(s.hqUrl || '')}<br>
-                   ส่งข้อมูลล่าสุด: ${e(ago(s.lastPushAt))} · รับเมนูกลางล่าสุด: ${e(ago(s.lastPullAt))}<br>
-                   ค้างส่ง ${CFApp.int(s.pending)} แถว${s.lastError ? `<br><span style="color:#B42318">ปัญหาล่าสุด: ${e(s.lastError)}</span>` : ''}
-               </div>`
-            : '<div class="ds-note" style="margin-bottom:12px">ยังไม่ได้เชื่อมกับส่วนกลาง — ขอรหัสจับคู่จากผู้ดูแลส่วนกลาง (หน้า HQ › สาขา)</div>';
-        Drawer.open({
-            title: 'เชื่อมต่อส่วนกลาง (HQ)', width: '500px',
-            contentHtml: status + `
-                <div class="ds-section-label">${s.paired ? 'จับคู่ใหม่' : 'จับคู่'}</div>
+            ? CFApp.row('เชื่อมกับส่วนกลางแล้ว', `ส่วนกลาง: ${e(s.hqUrl || '')}`, `รหัสสาขา <b>${e(s.branchCode || '')}</b>`) +
+              CFApp.row('ส่งข้อมูลล่าสุด', `ค้างส่ง ${CFApp.int(s.pending)} แถว`, e(ago(s.lastPushAt))) +
+              CFApp.row('รับเมนูกลางล่าสุด', '', e(ago(s.lastPullAt))) +
+              (s.lastError ? CFApp.row('ปัญหาล่าสุด', `<span style="color:#B42318">${e(s.lastError)}</span>`, '') : '')
+            : CFApp.row('ยังไม่ได้เชื่อมกับส่วนกลาง', 'ขอรหัสจับคู่จากผู้ดูแลส่วนกลาง (หน้า HQ › สาขา)', '');
+        this.panel({
+            title: 'เชื่อมต่อส่วนกลาง (HQ)', width: '500px', tab: 'hq',
+            contentHtml: CFApp.card('สถานะการเชื่อมต่อ', status, { flush: true }) +
+                CFApp.card(s.paired ? 'จับคู่ใหม่' : 'จับคู่', `
                 <div class="sip-field"><label class="sip-label" for="hqUrl">ที่อยู่ส่วนกลาง</label>
                     <input class="sip-input" id="hqUrl" value="${e(s.hqUrl || '')}" placeholder="https://hq.example.com"></div>
                 <div class="sip-field"><label class="sip-label" for="hqCode">รหัสจับคู่ 8 ตัว</label>
                     <input class="sip-input" id="hqCode" maxlength="8" autocomplete="off"
-                           oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"></div>
-                <div class="ds-note">การขายในร้านไม่ต้องพึ่งส่วนกลาง — เน็ตหลุดข้อมูลจะกองไว้แล้วส่งตามเอง</div>`,
+                           oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"></div>`,
+                    { hint: 'การขายในร้านไม่ต้องพึ่งส่วนกลาง — เน็ตหลุดข้อมูลจะกองไว้แล้วส่งตามเอง' }),
             footerHtml: `${s.paired ? '<button class="btn btn-ghost" onclick="DashPage.hqResync()">ส่งข้อมูลทั้งหมดใหม่</button>' : ''}
                 <button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
                 <button class="btn btn-primary" onclick="DashPage.hqPair()"><i data-lucide="link" class="icon-sm"></i> จับคู่</button>`,
@@ -433,7 +437,7 @@ const DashPage = {
             const r = await CFApi.post('/api/sync/pair', {
                 url: document.getElementById('hqUrl').value, code: document.getElementById('hqCode').value });
             showToast(`เชื่อมเป็นสาขา ${r.branchCode} แล้ว · กำลังส่งข้อมูล ${CFApp.int(r.queued)} แถวขึ้นส่วนกลาง`, 'success', 5000);
-            Drawer.close();
+            this.done();
         } catch (err) { showToast(err.message || 'จับคู่ไม่สำเร็จ', 'error', 6000); }
     },
     async hqResync() {
@@ -444,7 +448,7 @@ const DashPage = {
             confirmText: 'ส่งใหม่', danger: false,
         });
         if (!go) return;
-        try { const r = await CFApi.post('/api/sync/resync', {}); showToast(`ใส่คิวส่ง ${CFApp.int(r.queued)} แถวแล้ว`, 'success'); Drawer.close(); }
+        try { const r = await CFApi.post('/api/sync/resync', {}); showToast(`ใส่คิวส่ง ${CFApp.int(r.queued)} แถวแล้ว`, 'success'); this.done(); }
         catch (err) { showToast(err.message || 'ไม่สำเร็จ', 'error'); }
     },
 
@@ -489,20 +493,16 @@ const DashPage = {
             </tr>`;
         }).join('');
 
-        Drawer.open({
+        this.panel({
             title: 'อุปกรณ์ในเครือข่าย',
             width: '780px',
-            contentHtml: `
-                <div class="sip-banner sip-banner-info" style="margin-bottom:12px">
-                    <i data-lucide="info" class="icon-sm"></i>
-                    อุปกรณ์ส่งสัญญาณทุก 10–30 วินาที · ไม่ได้ยินเกิน 60 วินาทีถือว่าออฟไลน์
-                </div>
+            contentHtml: CFApp.card('อุปกรณ์ในเครือข่าย', `
                 <div class="table-responsive">
                     <table class="data-table compact">
                         <thead><tr><th>อุปกรณ์</th><th>สถานี</th><th>ล่าสุด</th><th>สถานะ</th><th></th></tr></thead>
                         <tbody>${rows}</tbody>
                     </table>
-                </div>`,
+                </div>`, { flush: true, hint: 'อุปกรณ์ส่งสัญญาณทุก 10–30 วินาที · ไม่ได้ยินเกิน 60 วินาทีถือว่าออฟไลน์' }),
             footerHtml: '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>',
             onOpen: () => refreshIcons(),
         });
@@ -558,249 +558,6 @@ const DashPage = {
         }
     },
 
-    /* ══════════════════════════════════════════════════════
-       DRAWER — ตั้งค่าเครื่องคีออสก์
-       ══════════════════════════════════════════════════════ */
-    openKioskSettings() {
-        this._kd = Object.assign({}, CF_KIOSK_DEFAULTS, CFStore.settings());
-        this._kd0 = Object.assign({}, this._kd);     // ค่าตอนเปิด — ใช้หาว่าผู้ใช้เปลี่ยนอะไรจริง
-        Drawer.open({
-            title: 'ตั้งค่าเครื่องคีออสก์',
-            width: CFApp.DRAWER_W,
-            contentHtml: this.kioskSettingsHtml(),
-            footerHtml: `
-                <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
-                <button class="btn btn-primary" onclick="DashPage.saveKioskSettings()">
-                    <i data-lucide="save" class="icon-sm"></i> บันทึก
-                </button>`,
-            onOpen: () => {
-                refreshIcons(); CFApp.applyRoleGate();
-                // ช่องของคีย์ที่ส่วนกลางล็อก — ปิดไว้ให้เห็นค่าแต่แก้ไม่ได้
-                this.lockedKeys().forEach((k) => {
-                    ['kn-', 'kt-', 'ks-'].forEach((pre) => {
-                        const el = document.getElementById(pre + k);
-                        if (!el) return;
-                        if (el.matches('input,select,textarea')) { el.disabled = true; el.title = 'ส่วนกลางล็อกไว้'; }
-                        else el.querySelectorAll('button').forEach((b) => { b.disabled = true; b.title = 'ส่วนกลางล็อกไว้'; });
-                    });
-                    const url = k === 'publicBaseUrl' && document.getElementById('kBaseUrl');
-                    if (url) { url.disabled = true; url.title = 'ส่วนกลางล็อกไว้'; }
-                });
-            },
-        });
-    },
-
-    /** คีย์ที่ส่วนกลางล็อกไว้ (มีเฉพาะโหมด api — โหมดเดโมไม่มี HQ) */
-    lockedKeys() {
-        const meta = (CFStore.db && CFStore.db.settingsMeta) || {};
-        return Object.keys(meta).filter((k) => meta[k] && meta[k].locked);
-    },
-
-    /**
-     * จัดแบบ cafeflow (21/10/2569) — การ์ดแบบหน้าตั้งค่ามือถือ: ชื่อ + คำอธิบายสั้นซ้าย · ปุ่มกล่องขวา · เวลาเป็นแถวเล็ก 2 คอลัมน์
-     * id เหมือนเดิมทุกตัว (save อ่านจาก kn-/kt-/ks-) · พร้อมเพย์ย้ายไป "ข้อมูลร้าน" แล้ว
-     */
-    kioskSettingsHtml() {
-        const d = this._kd;
-        const e = CFApp.esc;
-        const locked = this.lockedKeys().filter((k) => /^kiosk|^qrTimeout|^slipMode|^tableTag|^tableQr|^allowTableQr|^autoPrintVisitQr|^publicBaseUrl|^pay|^staticQr|^voice|^defaultLang/.test(k));
-        const lockNote = locked.length ? `
-            <div class="ds-note" style="margin-bottom:12px;display:flex;gap:8px;align-items:flex-start">
-                <i data-lucide="lock" class="icon-sm"></i>
-                <span>ส่วนกลางล็อกค่าเหล่านี้ไว้ แก้ที่สาขาไม่ได้: ${locked.map((k) =>
-                    e((RFSettings.DEFS[k] || {}).label || k)).join(' · ')}</span>
-            </div>` : '';
-        const row = (title, desc, ctl, stack) => `
-            <div class="cf-set-row ${stack ? 'is-stack' : ''}">
-                <div class="cf-set-text"><div class="cf-set-title">${title}</div>${desc ? `<div class="cf-set-desc">${desc}</div>` : ''}</div>
-                <div class="cf-set-ctl">${ctl}</div>
-            </div>`;
-        const tg = (key, title, desc) => row(title, desc, `
-            <div class="cf-boxsel" id="kt-${key}" role="group" aria-label="${e(title)}">
-                <button type="button" class="ds-seg ${d[key] !== false ? 'active' : ''}" onclick="DashPage.kSet('${key}', true)">เปิด</button>
-                <button type="button" class="ds-seg ${d[key] === false ? 'active' : ''}" onclick="DashPage.kSet('${key}', false)">ปิด</button>
-            </div>`);
-        const num = (key, title) => `
-            <label class="cf-set-row cf-set-num">
-                <span class="cf-set-title">${title}</span>
-                <span class="cf-sec"><input class="sip-input" id="kn-${key}" type="number" min="${key === 'voiceVolume' ? 0 : 5}" step="${key === 'voiceVolume' ? 5 : 5}" value="${d[key]}"> ${key === 'voiceVolume' ? '%' : 'วิ'}</span>
-            </label>`;
-        const seg = (id, items) => `<div class="cf-boxsel" id="${id}">${items.join('')}</div>`;
-        const oneOf = (key, title, desc, opts) => row(title, desc, seg('ks-' + key, opts.map(([v, l]) =>
-            `<button type="button" class="ds-seg ${d[key] === v ? 'active' : ''}" data-v="${v}" onclick="DashPage.kSeg('${key}','${v}')">${l}</button>`)));
-        const card = (head, body, sub) => `<div class="cf-set-card"><div class="cf-set-head">${head}${sub ? `<small>${sub}</small>` : ''}</div>${body}</div>`;
-
-        return lockNote +
-            card('จอ',
-                row('แนวการติดตั้ง', 'ส่วนใหญ่ติดแนวตั้ง · แนวนอนเหมาะกับจอบนเคาน์เตอร์', seg('kOri', [
-                    `<button type="button" class="ds-seg ${d.kioskOrientation !== 'LANDSCAPE' ? 'active' : ''}" onclick="DashPage.kOri('PORTRAIT')">แนวตั้ง 9:16</button>`,
-                    `<button type="button" class="ds-seg ${d.kioskOrientation === 'LANDSCAPE' ? 'active' : ''}" onclick="DashPage.kOri('LANDSCAPE')">แนวนอน 16:9</button>`])) +
-                row('ขนาดจอ', 'จอเล็กตัวอักษรใหญ่ขึ้น ให้กดและอ่านสบายจากระยะยืน (Full HD ทุกขนาด)', seg('kSize',
-                    CF_KIOSK_SIZES.map((z) => `<button type="button" class="ds-seg ${Math.abs((d.kioskScale || 1) - z.scale) < 0.02 ? 'active' : ''}"
-                        onclick="DashPage.kScale(${z.scale})">${z.in}</button>`))) +
-                tg('kioskFrame', 'กรอบจำลองบนจอคอมพิวเตอร์', 'ปิดเมื่อใช้กับจอคีออสก์จริงที่หมุนแนวตั้งแล้ว')) +
-
-            card('ลูกค้า',
-                row('รูปแบบการรับสินค้า', 'เลือกแบบเดียว = คีออสก์ข้ามหน้าคำถาม ไปที่เมนูเลย', seg('kDine',
-                    CF_DINING_MODES.map((m) => `<button type="button" class="ds-seg ${CF_DINING_MODE(d) === m.v ? 'active' : ''}"
-                        onclick="DashPage.kDine('${m.v}')">${m.label}</button>`))) +
-                row('ถามว่านั่งที่ไหน (ทานที่ร้าน)', 'จ่ายก่อนแล้วนั่งรอ: กรอกเลขโต๊ะ/ป้ายก่อนชำระ เลขขึ้นบนสลิปครัวและจอครัว', seg('kTag',
-                    this.TAG_MODES.map((m) => `<button type="button" class="ds-seg ${(d.tableTagMode || 'OFF') === m.v ? 'active' : ''}"
-                        onclick="DashPage.kTag('${m.v}')">${m.label}</button>`))) +
-                tg('kioskUpsell', 'แนะนำเมนูเพิ่มก่อนชำระเงิน', 'ขึ้นครั้งเดียวต่อออเดอร์') +
-                tg('kioskImages', 'แสดงรูปภาพสินค้า')) +
-
-            card('ภาษาและเสียง',
-                oneOf('defaultLang', 'ภาษาเริ่มต้นบนจอลูกค้า', 'ลูกค้ากดปุ่ม English / ภาษาไทย ที่มุมจอเปลี่ยนเองได้ · กลับเป็นค่านี้เมื่อเริ่มลูกค้าคนใหม่', [['th', 'ไทย'], ['en', 'English']]) +
-                tg('voiceEnabled', 'เสียงบอกขั้นตอน', 'บทพูดและชื่อไฟล์เสียงอยู่ใน docs/VOICE_SCRIPT.md') +
-                tg('voiceFollowLang', 'เสียงพูดตามภาษาที่ลูกค้าเลือก', 'ปิด = พูดภาษาเริ่มต้นเสมอ') +
-                tg('voiceTts', 'ยังไม่มีไฟล์เสียง: ใช้เสียงสังเคราะห์ของเครื่อง') +
-                tg('voiceInterrupt', 'กันเสียงซ้อน', 'เสียงใหม่ตัดเสียงเก่าทันที · ปิด = รอเสียงเก่าจบก่อน') +
-                oneOf('voiceCallLangs', 'ภาษาเรียกคิวบนจอแสดงคิว', '', [['TH', 'ไทย'], ['TH_EN', 'ไทย + อังกฤษ'], ['EN', 'English']]) +
-                `<div class="cf-set-grid">${num('voiceVolume', 'ระดับเสียง')}</div>`) +
-
-            card('ใบ QR ของลูกค้า (โหมดเปิดโต๊ะ)',
-                tg('autoPrintVisitQr', 'พิมพ์ใบ QR ให้ลูกค้าเองตอนเปิดโต๊ะ', 'ใบละการเข้าร้านหนึ่งครั้ง ลูกค้าสแกนดูบิล/เรียกเก็บเงิน และยื่นที่แคชเชียร์เพื่อปิดบิล') +
-                tg('allowTableQr', 'ให้ลูกค้าสั่งเพิ่มผ่านใบ QR', 'ปิดไว้ = ใบ QR ใช้ดูบิลและเรียกเก็บเงินอย่างเดียว') +
-                tg('tableQrViaCloud', 'ใบ QR เปิดผ่านคลาวด์ส่วนกลาง', 'มือถือไม่ต้องต่อ Wi-Fi ร้าน · ต้องเชื่อมต่อส่วนกลางก่อน · เน็ตร้านหลุดแล้วลูกค้าที่ไม่ได้ต่อ Wi-Fi ร้านจะเปิดไม่ได้ชั่วคราว') +
-                row('ที่อยู่สำหรับลิงก์ใน QR (ถ้ามี)', 'มือถือลูกค้าต้องเข้าถึงเครื่องแม่ข่ายของร้านได้ · เว้นว่าง = ใช้ที่อยู่ของเครื่องที่เปิดโต๊ะ',
-                    `<input class="sip-input" id="kBaseUrl" placeholder="เช่น http://suki-pos.local:8080" value="${e(d.publicBaseUrl || '')}"
-                        oninput="DashPage._kd.publicBaseUrl=this.value.trim()">`, true)) +
-
-            card('ช่องทางชำระเงิน',
-                tg('payBeamQr', 'QR พร้อมเพย์ผ่าน Beam', 'ระบบยืนยันเอง ไม่ต้องตรวจสลิป · ต้องตั้งบัญชี Beam ใน .env ของเครื่องแม่ข่าย — ดู docs/PAYMENTS-BEAM.md') +
-                tg('payBoltCard', 'บัตร / e-wallet ที่เครื่อง Beam Bolt', 'ผูกเครื่อง Bolt กับคีออสก์/เคาน์เตอร์ที่หน้าอุปกรณ์') +
-                tg('payStaticQr', 'QR พร้อมเพย์ของร้าน + ตรวจสลิป') +
-                tg('staticQrOnlyWhenOffline', 'ใช้ QR ของร้านเฉพาะตอน Beam ใช้ไม่ได้', 'เช่นเน็ตหลุด') +
-                tg('payCash', 'เงินสดที่เคาน์เตอร์') +
-                row('ตรวจสลิปด้วยกล้องคีออสก์', '"ผ่านแล้วส่งครัวเลย" ใช้เมื่อมั่นใจความแม่นแล้ว — สลิปที่ไม่ผ่านกฎยังส่งให้แคชเชียร์ตรวจเสมอ', seg('kSlip',
-                    CF_SLIP_MODES.map((m) => `<button type="button" class="ds-seg ${CF_SLIP_MODE(d) === m.v ? 'active' : ''}"
-                        onclick="DashPage.kSlip('${m.v}')">${m.label}</button>`))) +
-                row('QR รับเงิน', 'พร้อมเพย์ของร้าน ตั้งที่ข้อมูลร้าน',
-                    `<button type="button" class="btn btn-outline btn-sm"
-                        onclick="Drawer.close();setTimeout(()=>DashPage.openShop(),200)">ไปที่ข้อมูลร้าน <i data-lucide="chevron-right" class="icon-sm"></i></button>`)) +
-
-            card('เวลาแต่ละหน้า',
-                `<div class="cf-set-grid">
-                    ${num('kioskIdleSec', 'กลับหน้าแรกเมื่อไม่มีคนใช้')}
-                    ${num('kioskDoneSec', 'ปิดหน้าสรุปออเดอร์')}
-                    ${num('qrTimeoutSec', 'สแกน QR จ่ายเงิน')}
-                    ${num('kioskOfflineWaitSec', 'เน็ตหลุดตอนกดชำระ: รอส่งนานสุด')}
-                </div>`, 'ไม่มีใครแตะจอจนหมดเวลา → กลับหน้าแรก') +
-
-            `<div class="ds-note">บันทึกแล้วคีออสก์ที่เปิดอยู่ปรับตามเองในไม่กี่วินาที ไม่ต้องรีเฟรช</div>`;
-    },
-
-    /** เปิด/ปิด — กล่องสองใบ */
-    kSet(key, on) {
-        this._kd[key] = on;
-        document.querySelectorAll('#kt-' + key + ' .ds-seg').forEach((b, i) => b.classList.toggle('active', (i === 0) === on));
-    },
-
-    kSeg(key, v) {
-        this._kd[key] = v;
-        document.querySelectorAll('#ks-' + key + ' .ds-seg').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
-    },
-    kOri(v) {
-        this._kd.kioskOrientation = v;
-        document.querySelectorAll('#kOri .ds-seg').forEach((b, i) => {
-            b.classList.toggle('active', ['PORTRAIT', 'LANDSCAPE'][i] === v);
-        });
-    },
-    kScale(v) {
-        this._kd.kioskScale = v;
-        document.querySelectorAll('#kSize .ds-seg').forEach((b, i) => {
-            b.classList.toggle('active', Math.abs(CF_KIOSK_SIZES[i].scale - v) < 0.02);
-        });
-    },
-    kSlip(v) {
-        this._kd.slipMode = v;
-        document.querySelectorAll('#kSlip .ds-seg').forEach((b, i) => {
-            b.classList.toggle('active', CF_SLIP_MODES[i].v === v);
-        });
-    },
-    TAG_MODES: [
-        { v: 'OFF',      label: 'ไม่ถาม (รับที่เคาน์เตอร์)' },
-        { v: 'TABLE_NO', label: 'เลขโต๊ะ' },
-        { v: 'TAG_NO',   label: 'เลขป้ายตั้งโต๊ะ' },
-    ],
-    kTag(v) {
-        this._kd.tableTagMode = v;
-        document.querySelectorAll('#kTag .ds-seg').forEach((b, i) => {
-            b.classList.toggle('active', this.TAG_MODES[i].v === v);
-        });
-    },
-
-    kDine(v) {
-        this._kd.kioskDiningMode = v;
-        delete this._kd.kioskDiningStep;    // คีย์รุ่นก่อน ปล่อยค้างไว้จะขัดกับค่าใหม่
-        document.querySelectorAll('#kDine .ds-seg').forEach((b, i) => {
-            b.classList.toggle('active', CF_DINING_MODES[i].v === v);
-        });
-    },
-
-    saveKioskSettings() {
-        const d = this._kd;
-        ['kioskIdleSec', 'kioskDoneSec', 'qrTimeoutSec', 'kioskOfflineWaitSec'].forEach((k) => {
-            const el = document.getElementById('kn-' + k);
-            if (el) { const n = parseInt(el.value, 10); if (!isNaN(n) && n > 0) d[k] = n; }
-        });
-        const vol = document.getElementById('kn-voiceVolume');
-        if (vol) { const n = parseInt(vol.value, 10); if (!isNaN(n)) d.voiceVolume = Math.max(0, Math.min(100, n)); }
-        // ฐานข้อมูลที่เปิดค้างมาจากรุ่นก่อนอาจมี kioskDiningStep อยู่ — ลบทิ้งทั้งสองที่
-        // ไม่งั้นค่าเก่ายังนั่งอยู่ในฐานข้อมูลและไปโผล่ในตัวแปลงค่าเวลาคีย์ใหม่หาย
-        d.kioskDiningMode = CF_DINING_MODE(d);
-        delete d.kioskDiningStep;
-
-        const pp = document.getElementById('kPromptpay');
-        if (pp) {
-            const v = pp.value.replace(/[^0-9]/g, '');
-            if (v && v.length !== 10 && v.length !== 13) {
-                showToast('พร้อมเพย์ต้องเป็นเบอร์โทร 10 หลัก หรือเลขผู้เสียภาษี 13 หลัก', 'error', 4000);
-                pp.focus();
-                return;
-            }
-            d.promptpayId = v;
-        }
-
-        if (CFStore.mode === 'api') {
-            // ส่งเฉพาะคีย์ของคีออสก์ ไม่เหวี่ยง settings ทั้งก้อนกลับไป
-            // ไม่งั้นค่าที่คนอื่นเพิ่งแก้จากอีกเครื่องจะถูกทับด้วยค่าเก่าที่เราโหลดมาตอนเปิด drawer
-            const keys = Object.keys(CF_KIOSK_DEFAULTS)
-                .concat(['kioskDiningMode', 'tableTagMode', 'qrTimeoutSec', 'promptpayId', 'slipMode',
-                         'autoPrintVisitQr', 'allowTableQr', 'publicBaseUrl', 'tableQrViaCloud',
-                         'payBeamQr', 'payBoltCard', 'payStaticQr', 'staticQrOnlyWhenOffline', 'payCash',
-                         'defaultLang', 'voiceEnabled', 'voiceVolume', 'voiceFollowLang', 'voiceTts',
-                         'voiceInterrupt', 'voiceCallLangs']);
-            const locked = new Set(this.lockedKeys());
-            const patch = {};
-            // ส่งเฉพาะคีย์ที่เปลี่ยนจริง — ถ้าส่งทั้งฟอร์ม ค่าที่ไม่ได้แตะจะถูกตรึงไว้ที่ชั้นสาขา
-            // แล้ววันที่ส่วนกลางเปลี่ยนค่าเริ่มต้น สาขานี้จะไม่ได้ค่าใหม่โดยไม่มีใครรู้ตัว
-            const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-            keys.forEach((k) => {
-                if (d[k] !== undefined && !locked.has(k) && !same(d[k], this._kd0[k])) patch[k] = d[k];
-            });
-            if (!Object.keys(patch).length) { Drawer.close(); showToast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
-            CFStore.cmd('patch', '/api/settings', patch)
-                .then(() => {
-                    Drawer.close();
-                    showToast('บันทึกการตั้งค่าคีออสก์แล้ว', 'success');
-                })
-                .catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000));
-            return;
-        }
-
-        CFStore.mutate((db) => {
-            Object.assign(db.settings, d);
-            delete db.settings.kioskDiningStep;
-        }, 'settings:kiosk');
-        Drawer.close();
-        showToast('บันทึกการตั้งค่าคีออสก์แล้ว', 'success');
-    },
-
-    /* ══════════════════════════════════════════════════════
-       DRAWER — ผู้ใช้และสิทธิ์ (§29)
-       ══════════════════════════════════════════════════════ */
     openUsers() {
         const e = CFApp.esc;
         const keys = [
@@ -823,7 +580,7 @@ const DashPage = {
                 ${keys.map(([k]) => `<td class="c">${mark(CF_PERMS[role][k])}</td>`).join('')}
             </tr>`).join('');
 
-        Drawer.open({
+        this.panel({
             title: 'ผู้ใช้และสิทธิ์',
             width: '720px',
             contentHtml: `
@@ -851,71 +608,6 @@ const DashPage = {
         });
     },
 
-    /* ══════════════════════════════════════════════════════
-       ตั้งค่าจอแสดงคิว — ใช้ร่วมทุกจอคิวของสาขา (ไม่ได้แยกต่อเครื่อง)
-       ══════════════════════════════════════════════════════ */
-    openDisplaySettings() {
-        const D = RFSettings.defaults();
-        const s = CFStore.settings();
-        const keys = ['displayTheme', 'displayHighlights', 'displayHighlightSec', 'displaySound', 'displayTicker'];
-        this._dd = {}; keys.forEach((k) => { this._dd[k] = s[k] !== undefined ? s[k] : D[k]; });
-        this._dd0 = Object.assign({}, this._dd);
-        const d = this._dd;
-        const e = CFApp.esc;
-        Drawer.open({
-            title: 'ตั้งค่าจอแสดงคิว',
-            width: CFApp.DRAWER_W,
-            contentHtml: CFApp.card('หน้าตา',
-                    CFApp.row('โทนสีจอ', 'พื้นเข้มอ่านง่ายจากไกล ไม่แสบตาในร้านไฟสลัว · พื้นสว่างเหมาะกับร้านที่สว่าง',
-                        CFApp.boxSel('dTheme', [['light', 'พื้นสว่าง'], ['dark', 'พื้นเข้ม']],
-                            d.displayTheme === 'dark' ? 'dark' : 'light', 'DashPage.dTheme($)')), { flush: true }) +
-                CFApp.card('เมนูแนะนำ',
-                    CFApp.row('แสดงเมนูแนะนำด้านขวาของจอ', 'ปิดแล้วคิวเต็มจอ เลขคิวใหญ่ขึ้น — เหมาะช่วงคนเยอะ',
-                        CFApp.onOff('dt-displayHighlights', d.displayHighlights !== false, "DashPage.dSet('displayHighlights', $)")) +
-                    `<label class="cf-set-row cf-set-num">
-                        <span class="cf-set-title">สลับเมนูทุก</span>
-                        <span class="cf-sec"><input class="sip-input" id="dHiSec" type="number" min="3" max="60" step="1"
-                               value="${Number(d.displayHighlightSec) || 7}"> วิ</span>
-                    </label>`, { flush: true }) +
-                CFApp.card('เสียง',
-                    CFApp.row('เสียงเรียกคิวเมื่อคิวพร้อมรับ', 'ทีวีต้องกด "เปิดเสียงเรียกคิว" บนจอหนึ่งครั้งตอนติดตั้ง (เบราว์เซอร์บังคับ)',
-                        CFApp.onOff('dt-displaySound', d.displaySound !== false, "DashPage.dSet('displaySound', $)")), { flush: true }) +
-                CFApp.card('ข้อความประกาศ', `
-                    <div class="sip-field">
-                        <label class="sip-label" for="dTicker">ข้อความวิ่งด้านล่างจอ</label>
-                        <input class="sip-input" id="dTicker" maxlength="200"
-                               placeholder="เช่น Wi-Fi: SukiChangPhueak · ว่างไว้ = ไม่แสดง" value="${e(d.displayTicker || '')}">
-                        <div class="ds-note">วิ่งจากขวาไปซ้ายตลอด · ไม่เกิน 200 ตัวอักษร</div>
-                    </div>`) +
-                '<div class="ds-note">ใช้กับจอแสดงคิวทุกจอของสาขา · บันทึกแล้วทีวีเปลี่ยนเองภายในไม่กี่วินาที ไม่ต้องรีเฟรช</div>',
-            footerHtml: `
-                <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
-                <button class="btn btn-primary" onclick="DashPage.saveDisplaySettings()">
-                    <i data-lucide="save" class="icon-sm"></i> บันทึก</button>`,
-            onOpen: () => refreshIcons(),
-        });
-    },
-    dTheme(v) { this._dd.displayTheme = v; CFApp.markBox('dTheme', v); },
-    /** ตั้งค่า (ไม่ใช่สลับ) — กดกล่องที่เลือกอยู่แล้วซ้ำต้องไม่เปลี่ยนค่า */
-    dSet(key, on) { this._dd[key] = on; CFApp.markBox('dt-' + key, on); },
-    saveDisplaySettings() {
-        const d = this._dd;
-        const sec = parseInt((document.getElementById('dHiSec') || {}).value, 10);
-        if (!(sec >= 3 && sec <= 60)) { showToast('เวลาสลับเมนูแนะนำต้องเป็น 3–60 วินาที', 'error'); return; }
-        d.displayHighlightSec = sec;
-        d.displayTicker = ((document.getElementById('dTicker') || {}).value || '').trim();
-        // ส่งเฉพาะที่เปลี่ยนจริง — ส่งทั้งฟอร์มจะตรึงค่าไว้ที่ชั้นสาขาโดยไม่ตั้งใจ
-        const patch = {};
-        Object.keys(d).forEach((k) => { if (JSON.stringify(d[k]) !== JSON.stringify(this._dd0[k])) patch[k] = d[k]; });
-        if (!Object.keys(patch).length) { Drawer.close(); showToast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
-        CFStore.cmd('patch', '/api/settings', patch)
-            .then(() => { Drawer.close(); showToast('บันทึกการตั้งค่าจอแสดงคิวแล้ว', 'success'); })
-            .catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000));
-    },
-
-    /* ══════════════════════════════════════════════════════
-       ตั้งค่าเมนู — แสดง/ซ่อน · จัดลำดับ (แอดมินคนเดียว)
-       ══════════════════════════════════════════════════════ */
     openMenuSettings() {
         if (CFAuth.getRole() !== 'ADMIN') { showToast('ตั้งค่าเมนูได้เฉพาะผู้ดูแลระบบ', 'error'); return; }
         // draft แยกจากค่าที่บันทึก — กดยกเลิกแล้วไม่มีอะไรเปลี่ยน
@@ -923,7 +615,7 @@ const DashPage = {
         Object.keys(CFMenuLayout.LISTS).forEach((l) => {
             this._md[l] = CFMenuLayout.resolve(l).map(({ key, hidden }) => ({ key, hidden }));
         });
-        Drawer.open({
+        this.panel({
             title: 'ตั้งค่าเมนู',
             width: CFApp.DRAWER_W,
             contentHtml: '<div id="mdHost"></div>',
@@ -951,7 +643,7 @@ const DashPage = {
             </div>`;
         };
         host.innerHTML =
-            CFApp.card('แถบเมนูบน', list('nav'), { hint: 'กดค้างแล้วลากเพื่อเรียงลำดับ · เมนู ⚙ และชื่อบัญชีอยู่ขวาเสมอ ซ่อนไม่ได้' }) +
+            CFApp.card('เมนูด้านซ้าย', list('nav'), { hint: 'กดค้างแล้วลากเพื่อเรียงลำดับ · ตั้งค่าและชื่อบัญชีอยู่ล่างสุดเสมอ ซ่อนไม่ได้' }) +
             CFApp.card('เมนูในกลุ่ม "หน้าร้าน"', list('ops')) +
             CFApp.card('รายงาน', list('reports'), { hint: 'ลำดับและรายงานที่แสดงในแถบซ้ายของหน้ารายงาน' }) +
             '<div class="ds-note">ซ่อนแค่ในเมนู — คนที่มีสิทธิ์ยังเปิดหน้าตรงได้ · มีผลกับทุกเครื่องทันทีที่บันทึก</div>';
@@ -973,7 +665,7 @@ const DashPage = {
         if (!this._md.reports.some((o) => !o.hidden)) { showToast('ต้องแสดงรายงานอย่างน้อย 1 รายการ', 'error'); return; }
         try {
             await CFStore.cmd('patch', '/api/settings', { menuLayout: this._md });
-            Drawer.close();
+            this.done();
             showToast('บันทึกการตั้งค่าเมนูแล้ว', 'success');
         } catch (err) {
             showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000);
@@ -983,95 +675,6 @@ const DashPage = {
     /* ══════════════════════════════════════════════════════
        ข้อมูลร้าน — พิมพ์บนใบเสร็จและใช้สร้าง QR รับเงิน
        ══════════════════════════════════════════════════════ */
-    shopVat(on) { this._shopVat = on; CFApp.markBox('shVat', on); },
-
-    openShop() {
-        const s = CFStore.settings();
-        this._shop0 = { shopName: s.shopName || '', shopPhone: s.shopPhone || '', address: s.address || '', taxId: s.taxId || '',
-                        promptpayId: s.promptpayId || '', receiptFooter: s.receiptFooter || '',
-                        shopAccountName: s.shopAccountName || '', shopAccountNos: s.shopAccountNos || '',
-                        vatRegistered: !!s.vatRegistered };
-        this._shopVat = !!s.vatRegistered;
-        const e = CFApp.esc;
-        const meta = (CFStore.db && CFStore.db.settingsMeta) || {};
-        const lock = (k) => (meta[k] && meta[k].locked ? 'disabled title="ส่วนกลางล็อกไว้"' : '');
-        const field = (id, label, value, extra) => `
-            <div class="sip-field">
-                <label class="sip-label" for="${id}">${label}</label>
-                <input class="sip-input" id="${id}" value="${e(value || '')}" ${extra || ''}>
-            </div>`;
-        Drawer.open({
-            title: 'ข้อมูลร้าน',
-            width: CFApp.DRAWER_W,
-            onOpen: () => refreshIcons(),
-            contentHtml: CFApp.card('ร้านและใบเสร็จ', `
-                ${field('shName', 'ชื่อร้าน', s.shopName)}
-                <div class="form-row">
-                    ${field('shPhone', 'เบอร์โทรร้าน', s.shopPhone, 'inputmode="tel" maxlength="40" placeholder="076-123-456 (ไม่มีเว้นว่าง)" ' + lock('shopPhone'))}
-                    ${field('shTax', 'เลขผู้เสียภาษี (13 หลัก)', s.taxId, 'inputmode="numeric" placeholder="ไม่มีเว้นว่าง"')}
-                </div>
-                <div class="form-row">
-                    <div class="sip-field">
-                        <label class="sip-label" for="shAddr">ที่อยู่</label>
-                        <textarea class="sip-textarea" id="shAddr" rows="3">${e(s.address || '')}</textarea>
-                    </div>
-                    <div class="sip-field">
-                        <label class="sip-label" for="shFooter">ข้อความท้ายใบเสร็จ (≤ 4 บรรทัด)</label>
-                        <textarea class="sip-textarea" id="shFooter" rows="3" maxlength="200" ${lock('receiptFooter')}
-                                  placeholder="Wi-Fi: SukiChangPhueak รหัส 12345678">${e(s.receiptFooter || '')}</textarea>
-                    </div>
-                </div>
-                <div class="sip-field">
-                    <label class="sip-label">จดภาษีมูลค่าเพิ่ม (VAT)</label>
-                    ${CFApp.onOff('shVat', !!s.vatRegistered, 'DashPage.shopVat($)', { labels: ['จด', 'ไม่จด'] })}
-                    <div class="ds-note">เลือก "จด" แล้วใบเสร็จเป็นใบกำกับภาษีอย่างย่อ แยกยอดภาษีให้ (ราคาในเมนูรวมภาษีแล้ว)</div>
-                </div>`, { hint: 'ชื่อร้าน เบอร์โทร ที่อยู่ และเลขผู้เสียภาษีพิมพ์บนหัวใบเสร็จ · ใบเสร็จเป็นภาษาไทยเสมอ' }) +
-                CFApp.card('การรับเงิน', `
-                <div class="sip-field">
-                    <label class="sip-label" for="shPromptpay">พร้อมเพย์ของร้าน</label>
-                    <input class="sip-input" id="shPromptpay" inputmode="numeric" placeholder="เช่น 0812345678"
-                           value="${e(s.promptpayId || '')}">
-                    <div class="ds-note">เบอร์โทร 10 หลัก · เลขบัตร 13 หลัก · e-wallet 15 หลัก —
-                        <b>ตรวจให้ดี ผิดหนึ่งตัวเงินลูกค้าเข้าบัญชีคนอื่น</b></div>
-                </div>
-                <div class="form-row">
-                    ${field('shAccName', 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', s.shopAccountName, 'maxlength="100" placeholder="ชื่อร้าน หรือชื่อเจ้าของบัญชี" ' + lock('shopAccountName'))}
-                    ${field('shAccNos', 'เลขบัญชีรับเงิน (หลายบัญชีคั่นด้วย ,)', s.shopAccountNos, 'maxlength="200" inputmode="numeric" ' + lock('shopAccountNos'))}
-                </div>
-                <div class="ds-note">ใช้ตรวจว่าสลิปโอนเข้าบัญชีร้านจริง — พร้อมเพย์ข้างบนนับให้อยู่แล้ว</div>`,
-                { hint: 'คีออสก์สร้าง QR พร้อมเพย์ใส่ยอดของแต่ละบิลให้ลูกค้าสแกนจ่าย' }),
-            footerHtml: `
-                <button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
-                <button class="btn btn-primary" onclick="DashPage.saveShop()">
-                    <i data-lucide="save" class="icon-sm"></i> บันทึก</button>`,
-        });
-    },
-
-    async saveShop() {
-        const v = (id) => { const el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
-        const digits = (x) => x.replace(/[^0-9]/g, '');
-        const now = { shopName: v('shName'), shopPhone: v('shPhone'), address: v('shAddr'), taxId: digits(v('shTax')),
-                      promptpayId: digits(v('shPromptpay')), receiptFooter: v('shFooter'),
-                      shopAccountName: v('shAccName'), shopAccountNos: v('shAccNos'), vatRegistered: this._shopVat };
-        if (!now.shopName) { showToast('ต้องใส่ชื่อร้าน', 'error'); return; }
-        if (now.taxId && now.taxId.length !== 13) { showToast('เลขผู้เสียภาษีต้องมี 13 หลัก', 'error'); return; }
-        if (now.vatRegistered && !now.taxId) { showToast('ร้านจด VAT ต้องใส่เลขผู้เสียภาษี', 'error'); return; }
-        if (now.promptpayId && ![10, 13, 15].includes(now.promptpayId.length)) {
-            showToast('พร้อมเพย์ต้องเป็นเบอร์โทร 10 หลัก เลข 13 หลัก หรือ e-wallet 15 หลัก', 'error'); return;
-        }
-        // ส่งเฉพาะที่เปลี่ยนจริง — ส่งทั้งฟอร์มจะตรึงค่าไว้ที่ชั้นสาขาโดยไม่ตั้งใจ
-        const patch = {};
-        Object.keys(now).forEach((k) => { if (now[k] !== this._shop0[k]) patch[k] = now[k]; });
-        if (!Object.keys(patch).length) { Drawer.close(); showToast('ไม่มีอะไรเปลี่ยน', 'info'); return; }
-        try {
-            await CFStore.cmd('patch', '/api/settings', patch);
-            Drawer.close();
-            showToast('บันทึกข้อมูลร้านแล้ว', 'success');
-        } catch (err) {
-            showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000);
-        }
-    },
-
     boot() {
         CFApp.boot({ page: 'dashboard' });
         this.render();
@@ -1079,18 +682,13 @@ const DashPage = {
         this.loadAux();
         setInterval(() => this.loadAux(), 60000);
 
-        // เปิด sub-view จาก query param ของเมนูตั้งค่า
+        // ลิงก์เก่าของเมนูตั้งค่า (?kiosk=1 ฯลฯ) → แท็บในหน้าตั้งค่า
         const q = new URLSearchParams(location.search);
-        if (q.get('devices') === '1') setTimeout(() => this.openDevices(), 250);
-        if (q.get('printers') === '1') setTimeout(() => this.openPrinters(), 250);
-        if (q.get('users') === '1')   setTimeout(() => this.openUsers(), 250);
-        if (q.get('kiosk') === '1')   setTimeout(() => this.openKioskSettings(), 250);
-        if (q.get('shop') === '1')    setTimeout(() => this.openShop(), 250);
-        if (q.get('display') === '1') setTimeout(() => this.openDisplaySettings(), 250);
-        if (q.get('menus') === '1')   setTimeout(() => this.openMenuSettings(), 250);
-        if (q.get('hq') === '1')      setTimeout(() => this.openHqLink(), 250);
+        const tab = ['devices', 'printers', 'users', 'kiosk', 'shop', 'hq', 'display', 'menus'].find((k) => q.get(k) === '1');
+        if (tab) location.replace('settings.html#' + (tab === 'menus' ? 'menu' : tab));
     },
 };
 
 window.DashPage = DashPage;
-CFBoot.ready(() => DashPage.boot());
+// settings.html โหลดไฟล์นี้เพื่อใช้ฟอร์มตั้งค่าเท่านั้น — ไม่วาดภาพรวม
+if (document.body.dataset.page === 'dashboard') CFBoot.ready(() => DashPage.boot());

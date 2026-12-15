@@ -565,9 +565,11 @@ const CFKiosk = {
         const pills = serves.filter((k) => k !== 'STD')
             .map((k) => `<span class="cfk-serve-pill">${e(this.serveShort(k))}</span>`).join('');
 
-        return `<button class="cfk-card" ${p.soldOut ? 'disabled' : `onclick="CFKiosk.openItem('${p.id}')"`}>
-            ${p.recommended && !p.soldOut ? `<span class="cfk-badge cfk-badge-reco">${this.t('แนะนำ')}</span>` : ''}
-            ${p.soldOut ? `<span class="cfk-badge cfk-badge-out">${this.t('สินค้าหมด')}</span>` : ''}
+        const off = CFRulesCore.offHours(p);
+        return `<button class="cfk-card" ${p.soldOut || off ? 'disabled' : `onclick="CFKiosk.openItem('${p.id}')"`}>
+            ${p.recommended && !p.soldOut && !off ? `<span class="cfk-badge cfk-badge-reco">${this.t('แนะนำ')}</span>` : ''}
+            ${p.soldOut ? `<span class="cfk-badge cfk-badge-out">${this.t('สินค้าหมด')}</span>`
+                : off ? `<span class="cfk-badge cfk-badge-out">${this.t('นอกเวลาขาย')}</span>` : ''}
             ${CFKioskArt.tile(p, serves[0])}
             <span class="cfk-card-body">
                 <span class="cfk-card-name">${e(this.nm(p))}</span>
@@ -616,6 +618,7 @@ const CFKiosk = {
     openItem(productId, editLineId) {
         const p = CFStore.byId('products', productId);
         if (!p || p.soldOut) { this.toast(this.t('สินค้านี้หมดแล้ว')); return; }
+        if (CFRulesCore.offHours(p)) { this.toast(this.t('นอกเวลาขาย')); return; }
 
         if (editLineId) {
             const l = this.state.cart.find((x) => x.lineId === editLineId);
@@ -936,7 +939,7 @@ const CFKiosk = {
 
     upsellPicks() {
         const inCart = new Set(this.state.cart.map((l) => l.productId));
-        const ok = (p) => p.active && !p.soldOut && !inCart.has(p.id);
+        const ok = (p) => p.active && !p.soldOut && !CFRulesCore.offHours(p) && !inCart.has(p.id);
         let picks = CFStore.where('products', (p) => ok(p) && p.recommended);
         ['C-DESSERT', 'C-DRINK'].forEach((c) => {
             if (picks.length < 4) {
@@ -983,7 +986,7 @@ const CFKiosk = {
     /** เพิ่มจากหน้าแนะนำ — ใช้ค่าเริ่มต้นของกฎ ไม่ต้องให้ลูกค้าเลือกซ้ำ */
     quickAdd(productId) {
         const p = CFStore.byId('products', productId);
-        if (!p || p.soldOut) return;
+        if (!p || p.soldOut || CFRulesCore.offHours(p)) return;
         const sv = CFApp.serveTypesOf(p)[0];
         this.state.cart.push({
             lineId: 'L' + Date.now().toString(36), productId, serveType: sv, qty: 1,

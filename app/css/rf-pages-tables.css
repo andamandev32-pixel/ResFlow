@@ -13,42 +13,6 @@
     flex: 0 1 280px; width: 280px; min-width: 0; min-height: 47px; padding: 0 14px; font-size: 14px; border-radius: 10px;
 }
 
-/* ── ผังโต๊ะ: การ์ดแบบเดียวกับการ์ดออเดอร์ของแคชเชียร์ ── */
-body[data-page="tables"] .rf-tables { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 0; }
-body[data-page="tables"] .rf-table {
-    min-height: 0; gap: 6px; align-items: stretch; padding: 14px 16px; border-radius: 14px;
-    border: 1px solid var(--cf-line, #E6EAE7); background: #fff; transition: border-color .15s, background .15s;
-}
-body[data-page="tables"] .rf-table:hover { border-color: #D5DBD7; background: #fff; }
-body[data-page="tables"] .rf-table.is-open { border-color: var(--cf-line, #E6EAE7); }
-body[data-page="tables"] .rf-table.is-bill { border-color: var(--cf-line, #E6EAE7); background: #fff; }
-body[data-page="tables"] .rf-table.is-pay  { border-color: var(--cf-line, #E6EAE7); }
-body[data-page="tables"] .rf-table-head,
-body[data-page="tables"] .rf-table-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-body[data-page="tables"] .rf-table-label { font-size: 22px; font-weight: 800; line-height: 1.1; color: #111; min-width: 0; overflow-wrap: anywhere; }
-body[data-page="tables"] .rf-table-amt { font-size: 20px; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
-body[data-page="tables"] .rf-table-state {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; white-space: nowrap;
-}
-body[data-page="tables"] .rf-table-state i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-light, #999); }
-body[data-page="tables"] .rf-table-time { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
-body[data-page="tables"] .rf-table-meta { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-body[data-page="tables"] .rf-table-meta.is-sub { margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--brand-border); }
-body[data-page="tables"] .rf-table.is-free .rf-table-state { color: var(--text-muted); }
-body[data-page="tables"] .rf-table.is-open .rf-table-state { color: #1E5BC6; }
-body[data-page="tables"] .rf-table.is-open .rf-table-state i { background: var(--blue, #3579EA); }
-body[data-page="tables"] .rf-table.is-bill .rf-table-state { color: var(--status-warning-strong, #8A6400); }
-body[data-page="tables"] .rf-table.is-bill .rf-table-state i { background: var(--status-warning, #F5A524); }
-body[data-page="tables"] .rf-table.is-pay .rf-table-state { color: var(--primary-dark); }
-body[data-page="tables"] .rf-table.is-pay .rf-table-state i { background: var(--primary); }
-
-/* ชื่อโซน: หัวกลุ่มแบบ "ค้างจากวันก่อน" ของแคชเชียร์ */
-body[data-page="tables"] #tablesBody .ds-section-label {
-    margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid var(--cf-line, #E6EAE7);
-    font-size: 14px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0; text-transform: none;
-}
-body[data-page="tables"] #tablesBody .ds-section-label:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-
 /* ── drawer ของโต๊ะ ── */
 body[data-page="tables"] .drawer-footer { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 body[data-page="tables"] .drawer-footer .btn { white-space: nowrap; }
@@ -191,17 +155,13 @@ body[data-page="pos"] .rf-pos-host { height: calc(100vh - 176px); min-height: 52
     body[data-page="pos"] .rf-pos-host .rf-op-menu { min-height: 480px; max-height: 70vh; }
 }
 @media (max-width: 760px) {
-    body[data-page="tables"] .rf-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    body[data-page="tables"] .rf-table { padding: 12px 14px; }
-    body[data-page="tables"] .rf-table-label { font-size: 20px; }
-    body[data-page="tables"] .rf-table-amt { font-size: 17px; }
     :is(body[data-page="tables"], body[data-page="pos"]) .rf-op { grid-template-columns: 1fr; gap: 12px; }
     :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px 14px; }
     :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-search { margin: 12px 14px 0; }
     body[data-page="tables"] .drawer-footer .btn { flex: 1 1 auto; justify-content: center; }
 }
 
-/* ══ ผังโต๊ะ: อ่านง่ายขึ้น — ขอบชัด · สีสถานะ · แถบสีด้านซ้ายเมื่อมีลูกค้า · แถบกรอง ══ */
+/* ══ แถบกรอง ══ */
 body[data-page="tables"] .rf-tbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 body[data-page="tables"] .rf-tfilter { display: inline-flex; gap: 8px; }
 body[data-page="tables"] .rf-tfilter button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
@@ -211,33 +171,69 @@ body[data-page="tables"] .rf-tfilter button.on { background: var(--primary-bg); 
 body[data-page="tables"] .rf-tfilter button.on b { background: #fff; }
 body[data-page="tables"] .rf-tsearch { width: 220px; min-height: 40px; border-radius: 10px; margin-left: auto; }
 
-body[data-page="tables"] .rf-tables { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-@media (min-width: 1700px) { body[data-page="tables"] .rf-tables { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { body[data-page="tables"] .rf-tables { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px)  { body[data-page="tables"] .rf-tables { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* ══ ผังโต๊ะ: กรอบเดียว — หัว (คำอธิบายสี) · ตารางโต๊ะ · แถบเปิดโต๊ะ ══ */
+body[data-page="tables"] .rf-floor { border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; }
+body[data-page="tables"] .rf-floor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+    padding: 16px 20px 0; }
+body[data-page="tables"] .rf-floor-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
+body[data-page="tables"] .rf-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
+body[data-page="tables"] .rf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+body[data-page="tables"] .rf-legend i { width: 11px; height: 11px; border-radius: 3px; background: #DDE0DF; }
+body[data-page="tables"] .rf-legend .is-open i { background: var(--status-info, #3579EA); }
+body[data-page="tables"] .rf-legend .is-bill i { background: #F2C23E; }
 
-body[data-page="tables"] .rf-table { position: relative; min-height: 112px; border: 1.5px solid var(--border-strong, #c4cac7); overflow: hidden; }
-body[data-page="tables"] .rf-table:hover { border-color: #9aa39f; }
-body[data-page="tables"] .rf-table-label { font-size: 26px; }
-body[data-page="tables"] .rf-table-seats { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--text-muted); }
+body[data-page="tables"] .rf-floor-body { padding: 20px; min-height: 240px; }
+body[data-page="tables"] .rf-floor-zone { margin: 4px 0 10px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+body[data-page="tables"] .rf-floor-grid + .rf-floor-zone { margin-top: 22px; }
+body[data-page="tables"] .rf-floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 20px; }
+body[data-page="tables"] .rf-floor-empty { padding: 56px 16px; text-align: center; color: var(--text-muted); }
+/* โต๊ะหนึ่งตัว = เก้าอี้แถวบน · หน้าโต๊ะ · เก้าอี้แถวล่าง (สีบอกสถานะ ทั้งตัวหนังสือด้วย ไม่พึ่งสีอย่างเดียว) */
+body[data-page="tables"] .rf-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
+    cursor: pointer; font: inherit; text-align: center; }
+body[data-page="tables"] .rf-chairs { display: flex; justify-content: center; gap: 8px; height: 9px; }
+body[data-page="tables"] .rf-chairs i { flex: 0 1 28px; border-radius: 5px; background: #D5DAD7; }
+body[data-page="tables"] .rf-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 100px; padding: 8px 6px;
+    border: 1.5px solid #D5DAD7; border-radius: 16px; background: #fff; transition: border-color .15s; }
+body[data-page="tables"] .rf-tile:hover .rf-top { border-color: #8F9994; }
+body[data-page="tables"] .rf-tile:focus-visible { outline: none; }
+body[data-page="tables"] .rf-tile:focus-visible .rf-top { outline: 2px solid var(--primary); outline-offset: 2px; }
+body[data-page="tables"] .rf-tile-name { font-size: 22px; font-weight: 800; line-height: 1.2; color: #111; overflow-wrap: anywhere; }
+body[data-page="tables"] .rf-tile-state { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+body[data-page="tables"] .rf-tile-sub { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+body[data-page="tables"] .rf-tile-wait { margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: #fff; font-size: 12px; font-weight: 700; color: #B25400; }
+body[data-page="tables"] .rf-tile.is-open .rf-top { background: var(--status-info-soft, #EEF4FE); border-color: var(--status-info, #3579EA); }
+body[data-page="tables"] .rf-tile.is-open .rf-chairs i { background: var(--status-info, #3579EA); }
+body[data-page="tables"] .rf-tile.is-open .rf-tile-state { color: var(--status-info-strong, #1E5BC6); }
+body[data-page="tables"] .rf-tile.is-bill .rf-top { background: #FFF6DB; border-color: #F2C23E; }
+body[data-page="tables"] .rf-tile.is-bill .rf-chairs i { background: #F2C23E; }
+body[data-page="tables"] .rf-tile.is-bill .rf-tile-state { color: var(--status-warning-strong, #8A6400); }
+body[data-page="tables"] .rf-tile.is-sel .rf-top { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 1px; }
 
-/* ว่าง = ป้ายเขียว */
-body[data-page="tables"] .rf-table.is-free .rf-table-state { padding: 3px 12px; border-radius: 99px; background: var(--status-success-bg, #e8f6ee);
-    color: var(--status-success, #15803d); font-size: 14px; font-weight: 700; }
-body[data-page="tables"] .rf-table.is-free .rf-table-state i { background: var(--status-success, #15803d); }
-/* มีลูกค้า = พื้นอ่อน + แถบหนาด้านซ้าย */
-body[data-page="tables"] .rf-table:not(.is-free)::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--blue, #3579EA); }
-body[data-page="tables"] .rf-table:not(.is-free) { padding-left: 22px; }
-body[data-page="tables"] .rf-table.is-open { background: #EEF4FE; border-color: #c5d5f2; }
-body[data-page="tables"] .rf-table.is-bill { background: #FFF6DB; border-color: #efd58a; }
-body[data-page="tables"] .rf-table.is-bill::before { background: var(--status-warning, #F5A524); }
-body[data-page="tables"] .rf-table.is-pay { background: #FEF0E6; border-color: #f2c7a3; }
-body[data-page="tables"] .rf-table.is-pay::before { background: #E8710A; }
-body[data-page="tables"] .rf-table.is-pay .rf-table-state { color: #B25400; }
-body[data-page="tables"] .rf-table.is-pay .rf-table-state i { background: #E8710A; }
-body[data-page="tables"] .rf-table-state { font-size: 14px; font-weight: 700; }
-body[data-page="tables"] .rf-table-meta.is-sub { display: flex; flex-direction: column; gap: 2px; }
-body[data-page="tables"] .rf-table-wait { color: #B25400; }
+/* แถบล่างเกาะขอบจอ — ผังยาวแค่ไหนก็กดเปิดโต๊ะได้ · ปุ่มสูง 48px ขึ้นไป กดง่ายบนจอสัมผัส */
+body[data-page="tables"] .rf-floor-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap;
+    padding: 18px 24px; min-height: 108px; border-top: 1px solid var(--cf-line, #E6EAE7); border-radius: 0 0 14px 14px; background: #fff; }
+body[data-page="tables"] .rf-floor-msg { margin-right: auto; font-size: 18px; font-weight: 800; color: #111; }
+body[data-page="tables"] .rf-floor-msg.is-hint { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+body[data-page="tables"] .rf-floor-msg b { color: var(--status-danger-strong, #B42318); }
+body[data-page="tables"] .rf-floor-guests { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+body[data-page="tables"] .rf-floor-guests button { width: 48px; height: 48px; border-radius: 12px; cursor: pointer; border: 1.5px solid var(--border-strong, #c4cac7);
+    background: #fff; font: 700 34px/1 var(--font-main); color: #111; touch-action: manipulation; }
+body[data-page="tables"] .rf-floor-guests button:hover { background: var(--brand-bg, #f1f2f1); }
+body[data-page="tables"] .rf-floor-guests b { min-width: 36px; text-align: center; font-size: 24px; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
+body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24px; border-radius: 12px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+
+@media (max-width: 760px) {
+    body[data-page="tables"] .rf-floor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+    body[data-page="tables"] .rf-floor-body { padding: 12px; }
+    body[data-page="tables"] .rf-top { min-height: 88px; }
+    body[data-page="tables"] .rf-tile-name { font-size: 19px; }
+    body[data-page="tables"] .rf-floor-bar { gap: 12px; padding: 14px; }
+    body[data-page="tables"] .rf-floor-msg { font-size: 16px; }
+    body[data-page="tables"] .rf-floor-msg.is-hint { font-size: 16px; }
+    body[data-page="tables"] .rf-floor-guests { flex: 1 1 100%; justify-content: space-between; font-size: 18px; }
+    body[data-page="tables"] .rf-floor-guests button { width: 60px; height: 60px; }
+    body[data-page="tables"] .rf-floor-bar .btn { flex: 1 1 100%; justify-content: center; min-height: 62px; padding: 12px; font-size: 20px; }
+}
 
 /* ══ POS / โต๊ะ: การ์ดเมนูใหญ่ขึ้น กดง่ายบนแท็บเล็ต · ขอบชัด · ราคาเด่น (หน้าพนักงานเท่านั้น) ══ */
 :is(body[data-page="pos"], body[data-page="tables"]) .rf-op-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
@@ -379,20 +375,22 @@ body[data-page="tables"] .rf-table-wait { color: #B25400; }
 .rf-op-line-unit { font-size: 12.5px; color: var(--text-muted); }
 .rf-op-line-ctl .rf-op-del { margin-left: auto; }
 
-/* โต๊ะว่าง: ช่องกรอบประ + ปุ่มวงกลม "+" — ชี้แล้วยกขึ้นนิด พื้นอมแดงอ่อน วงกลมเป็นสีแดง (ไม่มีเงา) */
-body[data-page="tables"] .rf-table { transition: border-color .2s, background .2s, transform .2s; }
-body[data-page="tables"] .rf-table.is-free { border-style: dashed; border-color: #D5DBD7; background: #FBFBFA; }
-body[data-page="tables"] .rf-table.is-free:hover { border-color: var(--primary); background: var(--primary-bg); transform: translateY(-2px); }
-.rf-table-cta { display: inline-grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%;
-    color: var(--text-muted); background: #fff; border: 1px solid #D5DBD7; transition: background .2s, color .2s, border-color .2s, transform .2s; }
-.rf-table-cta i, .rf-table-cta svg { width: 16px; height: 16px; }
-.rf-table:hover .rf-table-cta { background: var(--primary); border-color: var(--primary); color: #fff; transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) {
-    body[data-page="tables"] .rf-table, .rf-table-cta { transition: none; }
-    body[data-page="tables"] .rf-table.is-free:hover, .rf-table:hover .rf-table-cta { transform: none; }
-}
-
 /* ปุ่มปิดของหน้าต่างเลือกตัวเลือก (rich): ไอคอนกากบาทแดง วงกลมเล็ก */
 :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x.is-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; flex: none;
     border-radius: 50%; border: 0; background: var(--primary-bg); color: var(--primary); cursor: pointer; transition: background .15s, color .15s; }
 :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x.is-icon:hover { background: var(--primary); color: #fff; }
+
+/* ══ หน้าต่างโต๊ะที่เปิดอยู่: บิลซ้าย · QR ของมื้อนี้ขวา (จอแคบ QR ลงไปอยู่ล่าง) ══ */
+body[data-page="tables"] .rf-tab-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+body[data-page="tables"] .rf-tab-main { flex: 1 1 360px; min-width: 0; }
+body[data-page="tables"] .rf-visit-qr { flex: 0 0 260px; margin: 0 auto; position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 16px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; text-align: center; }
+body[data-page="tables"] #tQr { width: 226px; height: 226px; display: flex; align-items: center; justify-content: center; }
+body[data-page="tables"] #tQr svg { width: 100%; height: 100%; }
+
+/* ลูกค้าสั่งผ่าน QR รอพนักงานรับ — เหลืองเข้ม เด่นกว่า "รอครัว" */
+body[data-page="tables"] .rf-tile-wait.is-pending { background: #F2C23E; color: #3D2B00; border-radius: 6px; }
+body[data-page="tables"] .rf-round.is-pending { background: #FFF6DB; border-color: #F2C23E; }
+body[data-page="tables"] .rf-round-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
+body[data-page="tables"] .rf-round-act .rf-muted { margin-right: auto; }
+body[data-page="tables"] .rf-tile-wait.is-new { background: var(--primary); color: #fff; border-radius: 6px; }

@@ -31,6 +31,7 @@
 
 /* ── ตัวช่วยจัดใบเสร็จ ────────────────────────────────────── */
 .cf-rc-center { text-align: center; }
+.cf-rc-logo   { width: 38%; height: auto; filter: grayscale(1); }
 .cf-rc-hr     { border-top: 1px dashed #000; margin: 5px 0; }
 .cf-rc-row    { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
 /* ห้าม nowrap: บนจอ viewport เลื่อนแนวนอนได้ แต่ตอนพิมพ์ข้อความจะถูกตัดหายเงียบ ๆ */
@@ -827,6 +828,16 @@ body { background: var(--cf-bg); }
 }
 .cf-noshift-bar span { flex: 1; }
 
+/* หน้ากั้น: ยังไม่พร้อมทำงาน (ไม่มีเมนู / ยังไม่เปิดรอบ) — ซ่อนเนื้อหาของหน้าทั้งหมด */
+/* ช่องที่ส่วนกลางล็อก — ต้องดูออกว่าแก้ไม่ได้ */
+.sip-input:disabled, .sip-textarea:disabled { background: #EFEFEF; color: #6B6B6B; cursor: not-allowed; }
+.rf-locked-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-weight: 500; font-size: 12px; color: #6B6B6B; }
+
+body.rf-gated .page-container, body.rf-gated .cf-kds-page, body.rf-gated .ds-shell { display: none !important; }
+body.rf-gated .cf-help-cards { display: none !important; }      /* การ์ดเรียกพนักงานมีเลขบิลและยอดเงิน */
+.rf-gate { display: flex; align-items: center; justify-content: center; min-height: 70vh; padding: 16px; }
+.rf-gate .cf-open-card { width: 100%; margin: 0; }
+
 /* ตั้งค่าเมนู — รายการที่แอดมินซ่อน */
 .cf-menu-hidden { display: none !important; }
 
@@ -844,3 +855,9 @@ table.dataTable thead > tr > th.dt-ordering-desc span.dt-column-order { opacity:
 .cf-dev-act { text-align: right; }
 .cf-dev-act .btn { margin-left: 6px; }
 .cf-dev-act .btn { white-space: nowrap; }
+
+/* ── drawer กว้างเท่ากันทุกตัว ทั้งสาขาและ HQ (ผู้ใช้สั่ง "ต้องเป๊ะ") ──
+   ทับค่า width ที่แต่ละหน้าส่งให้ Drawer.open — drawer ใหม่จึงเท่าเองโดยไม่ต้องจำ · เลขตรงกับ CFApp.DRAWER_W
+   จอมือถือเต็มความกว้าง */
+.drawer-root .drawer-panel { width: min(880px, calc(100vw - 48px)) !important; }
+@media (max-width: 600px) { .drawer-root .drawer-panel { width: 100vw !important; } }

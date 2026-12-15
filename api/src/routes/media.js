@@ -98,6 +98,7 @@ function registerMedia(app, deps) {
     app.post('/api/media/upload', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'MENU_EDIT');
+        await require('./admin').assertMenuEditable({ query: deps.query }, branchId());
 
         const file = await req.file({ limits: { fileSize: MAX_BYTES, files: 1 } });
         if (!file) throw new ApiError(400, 'ไม่พบไฟล์ที่อัปโหลด');

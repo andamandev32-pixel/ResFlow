@@ -129,7 +129,7 @@ const RFAlerts = {
         if (c && c.state !== 'running') c.resume().catch(() => {});
         this.mountToggle();
         if (page === 'kds') { this.watchKitchen(); return; }
-        if (['cashier', 'tables', 'pos', 'orders'].includes(page)) this.watchCashier(page);
+        if (['cashier', 'tables', 'pos', 'orders'].includes(page)) { this.watchCashier(page); this.watchQrOrders(); }
         this.watchHelp();
         this.watchShift();
         this.watchNoShift(page);
@@ -227,6 +227,39 @@ const RFAlerts = {
         CFStore.subscribe(run);
     },
 
+    /* ── ลูกค้าสั่งเองผ่านใบ QR ─────────────────────────────
+       เข้าครัวทันที (AUTO): ติ๊งสั้น + ข้อความ — ครัวทำเองได้ พนักงานแค่รู้ตัว
+       รอพนักงานรับ (CONFIRM): เสียงเตือนซ้ำทุก 45 วิ จนมีคนกดรับ/ปฏิเสธที่หน้าโต๊ะ */
+    qrRounds() {
+        const DONE = ['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED'];
+        const out = [];
+        CFStore.all('orders').forEach((o) => {
+            if (o.serviceMode !== 'OPEN_TABLE' || DONE.includes(o.status)) return;
+            (o.rounds || []).forEach((r) => {
+                if (r.channel === 'TABLE_QR' && r.status !== 'REJECTED') out.push({ o, r, key: o.id + '#' + r.roundNo + '@' + (r.status || 'SENT') });
+            });
+        });
+        return out;
+    },
+    watchQrOrders() {
+        let seen = null;
+        const run = () => {
+            const now = this.qrRounds();
+            if (seen) {
+                const fresh = now.filter((x) => !seen.has(x.key));
+                fresh.forEach((x) => {
+                    const where = 'โต๊ะ ' + (x.o.tableLabel || x.o.orderNo) + ' สั่งรอบที่ ' + x.r.roundNo;
+                    if (x.r.status === 'PENDING') this.notify('urgent', where + ' — รอพนักงานรับ');
+                    else if (!seen.has(x.o.id + '#' + x.r.roundNo + '@PENDING')) this.notify('chime', where + ' (เข้าครัวแล้ว)');
+                });
+            }
+            seen = new Set(now.map((x) => x.key));
+        };
+        run();
+        CFStore.subscribe(run);
+        setInterval(() => { if (this.qrRounds().some((x) => x.r.status === 'PENDING')) this.play('urgent'); }, 45000);
+    },
+
     /* ── ลูกค้าเรียกพนักงาน ────────────────────────────── */
     helpCalls() {
         return CFStore.all('orders')
@@ -291,13 +324,114 @@ const RFAlerts = {
         else location.href = 'cashier.html?order=' + encodeURIComponent(orderId);
     },
 
-    /* ── ยังไม่เปิดรอบ: แถบเตือนบนสุดจนกว่าจะเปิด ─────────── */
-    /** หน้าแคชเชียร์/ปิดรอบมีการ์ดเปิดรอบอยู่แล้ว ไม่ต้องซ้ำ */
+    /* ── ยังไม่พร้อมทำงาน: หน้ากั้นเต็มจอแทนเนื้อหา ─────────── */
+    /**
+     * สิ่งที่ต้องทำก่อนหน้านี้จะใช้ได้: 'hq' เชื่อมต่อส่วนกลาง · 'menu' เพิ่มเมนู · 'shift' เปิดรอบ · null = พร้อม
+     * ลำดับคือ มีเมนู → เปิดรอบ → ขาย · หน้าประวัติ (รายการ รายงาน ปิดรอบ) กั้นเฉพาะร้านที่ยังไม่เคยมีบิล
+     */
+    gateOf(page) {
+        if (!CFStore.db) return null;
+        const selling = ['pos', 'cashier', 'tables'].includes(page);
+        const open = !!CFStore.openShift();
+        if (!CFStore.hasMenu() && !open && (selling || !CFStore.all('orders').length)) {
+            const fromHq = !!CFStore.settings().menuFromHqOnly;
+            if (!fromHq && page === 'menu') return null;                 // ร้านจัดการเมนูเอง — เพิ่มที่หน้านี้
+            if (['pos', 'cashier', 'tables', 'kds', 'orders', 'closing', 'reports', 'dashboard', 'menu', 'settings'].includes(page)) {
+                return fromHq ? 'hq' : 'menu';
+            }
+            return null;
+        }
+        return !open && selling ? 'shift' : null;
+    },
+    watchGate(page) {
+        const run = () => {
+            const need = this.gateOf(page);
+            let el = document.getElementById('rfGate');
+            if (el && el.dataset.need === String(need)) return;          // ไม่วาดซ้ำ — ตัวเลขที่พิมพ์อยู่ต้องไม่หาย
+            if (el) el.remove();
+            document.body.classList.toggle('rf-gated', !!need);
+            if (!need) return;
+            el = document.createElement('div');
+            el.id = 'rfGate';
+            el.className = 'rf-gate';
+            el.dataset.need = need;
+            el.innerHTML = `<div class="cf-open-card">${this.gateCard(need, page)}</div>`;
+            const nav = document.querySelector('.mc-navbar');
+            if (nav && nav.parentNode) nav.parentNode.insertBefore(el, nav.nextSibling); else document.body.prepend(el);
+            if (window.refreshIcons) refreshIcons();
+            if (need === 'hq') this.paintPaired(el, page);
+        };
+        run();
+        CFStore.subscribe(run);
+        // จับคู่แล้วแต่ส่วนกลางยังไม่มีเมนู = ข้อมูลในร้านไม่เปลี่ยน ไม่มีอะไรมาปลุก ต้องถามสถานะเอง
+        setInterval(() => {
+            const el = document.getElementById('rfGate');
+            if (el && el.dataset.need === 'hq') this.paintPaired(el, page);
+        }, 5000);
+    },
+    /** จับคู่แล้วต้องไม่บอกให้ "เชื่อมต่อก่อน" อีก — สถานะดูได้เฉพาะผู้จัดการ */
+    async paintPaired(el, page) {
+        if (!['ADMIN', 'MANAGER'].includes(CFAuth.getRole())) return;
+        let st;
+        try { st = await CFApi.get('/api/sync/status'); } catch (e) { return; }
+        if (!st.paired || !el.isConnected) return;
+        const html = `<i data-lucide="refresh-cw" class="icon-lg"></i>
+            <div class="cf-open-title">เชื่อมต่อแล้ว · รอเมนูจากส่วนกลาง</div>
+            <div class="cf-open-note">เมนูจะขึ้นเองภายในครึ่งนาที ถ้าไม่ขึ้น แปลว่าที่ส่วนกลางยังไม่มีสินค้า — เพิ่มหมวดและสินค้าที่หน้าเมนูกลางของ HQ</div>
+            <div class="cf-open-note">ส่วนกลาง: ${CFApp.esc(st.hqUrl || '')} · สาขา ${CFApp.esc(st.branchCode || '')}</div>
+            ${st.lastError ? `<div class="ds-block">${CFApp.esc(st.lastError)}</div>` : ''}
+            ${page === 'dashboard' ? '<button class="btn btn-outline" onclick="DashPage.openHqLink()">ดูการเชื่อมต่อ</button>'
+                : '<a class="btn btn-outline" href="settings.html#hq">ดูการเชื่อมต่อ</a>'}`;
+        const card = el.firstElementChild;
+        if (card.dataset.html === html) return;
+        card.dataset.html = html;
+        card.innerHTML = html;
+        if (window.refreshIcons) refreshIcons();
+    },
+    gateCard(need, page) {
+        const head = (icon, title, note) => `<i data-lucide="${icon}" class="icon-lg"></i>
+            <div class="cf-open-title">${title}</div><div class="cf-open-note">${note}</div>`;
+        const manager = ['ADMIN', 'MANAGER'].includes(CFAuth.getRole());
+        if (need === 'hq') {
+            return head('link', 'เชื่อมต่อส่วนกลางก่อน', 'ยังไม่มีเมนู · จับคู่สาขากับส่วนกลาง รอเมนูลงมา แล้วจึงเริ่มขายได้')
+                + (!manager ? '<div class="ds-block">ให้ผู้จัดการหรือเจ้าของร้านเชื่อมต่อ</div>'
+                    : page === 'dashboard' ? '<button class="btn btn-primary" onclick="DashPage.openHqLink()">เชื่อมต่อส่วนกลาง</button>'
+                    : '<a class="btn btn-primary" href="settings.html#hq">เชื่อมต่อส่วนกลาง</a>');
+        }
+        if (need === 'menu') {
+            return head('coffee', 'เพิ่มเมนูก่อน', 'ยังไม่มีสินค้าเปิดขาย · เพิ่มเมนูแล้วจึงเริ่มขายได้')
+                + (manager ? '<a class="btn btn-primary" href="menu.html">ไปเพิ่มเมนู</a>' : '<div class="ds-block">ให้ผู้จัดการเพิ่มเมนู</div>');
+        }
+        return head('unlock', 'เปิดรอบการขายก่อนเริ่มงาน', 'ยังรับออเดอร์ไม่ได้ · นับเงินทอนในลิ้นชักแล้วกรอกด้านล่าง')
+            + (CFAuth.can('SHIFT_CLOSE') ? `<div class="cf-open-field">
+                    <label class="sip-label" for="rfGateCash">เงินตั้งต้นในลิ้นชัก (บาท)</label>
+                    <input class="sip-input" id="rfGateCash" type="number" min="0" step="1" inputmode="numeric"
+                           placeholder="0" onkeydown="if(event.key==='Enter')RFAlerts.openShift()">
+                </div>
+                <button class="btn btn-primary" id="rfGateBtn" onclick="RFAlerts.openShift()">
+                    <i data-lucide="unlock" class="icon-sm"></i> เปิดรอบ</button>`
+                : '<div class="ds-block">บัญชีนี้เปิดรอบไม่ได้ — ให้แคชเชียร์หรือผู้จัดการเปิดรอบ</div>');
+    },
+    async openShift() {
+        const input = document.getElementById('rfGateCash');
+        if (!input || input.value === '') { showToast('กรอกเงินตั้งต้นในลิ้นชัก (0 ได้)', 'warning'); return; }
+        const btn = document.getElementById('rfGateBtn');
+        btn.disabled = true;
+        try {
+            await CFStore.cmd('post', '/api/shifts/open', { openingCash: Number(input.value) });
+            showToast('เปิดรอบแล้ว', 'success');
+        } catch (e) {
+            showToast(e.message || 'เปิดรอบไม่สำเร็จ', 'error');
+            btn.disabled = false;
+        }
+    },
+
+    /* ── ยังไม่เปิดรอบ: แถบเตือนบนหน้าที่ไม่ได้ถูกกั้น ─────────── */
     watchNoShift(page) {
-        if (['cashier', 'closing'].includes(page)) return;
+        if (['cashier', 'closing', 'pos', 'tables'].includes(page)) return;
         const run = () => {
             let bar = document.getElementById('cfNoShiftBar');
-            if (CFStore.openShift() || !CFStore.db) { if (bar) bar.remove(); return; }
+            if (CFStore.openShift() || !CFStore.db || !CFStore.hasMenu()) { if (bar) bar.remove(); return; }
             if (bar) return;
             bar = document.createElement('div');
             bar.id = 'cfNoShiftBar';
@@ -339,6 +473,7 @@ CFBoot.ready(() => {
     const me = window.CFAuth && CFAuth.getUser();
     if (!me) return;
     const page = document.body.dataset.page || '';
+    RFAlerts.watchGate(page);      // ทุกบทบาท — แจ้งเตือนเสียงด้านล่างมีเฉพาะคนหน้าร้าน/ครัว
     if (page === 'kds') RFAlerts.start('kds');
     else if (CFAuth.can('PAY_RECEIVE')) RFAlerts.start(page);
 });

@@ -11,7 +11,7 @@ const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool } = require('../../src/db/pool');
 const { createOrder, transition, setStationReady } = require('../../src/routes/orders');
-const { saveTable, openTable, addRound, visitByToken } = require('../../src/routes/tables');
+const { saveTable, openTable, addRound, acceptRound, rejectRound, tabSummary, visitByToken } = require('../../src/routes/tables');
 
 const STAFF = { actorKind: 'USER', actorUserId: 'U-3', deviceId: null, ip: null,
                 user: { id: 'U-3', role: 'CASHIER', overrideLimit: 500 } };
@@ -163,6 +163,59 @@ test('บิลจ่ายก่อน: ส่ง submitAs ซ้ำด้ว�
     });
 });
 
+test('ยังไม่มีเมนู → เปิดโต๊ะไม่ได้ (ไม่เกิดบิลเปล่า)', async () => {
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const tableId = await newTable(c, br, 'N1');
+        await c.query('UPDATE product SET active = false WHERE branch_id = $1', [br]);
+        await assert.rejects(openTable(c, br, tableId, {}, STAFF), (e) => e.status === 409 && /ยังไม่มีเมนู/.test(e.message));
+    });
+});
+
+test('ยังไม่มีเมนู → เปิดรอบการขายไม่ได้', async () => {
+    const { openShift: open } = require('../../src/routes/admin');
+    const c = await pool.connect();
+    try {
+        await c.query('BEGIN');
+        const br = await branchOf(c);
+        await c.query("UPDATE shift SET status = 'CLOSED', closed_at = now() WHERE branch_id = $1 AND status = 'OPEN'", [br]);
+        await c.query('UPDATE product SET active = false WHERE branch_id = $1', [br]);
+        await assert.rejects(open(c, br, { openingCash: 0 }, STAFF), (e) => e.status === 409 && /ยังไม่มีเมนู/.test(e.message));
+    } finally { await c.query('ROLLBACK'); c.release(); }
+});
+
+test('ส่วนกลางตั้งพร้อมเพย์ → สาขาแก้ไม่ได้ และใช้ค่าของส่วนกลาง', async () => {
+    const { saveSettings } = require('../../src/routes/admin');
+    const { effectiveSettings } = require('../../src/settings');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value, locked) VALUES ($1,'promptpayId','HQ','"0899999999"',true)
+                       ON CONFLICT (branch_id, key, layer) DO UPDATE SET value = EXCLUDED.value`, [br]);
+        assert.equal((await effectiveSettings(c, br)).settings.promptpayId, '0899999999');
+        await assert.rejects(saveSettings(c, br, { promptpayId: '0811111111' }, STAFF), (e) => e.status === 409);
+    });
+});
+
+test('นอกช่วงเวลาขาย → สั่งไม่ได้ · สต็อกสาขาตั้งได้แม้เมนูดูอย่างเดียว', async () => {
+    const { setAvailability } = require('../../src/routes/admin');
+    const { CFRulesCore } = require('../../../shared/cf-rules.js');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const later = (h) => CFRulesCore.shopTime(Date.now() + h * 3600e3);
+        await c.query(`UPDATE product SET avail_from = $2, avail_to = $3 WHERE id = $1`, ['P-SD2', later(2), later(3)]);
+        const tab = await openTable(c, br, await newTable(c, br, 'N2'), {}, STAFF);
+        const order = () => addRound(c, br, tab.orderId, { clientUuid: uuid(),
+            cart: [{ productId: 'P-SD2', serveType: 'STD', qty: 1, mods: [] }] }, STAFF, 'STAFF');
+        await assert.rejects(order(), (e) => e.status === 409 && /ขายเฉพาะเวลา/.test(e.message));
+        await c.query(`UPDATE product SET avail_from = $2, avail_to = $3 WHERE id = $1`, ['P-SD2', later(-1), later(1)]);
+        await setAvailability(c, br, 'P-SD2', false, STAFF, 0);
+        await assert.rejects(order(), (e) => e.status === 409 && /หมด/.test(e.message));
+        await setAvailability(c, br, 'P-SD2', false, STAFF, 5);
+        await order();
+        assert.equal((await c.query(`SELECT stock_qty FROM product WHERE id = 'P-SD2'`)).rows[0].stock_qty, 4);
+    });
+});
+
 test('ป้ายโต๊ะซ้ำ → 409 พร้อมข้อความที่อ่านรู้เรื่อง', async () => {
     await inTx(async (c) => {
         const br = await branchOf(c);
@@ -231,5 +284,148 @@ test('ตารางใหม่ลง outbox และ qr_token ไม่อ�
         const sess = rows.filter((r) => r.entity === 'table_session');
         assert.ok(sess.length && sess.every((r) => r.payload.qr_token === undefined));
         assert.ok(rows.some((r) => r.entity === 'order_station_status' && r.entity_id === `${tab.orderId}:1:KITCHEN`));
+    });
+});
+
+test('เมนูจากส่วนกลางทางเดียว (ค่าเริ่มต้น) — สาขาเพิ่ม/แก้/ปิดการขายไม่ได้ แต่ยังกดหมดได้', async () => {
+    const { saveProduct, archiveProduct, setAvailability } = require('../../src/routes/admin');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        await c.query("DELETE FROM app_setting WHERE branch_id = $1 AND key = 'menuFromHqOnly'", [br]);
+        const locked = (e) => e.status === 409 && /ส่วนกลาง/.test(e.message);
+        await assert.rejects(saveProduct(c, br, null, { nameTh: 'ใหม่', prices: { STD: 10 } }, STAFF), locked);
+        await assert.rejects(saveProduct(c, br, 'P-SK1', { nameTh: 'แก้', prices: { STD: 1 } }, STAFF), locked);
+        await assert.rejects(archiveProduct(c, br, 'P-SK1', STAFF), locked);
+        await setAvailability(c, br, 'P-SK1', true, STAFF);
+    });
+});
+
+const SIDE = { productId: 'P-SD1', serveType: 'STD', qty: 2, mods: [] };
+
+test('ย้ายโต๊ะ: บิล รอบ และใบ QR ตามไป · ย้ายไปโต๊ะที่ไม่ว่างไม่ได้', async () => {
+    const { moveTable } = require('../../src/routes/rf-bill');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const a = await newTable(c, br, 'MV1');
+        const b = await newTable(c, br, 'MV2');
+        const busy = await newTable(c, br, 'MV3');
+        const tab = await openTable(c, br, a, {}, STAFF);
+        await openTable(c, br, busy, {}, STAFF);
+        await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart: [SIDE] }, STAFF, 'STAFF');
+        const token = (await c.query('SELECT qr_token FROM table_session WHERE order_id = $1', [tab.orderId])).rows[0].qr_token;
+
+        await assert.rejects(moveTable(c, br, a, busy, STAFF), (e) => e.status === 409 && /ไม่ว่าง/.test(e.message));
+        await assert.rejects(moveTable(c, br, b, a, STAFF), (e) => e.status === 409);   // ต้นทางไม่มีบิล
+        await assert.rejects(moveTable(c, br, a, a, STAFF), (e) => e.status === 400);
+
+        const out = await moveTable(c, br, a, b, STAFF);
+        assert.equal(out.orderId, tab.orderId);
+        const label = (await c.query('SELECT label FROM dining_table WHERE id = $1', [b])).rows[0].label;
+        const o = (await c.query('SELECT table_label FROM cf_order WHERE id = $1', [tab.orderId])).rows[0];
+        assert.equal(o.table_label, label);
+        const v = await visitByToken(c, br, token);
+        assert.equal(v.t.id, b);                                  // ใบ QR เดิมชี้โต๊ะใหม่
+        await openTable(c, br, a, {}, STAFF);                     // โต๊ะเดิมว่างแล้ว
+    });
+});
+
+test('ส่วนลดท้ายบิล: เพดานแคชเชียร์ · เหตุผล · สั่งเพิ่มแล้วส่วนลดคงเดิม · จ่ายตามยอดหลังลด', async () => {
+    const { setDiscount } = require('../../src/routes/rf-bill');
+    const BOSS = Object.assign({}, STAFF, { actorUserId: 'U-2', user: { id: 'U-2', role: 'MANAGER' } });
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        await c.query("DELETE FROM app_setting WHERE branch_id = $1 AND key = 'cashierDiscountLimit'", [br]);
+        const tab = await openTable(c, br, await newTable(c, br, 'DC1'), {}, STAFF);
+        await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart: [SIDE] }, STAFF, 'STAFF');
+        const bill = async () => {
+            const o = (await c.query('SELECT subtotal, discount, total FROM cf_order WHERE id = $1', [tab.orderId])).rows[0];
+            return [Number(o.subtotal), Number(o.discount), Number(o.total)];
+        };
+        const [sub] = await bill();
+
+        // ค่าเริ่มต้น 0 = แคชเชียร์ให้เองไม่ได้
+        await assert.rejects(setDiscount(c, br, tab.orderId, { value: 5, reason: 'ลูกค้าประจำ' }, STAFF), (e) => e.status === 403);
+        await assert.rejects(setDiscount(c, br, tab.orderId, { value: 5 }, BOSS), (e) => e.status === 400);        // ไม่มีเหตุผล
+        await assert.rejects(setDiscount(c, br, tab.orderId, { value: sub, reason: 'x' }, BOSS), (e) => e.status === 400);
+
+        await setDiscount(c, br, tab.orderId, { type: 'PERCENT', value: 10, reason: 'อาหารช้า' }, BOSS);
+        const d = Math.round(sub * 10) / 100;
+        assert.deepEqual(await bill(), [sub, d, sub - d]);
+
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'cashierDiscountLimit','BRANCH','5')`, [br]);
+        await assert.rejects(setDiscount(c, br, tab.orderId, { value: 6, reason: 'x' }, STAFF), (e) => e.status === 403);
+        await setDiscount(c, br, tab.orderId, { value: 5, reason: 'ลูกค้าประจำ' }, STAFF);
+
+        await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart: [SIDE] }, STAFF, 'STAFF');
+        assert.deepEqual(await bill(), [sub * 2, 5, sub * 2 - 5]);
+
+        await transition(c, br, tab.orderId, 'BILL_REQUESTED', {}, STAFF);
+        await transition(c, br, tab.orderId, 'WAITING_CASH', {}, STAFF);
+        await transition(c, br, tab.orderId, 'PAID', { received: 500 }, STAFF);
+        const pay = (await c.query("SELECT amount FROM payment WHERE order_id = $1 AND status = 'PAID'", [tab.orderId])).rows[0];
+        assert.equal(Number(pay.amount), sub * 2 - 5);
+        await assert.rejects(setDiscount(c, br, tab.orderId, { value: 1, reason: 'x' }, BOSS), (e) => e.status === 409);
+    });
+});
+
+test('ขายหน้าร้าน: ส่วนลดมากับการสร้างบิล · คีออสก์ส่งส่วนลดมาเองไม่ได้', async () => {
+    const BOSS = Object.assign({}, STAFF, { actorUserId: 'U-2', user: { id: 'U-2', role: 'MANAGER' } });
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const body = () => ({ clientUuid: uuid(), channel: 'POS', submitAs: 'WAITING_CASH', expectTotal: 20, cart: [SIDE],
+                              discount: { type: 'AMOUNT', value: 5, reason: 'ลูกค้าประจำ' } });
+        await assert.rejects(createOrder(c, br, body(), TABLET), (e) => e.status === 403);
+        const out = await createOrder(c, br, body(), BOSS);
+        assert.equal(out.total, 15);
+        const o = (await c.query('SELECT status, discount, total FROM cf_order WHERE id = $1', [out.orderId])).rows[0];
+        assert.deepEqual([o.status, Number(o.discount), Number(o.total)], ['WAITING_CASH', 5, 15]);
+    });
+});
+
+test('ลูกค้าสั่งผ่าน QR โหมดรอรับ: พักรอบ → รับ = บวกยอด+เข้าครัว · ปฏิเสธ = ไม่บวกยอด · AUTO ยังเข้าครัวทันที', async () => {
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const tab = await openTable(c, br, await newTable(c, br, 'Q1'), { guests: 2 }, STAFF, { origin: 'http://lan:8080' });
+        const order = async () => (await c.query('SELECT total FROM cf_order WHERE id = $1', [tab.orderId])).rows[0];
+        const kitchen = async (n) => (await c.query('SELECT count(*)::int AS n FROM order_station_status WHERE order_id = $1 AND round_no = $2', [tab.orderId, n])).rows[0].n;
+        const cart = [{ productId: 'P-DR1', serveType: 'ICED', qty: 1, mods: [{ optionId: 'MO-S50' }, { optionId: 'MO-I-N' }] }];
+
+        // ค่าเริ่มต้น AUTO: เข้าครัวทันที
+        const a = await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart }, QR, 'TABLE_QR');
+        assert.ok(!a.pending);
+        assert.equal(await kitchen(a.roundNo), 1);
+        const base = Number((await order()).total);
+
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'qrOrderMode','BRANCH','"CONFIRM"')`, [br]);
+        const u = uuid();
+        const p1 = await addRound(c, br, tab.orderId, { clientUuid: u, cart }, QR, 'TABLE_QR');
+        assert.equal(p1.pending, true);
+        assert.equal(Number((await order()).total), base, 'รอบรอรับยังไม่บวกยอดบิล');
+        assert.equal(await kitchen(p1.roundNo), 0, 'ยังไม่เข้าครัว');
+        const dup = await addRound(c, br, tab.orderId, { clientUuid: u, cart }, QR, 'TABLE_QR');       // กดซ้ำ = รอบเดิม
+        assert.deepEqual([dup.roundNo, dup.duplicate, dup.pending], [p1.roundNo, true, true]);
+        // rounds = ทุกรอบพร้อมเวลา (รอบแรกส่งแล้ว · รอบที่พักไว้เป็น PENDING)
+        const sum = (await tabSummary(c, tab.orderId)).rounds;
+        assert.deepEqual(sum.map((r) => r.status), ['SENT', 'PENDING']);
+        assert.ok(sum.every((r) => r.at), 'ทุกรอบต้องมีเวลาที่สั่ง');
+        // พนักงานสั่งเอง (STAFF) ไม่ต้องรอรับ แม้เปิดโหมดรอรับ
+        const s1 = await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart }, STAFF, 'STAFF');
+        assert.ok(!s1.pending);
+
+        const before = Number((await order()).total);
+        await acceptRound(c, br, tab.orderId, p1.roundNo, STAFF);
+        assert.equal(Number((await order()).total), before + p1.subtotal);
+        assert.equal(await kitchen(p1.roundNo), 1);
+        assert.equal((await acceptRound(c, br, tab.orderId, p1.roundNo, STAFF)).already, true);          // กดซ้ำไม่บวกซ้ำ
+        assert.equal(Number((await order()).total), before + p1.subtotal);
+
+        const p2 = await addRound(c, br, tab.orderId, { clientUuid: uuid(), cart }, QR, 'TABLE_QR');
+        await rejectRound(c, br, tab.orderId, p2.roundNo, 'ของหมด', STAFF);
+        assert.equal(Number((await order()).total), before + p1.subtotal);
+        assert.equal(await kitchen(p2.roundNo), 0);
+        const rej = (await tabSummary(c, tab.orderId)).rounds.find((r) => r.round === p2.roundNo);
+        assert.deepEqual([rej.status, rej.reason], ['REJECTED', 'ของหมด']);
+        await assert.rejects(acceptRound(c, br, tab.orderId, p2.roundNo, STAFF), (e) => e.status === 409);
+        await assert.rejects(rejectRound(c, br, tab.orderId, p1.roundNo, 'x', STAFF), (e) => e.status === 409);   // เข้าครัวแล้วปฏิเสธไม่ได้
     });
 });

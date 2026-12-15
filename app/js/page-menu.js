@@ -21,6 +21,11 @@ const MenuPage = {
     state: { cat: 'all', onSale: false, soldOut: false },
     draft: null,
 
+    /** HQ คุมเมนู (menuFromHqOnly) = ทั้งหน้าดูได้อย่างเดียว ยกเว้นสวิตช์ "หมด" · เซิร์ฟเวอร์ตรวจซ้ำด้วย assertMenuEditable */
+    viewOnly() { return !!CFStore.settings().menuFromHqOnly; },
+    /** ของชิ้นนี้แก้ไม่ได้: ทั้งร้านดูอย่างเดียว หรือเป็นของส่วนกลาง */
+    locked(x) { return this.viewOnly() || !!(x && x.source === 'HQ'); },
+
     /* ══════════════════════════════════════════════════════
        RENDER
        ══════════════════════════════════════════════════════ */
@@ -69,8 +74,9 @@ const MenuPage = {
         // (กดเรียงคอลัมน์/ค้นหาใน DataTables → ซ่อนที่จับชั่วคราว ดู syncDrag)
         // มีของ HQ ปนอยู่ = ลากไม่ได้ (ลำดับของ HQ ส่งลงมาทางเดียว สาขาเรียงเองไม่ได้)
         const canMove = this.state.cat !== 'all' && !this.state.onSale && !this.state.soldOut &&
-            !list.some((p) => p.source === 'HQ');
+            !list.some((p) => this.locked(p));
         this._list = list;
+        const viewOnly = this.viewOnly();
         const rows = list.map((p) => {
             const cat = CFStore.byId('categories', p.categoryId);
             const serves = CFApp.serveTypesOf(p);
@@ -111,15 +117,15 @@ const MenuPage = {
                 ${showPrice ? `<td class="cf-right cf-money cf-nowrap" data-order="${prices.length ? Math.min(...prices) : 0}">${CFApp.priceSummary(p)}</td>` : ''}
                 <td>${badge}</td>
                 <td class="cf-nowrap cf-right">
-                    <button class="ds-icon-btn edit" title="${hq ? 'ดูรายละเอียด / ตั้งสถานะหมด' : 'แก้ไข'}" onclick="MenuPage.openProduct('${p.id}')">
-                        <i data-lucide="pencil"></i>
+                    <button class="ds-icon-btn edit" title="${hq || viewOnly ? 'ดูรายละเอียด / ตั้งสถานะหมด' : 'แก้ไข'}" onclick="MenuPage.openProduct('${p.id}')">
+                        <i data-lucide="${viewOnly ? 'eye' : 'pencil'}"></i>
                     </button>
-                    <button class="ds-icon-btn edit" title="ทำสำเนา — สร้างสินค้าใหม่จากตัวนี้" onclick="MenuPage.openProduct('${p.id}', true)">
+                    ${viewOnly ? '' : `<button class="ds-icon-btn edit" title="ทำสำเนา — สร้างสินค้าใหม่จากตัวนี้" onclick="MenuPage.openProduct('${p.id}', true)">
                         <i data-lucide="copy"></i>
                     </button>
                     <button class="ds-icon-btn" ${hq ? 'disabled' : ''} title="${hq ? 'เมนูกลาง — ปิดการขายจากส่วนกลาง (สาขาตั้งหมดได้ในหน้าแก้ไข)' : 'ปิดการขาย (ไม่ได้ลบ — เปิดกลับได้ในหน้าแก้ไข)'}" onclick="MenuPage.remove('${p.id}')">
                         <i data-lucide="archive"></i>
-                    </button>
+                    </button>`}
                 </td>
             </tr>`;
         }).join('');
@@ -136,10 +142,14 @@ const MenuPage = {
         refreshIcons();
         CFTable.mount('prodTable', {
             small: false,
-            language: Object.assign({}, CFTable.TH, { emptyTable: 'ไม่พบสินค้าที่ตรงเงื่อนไข', searchPlaceholder: 'ค้นหาชื่อสินค้า…' }),
+            language: Object.assign({}, CFTable.TH, { emptyTable: viewOnly && !products.length
+                ? 'ยังไม่มีเมนู — เชื่อมต่อส่วนกลางที่หน้าภาพรวมเพื่อรับเมนู' : 'ไม่พบสินค้าที่ตรงเงื่อนไข', searchPlaceholder: 'ค้นหาชื่อสินค้า…' }),
             onDraw: (dt) => this.syncDrag(dt),
         });
         CFApp.applyRoleGate();
+        // ดูอย่างเดียว: ซ่อนปุ่มเพิ่ม/ปรับราคา (ต้องทำหลัง applyRoleGate ซึ่งตั้ง display ตามสิทธิ์)
+        if (viewOnly) document.querySelectorAll('.js-menu-write').forEach((b) => { b.style.display = 'none'; });
+        document.getElementById('menuViewOnly').style.display = viewOnly ? '' : 'none';
     },
 
     /** ลากได้เฉพาะตอนเรียงตามลำดับคีออสก์ — กดเรียงคอลัมน์หรือค้นหาอยู่ = ซ่อนที่จับ (ผู้ใช้เลือก 21/10/2569) */
@@ -164,6 +174,7 @@ const MenuPage = {
     /** copy = ทำสำเนา: สินค้าใหม่ที่ค่าทุกอย่างเหมือนตัวเดิม แก้แค่ชื่อกับราคาแล้วบันทึก */
     openProduct(id, copy) {
         const p = id ? CFStore.byId('products', id) : null;
+        if (this.viewOnly() && (!p || copy)) return;
 
         // หมวดตั้งต้น = หมวดที่กำลังดูอยู่ ไม่งั้นหมวดแรกที่เปิดใช้งาน (ไม่ hard-code รหัสหมวด)
         const firstCat = CFStore.all('categories').find((c) => c.active !== false);
@@ -185,11 +196,11 @@ const MenuPage = {
         this._previewServe = CFApp.serveTypesOf(this.draft)[0] || 'STD';
 
         // เมนูกลางจาก HQ: สาขาเปลี่ยนได้แค่สถานะหมด (ซิงก์ทางเดียว ห้ามแก้สองที่)
-        this._hqLocked = !!(p && !copy && p.source === 'HQ');
+        this._hqLocked = !!(p && !copy && this.locked(p));
         const lockNote = this._lockNote = this._hqLocked ? `
             <div class="cf-lock-note">
                 <i data-lucide="lock" class="icon-sm"></i>
-                <span>เมนูนี้จัดการจากส่วนกลาง สาขาเปลี่ยนได้เฉพาะสถานะ "หมด" — ชื่อ ราคา และตัวเลือกต้องแก้ที่ระบบส่วนกลาง</span>
+                <span>เมนูนี้จัดการจากส่วนกลาง สาขาเปลี่ยนได้เฉพาะสถานะ "หมด" และจำนวนสต็อก — ชื่อ ราคา และตัวเลือกต้องแก้ที่ระบบส่วนกลาง</span>
             </div>` : '';
 
         Drawer.open({
@@ -226,7 +237,7 @@ const MenuPage = {
         if (!this._hqLocked) return;
         const host = document.querySelector('.drawer-body') || document;
         host.querySelectorAll('input, select, textarea, button').forEach((el) => {
-            if (el.closest('#tgSoldOut') || el.closest('.drawer-footer')) return;     // กล่อง หมด/มีของ ยังกดได้
+            if (el.closest('#tgSoldOut') || el.closest('#fStockMode') || el.id === 'fStock' || el.closest('.drawer-footer')) return;     // หมด/มีของ กับสต็อก ยังแก้ได้
             el.disabled = true;
         });
     },
@@ -721,13 +732,14 @@ const MenuPage = {
     openGroup(groupId) {
         if (Drawer.isOpen() && document.getElementById('fNameTh')) this.captureForm();   // มาจากฟอร์มสินค้า
         const g = groupId ? CFStore.byId('modifierGroups', groupId) : null;
+        if (this.viewOnly() && !g) return;
         const rules = groupId ? CFStore.where('modifierRules', (r) => r.groupId === groupId) : [];
         this._gd = {
             id: g ? g.id : null,
             nameTh: g ? g.nameTh : '', nameEn: g ? g.nameEn || '' : '',
             type: g ? g.type : 'SINGLE', required: g ? !!g.required : false,
             maxSelect: g && g.maxSelect ? g.maxSelect : '', active: g ? g.active !== false : true,
-            hq: !!(g && g.source === 'HQ'),
+            hq: this.locked(g),
             serves: rules.filter((r) => r.serveType).map((r) => r.serveType),
             cats: rules.filter((r) => r.categoryId).map((r) => r.categoryId),
         };
@@ -893,7 +905,7 @@ const MenuPage = {
         const g = CFStore.byId('modifierGroups', this._gd.id);
         const o = optionId ? CFStore.byId('modifierOptions', optionId) : null;
         this._od = {
-            hq: !!(o && o.source === 'HQ') || !!(g && g.source === 'HQ'),
+            hq: this.locked(o) || this.locked(g),
             id: o ? o.id : null, single: !!g && g.type === 'SINGLE',
             isDefault: o ? !!o.isDefault : false, active: o ? o.active !== false : true,
         };
@@ -975,8 +987,8 @@ const MenuPage = {
             contentHtml: '<div id="groupList"></div>',
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
-                <button class="btn btn-primary" onclick="MenuPage.openGroup()">
-                    <i data-lucide="plus" class="icon-sm"></i> เพิ่มกลุ่มตัวเลือก</button>`,
+                ${this.viewOnly() ? '' : `<button class="btn btn-primary" onclick="MenuPage.openGroup()">
+                    <i data-lucide="plus" class="icon-sm"></i> เพิ่มกลุ่มตัวเลือก</button>`}`,
             onOpen: () => this.renderGroupList(),
         });
     },
@@ -1010,7 +1022,7 @@ const MenuPage = {
         }).join('');
         el.innerHTML = `
             <div class="cf-mlist">${rows || '<div class="ds-empty-sm">ยังไม่มีกลุ่มตัวเลือก</div>'}</div>
-            <div class="ds-note">ตัวเลือกผูกกับ "แบบเสิร์ฟ" และ "หมวด" ไม่ได้ผูกกับสินค้าทีละตัว · กดที่แถวเพื่อแก้ไข</div>`;
+            <div class="ds-note">ตัวเลือกผูกกับ "แบบเสิร์ฟ" และ "หมวด" ไม่ได้ผูกกับสินค้าทีละตัว · กดที่แถวเพื่อ${this.viewOnly() ? 'ดู' : 'แก้ไข'}</div>`;
         refreshIcons();
     },
 
@@ -1024,8 +1036,8 @@ const MenuPage = {
             contentHtml: '<div id="catList"></div>',
             footerHtml: `
                 <button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>
-                <button class="btn btn-primary" onclick="MenuPage.openCategory()">
-                    <i data-lucide="plus" class="icon-sm"></i> เพิ่มหมวด</button>`,
+                ${this.viewOnly() ? '' : `<button class="btn btn-primary" onclick="MenuPage.openCategory()">
+                    <i data-lucide="plus" class="icon-sm"></i> เพิ่มหมวด</button>`}`,
             onOpen: () => this.renderCatList(),
         });
     },
@@ -1037,7 +1049,8 @@ const MenuPage = {
         const cats = CFStore.all('categories').slice().sort((a, b) => a.sort - b.sort);
         const count = (id) => CFStore.where('products', (p) => p.categoryId === id).length;
         // มีหมวดของ HQ ปนอยู่ = ลากเรียงไม่ได้ (ลำดับของ HQ ส่งลงมาทางเดียว)
-        const mixed = cats.some((c) => c.source === 'HQ');
+        const viewOnly = this.viewOnly();
+        const mixed = cats.some((c) => this.locked(c));
         // กดที่แถว = แก้ไข · กดค้างแล้วลาก = เรียงลำดับ · ปุ่มลบหยุด event ไม่ให้เปิดหน้าแก้ไขซ้อน
         el.innerHTML = `
             <div class="cf-mlist">${cats.map((c) => `
@@ -1054,18 +1067,20 @@ const MenuPage = {
                         <span class="cf-mrow-num"><b>${count(c.id)}</b> สินค้า</span>
                     </div>
                     <div class="cf-mrow-acts" onclick="event.stopPropagation()">
-                        ${count(c.id) || c.source === 'HQ' ? '' : `<button class="ds-icon-btn delete" title="ลบ (หมวดว่าง)" onclick="MenuPage.deleteCategory('${c.id}')"><i data-lucide="trash-2"></i></button>`}
+                        ${count(c.id) || this.locked(c) ? '' : `<button class="ds-icon-btn delete" title="ลบ (หมวดว่าง)" onclick="MenuPage.deleteCategory('${c.id}')"><i data-lucide="trash-2"></i></button>`}
                     </div>
                     <i data-lucide="chevron-right" class="icon-sm"></i>
                 </div>`).join('')}
             </div>
-            <div class="ds-note">${mixed ? 'มีหมวดกลางจากส่วนกลาง — เรียงลำดับที่ส่วนกลาง · ' : 'กดค้างแล้วลากเพื่อเรียงลำดับ (= ลำดับแท็บบนคีออสก์) · '}กดที่แถวเพื่อแก้ไข · ลบได้เฉพาะหมวดที่ไม่มีสินค้า</div>`;
+            <div class="ds-note">${viewOnly ? 'ดูได้อย่างเดียว — แก้ที่ระบบส่วนกลาง · กดที่แถวเพื่อดู'
+                : (mixed ? 'มีหมวดกลางจากส่วนกลาง — เรียงลำดับที่ส่วนกลาง · ' : 'กดค้างแล้วลากเพื่อเรียงลำดับ (= ลำดับแท็บบนคีออสก์) · ') + 'กดที่แถวเพื่อแก้ไข · ลบได้เฉพาะหมวดที่ไม่มีสินค้า'}</div>`;
         refreshIcons();
     },
 
     openCategory(id) {
         const c = id ? CFStore.byId('categories', id) : null;
-        this._cd = { id: c ? c.id : null, active: c ? c.active !== false : true, hq: !!(c && c.source === 'HQ') };
+        if (this.viewOnly() && !c) return;
+        this._cd = { id: c ? c.id : null, active: c ? c.active !== false : true, hq: this.locked(c) };
         const e = CFApp.esc;
         Drawer.open({
             title: c ? 'แก้ไขหมวด — ' + e(c.nameTh) : 'เพิ่มหมวด',
@@ -1169,8 +1184,11 @@ const MenuPage = {
 
         if (this._hqLocked) {
             if (CFStore.mode !== 'api') { Drawer.close(); return; }
-            CFStore.cmd('patch', '/api/products/' + encodeURIComponent(d.id) + '/availability',
-                { soldOut: !!d.soldOut })
+            const stockQty = d.stockQty == null ? null : d.stockQty;
+            const cur = CFStore.byId('products', d.id);
+            // เติมสต็อกจาก 0 = ปลด "หมด" ที่ระบบตั้งเองให้ด้วย
+            const soldOut = !!d.soldOut && !(stockQty > 0 && cur && cur.stockQty === 0);
+            CFStore.cmd('patch', '/api/products/' + encodeURIComponent(d.id) + '/availability', { soldOut, stockQty })
                 .then(() => { Drawer.close(); showToast('บันทึกสถานะแล้ว', 'success'); })
                 .catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 4000));
             return;

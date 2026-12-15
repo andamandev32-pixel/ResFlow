@@ -10,7 +10,7 @@ const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
 
 const { publish } = require('./stream');
 const { audit, touch, ApiError, businessDate, branchCode } = require('./orders');
-const { saveSettingsLayer, SettingsError } = require('../settings');
+const { effectiveSettings, saveSettingsLayer, SettingsError } = require('../settings');
 
 /**
  * ของที่ส่วนกลางเป็นเจ้าของ (source = 'HQ') สาขาแก้ไม่ได้
@@ -22,6 +22,13 @@ async function assertBranchOwned(c, table, id, branchId, what) {
     if (!r.rows.length) throw new ApiError(404, 'ไม่พบ' + what);
     if (r.rows[0].source === 'HQ') {
         throw new ApiError(409, what + 'นี้จัดการจากส่วนกลาง — แก้ที่ระบบส่วนกลาง (สาขาเปลี่ยนได้เฉพาะสถานะหมด)');
+    }
+}
+
+/** menuFromHqOnly (ค่าเริ่มต้นเปิด) = สาขาเพิ่ม/แก้/ลบเมนูและราคาไม่ได้เลย รวมถึงของที่สาขาสร้างเอง · สถานะ "หมด" ไม่ผ่านตรงนี้ */
+async function assertMenuEditable(c, branchId) {
+    if ((await effectiveSettings(c, branchId)).settings.menuFromHqOnly) {
+        throw new ApiError(409, 'เมนูและราคาแก้ที่ส่วนกลางเท่านั้น — สาขาดูได้อย่างเดียว (เปลี่ยนได้เฉพาะสถานะหมด)');
     }
 }
 
@@ -41,6 +48,7 @@ const STATIONS = CF_STATION_KEYS;
  *    ไม่ใช่ตั้งเป็น 0 (ราคา 0 แปลว่า "แจกฟรี" ซึ่งคนละเรื่องกับ "ไม่มีขาย")
  */
 async function saveProduct(c, branchId, id, body, ctx) {
+    await assertMenuEditable(c, branchId);
     const name = String(body.nameTh || '').trim();
     if (!name) throw new ApiError(400, 'ต้องระบุชื่อสินค้า (ไทย)');
 
@@ -134,6 +142,7 @@ async function saveProduct(c, branchId, id, body, ctx) {
 
 /** ปิดการขาย — ไม่ลบจริง เพื่อให้ออเดอร์ย้อนหลังยังอ่านชื่อสินค้าได้ */
 async function archiveProduct(c, branchId, id, ctx) {
+    await assertMenuEditable(c, branchId);
     await assertBranchOwned(c, 'product', id, branchId, 'สินค้า');
     const r = await c.query(
         `UPDATE product SET active = false, updated_at = now()
@@ -151,10 +160,17 @@ async function archiveProduct(c, branchId, id, ctx) {
 }
 
 /** หมด / มีของ — สาขาตั้งได้แม้เป็นสินค้าจากเมนูกลาง */
-async function setAvailability(c, branchId, id, soldOut, ctx) {
+async function setAvailability(c, branchId, id, soldOut, ctx, stockQty) {
+    // สต็อกเป็นของหน้างานเหมือน "หมด": undefined = ไม่แตะ · null = เลิกนับ · 0 = หมด
+    const setStock = stockQty !== undefined;
+    const stock = !setStock || stockQty === null || stockQty === '' ? null : Number(stockQty);
+    if (stock != null && !(Number.isInteger(stock) && stock >= 0 && stock <= 100000)) {
+        throw new ApiError(400, 'จำนวนสต็อกต้องเป็นจำนวนเต็ม 0 ขึ้นไป');
+    }
     const r = await c.query(
-        `UPDATE product SET sold_out = $3 WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL
-         RETURNING name_th`, [id, branchId, !!soldOut]);
+        `UPDATE product SET sold_out = $3, stock_qty = CASE WHEN $4::boolean THEN $5::int ELSE stock_qty END
+          WHERE id = $1 AND branch_id = $2 AND deleted_at IS NULL
+         RETURNING name_th`, [id, branchId, !!soldOut || stock === 0, setStock, stock]);
     if (!r.rows.length) throw new ApiError(404, 'ไม่พบสินค้า');
     await audit(c, branchId, {
         eventType: 'PRODUCT_UPDATE', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
@@ -246,6 +262,9 @@ async function openShift(c, branchId, body, ctx) {
     const open = (await c.query(
         "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
     if (open) throw new ApiError(409, 'มีรอบ ' + open.id + ' เปิดอยู่แล้ว');
+    // ลำดับเปิดร้าน: มีเมนูก่อน (เชื่อมต่อส่วนกลาง) แล้วค่อยเปิดรอบ
+    const menu = await c.query('SELECT 1 FROM product WHERE branch_id = $1 AND active AND deleted_at IS NULL LIMIT 1', [branchId]);
+    if (!menu.rows.length) throw new ApiError(409, 'ยังไม่มีเมนู — เชื่อมต่อส่วนกลางก่อน แล้วค่อยเปิดรอบ');
     const { id, carried } = await insertShift(c, branchId, cash, ctx, true);
     await audit(c, branchId, {
         eventType: 'SHIFT_OPEN', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
@@ -357,7 +376,7 @@ function registerAdmin(app, deps) {
     app.patch('/api/products/:id/availability', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'MENU_EDIT');
-        const out = await tx((c) => setAvailability(c, branchId(), req.params.id, (req.body || {}).soldOut, ctx));
+        const out = await tx((c) => setAvailability(c, branchId(), req.params.id, (req.body || {}).soldOut, ctx, (req.body || {}).stockQty));
         publish(branchId(), { entity: 'products', op: 'update', id: req.params.id });
         return out;
     }));
@@ -379,6 +398,7 @@ function registerAdmin(app, deps) {
         }
 
         await tx(async (c) => {
+            await assertMenuEditable(c, branchId());
             await assertBranchOwned(c, 'modifier_group', req.params.id, branchId(), 'กลุ่มตัวเลือก');
             const r = await c.query(
                 `UPDATE modifier_group SET name_th = $3,
@@ -485,4 +505,4 @@ function runBackup(reason) {
     }
 }
 
-module.exports = { registerAdmin, assertBranchOwned, saveProduct, archiveProduct, setAvailability, saveSettings, closeShift };
+module.exports = { registerAdmin, assertBranchOwned, assertMenuEditable, saveProduct, archiveProduct, setAvailability, saveSettings, openShift, closeShift };

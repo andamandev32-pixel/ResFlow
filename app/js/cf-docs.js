@@ -18,6 +18,16 @@ const CFDocs = {
         return !!o && ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'].includes(o.status);
     },
 
+    /** หัวใบม้วน (ทางสำรองผ่านเบราว์เซอร์) — ให้ตรงกับ shopHead() ใน api/src/print/raster.js */
+    _shopHead(s, { logo = true } = {}) {
+        const e = CFApp.esc;
+        return '<div class="cf-rc-center">'
+            + (logo ? `<img class="cf-rc-logo" src="${e(s.brandLogo || 'img/brand/logo.png')}" alt="">` : '')
+            + `<div class="cf-rc-lg">${e(s.shopName)}</div>`
+            + (s.address ? `<div class="cf-rc-sm">${e(s.address)}</div>` : '')
+            + '</div>';
+    },
+
     receiptRoll(orderId, width) {
         const narrow = width === '58mm';
         const e = CFApp.esc;
@@ -29,10 +39,9 @@ const CFDocs = {
         const pay = CFOrders.payment(orderId);
         const vat = o.total - (o.total / (1 + s.vatPercent / 100));
 
-        /* ── หัวใบเสร็จ: 58 มม. ตัดที่อยู่ทิ้ง เหลือแค่ชื่อร้าน + เลขผู้เสียภาษี ── */
-        let html = '<div class="cf-rc-center">';
-        html += `<div class="cf-rc-lg">${e(s.shopName)}</div>`;
-        if (!narrow) html += `<div class="cf-rc-sm">${e(s.branch)}</div><div class="cf-rc-sm">${e(s.address)}</div>`;
+        /* ── หัวใบเสร็จ: โลโก้ ชื่อร้าน ที่อยู่ ── */
+        let html = this._shopHead(s);
+        html += '<div class="cf-rc-center">';
         html += `<div class="cf-rc-sm">เลขประจำตัวผู้เสียภาษี ${e(s.taxId)}</div>`;
         html += '</div>';
         html += '<div class="cf-rc-hr"></div>';
@@ -108,8 +117,9 @@ const CFDocs = {
 
         const items = CFOrders.items(orderId).filter((i) => i.station === station && i.itemStatus !== 'VOID');
 
-        let html = '<div class="cf-rc-center">';
-        html += `<div class="cf-rc-lg">*** ${e(CFApp.stationLabel(station))} ***</div>`;
+        let html = this._shopHead(CFStore.settings(), { logo: false });
+        html += '<div class="cf-rc-center">';
+        html += `<div class="cf-rc-lg">ใบครัว · ${e(CFApp.stationLabel(station))}</div>`;
         html += '</div>';
         html += '<div class="cf-rc-hr"></div>';
 

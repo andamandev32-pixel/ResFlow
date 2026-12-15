@@ -12,6 +12,7 @@
 'use strict';
 const { hqFetch } = require('./hq-client');
 const { applyConfig } = require('./apply-config');
+const { fetchImages } = require('./media');
 
 const BATCH = 500;
 const PUSH_MS = 3000;
@@ -69,12 +70,25 @@ async function pullOnce({ query, tx, publish }) {
         await query('UPDATE rf_node SET hq_last_pull_at = now()');
         return { paired: true, changed: false };
     }
+    // รูปมาก่อนเมนู — จอที่โหลดใหม่จะได้ไม่เจอรูปเสีย
+    await fetchImages(node, (snap.products || []).map((p) => p.image_url));
     const counts = await tx((c) => applyConfig(c, node.branch_id, snap));
     if (publish) {
         publish(node.branch_id, { entity: 'products', op: 'update', id: 'hq-config' });
         publish(node.branch_id, { entity: 'settings', op: 'update', id: 'hq-config' });
     }
     return { paired: true, changed: true, rev: snap.rev, counts };
+}
+
+/** รูปที่โหลดไม่สำเร็จรอบก่อน (เน็ตหลุดกลางทาง) — เมนูไม่เปลี่ยนแล้วก็ยังตามเก็บ */
+async function retryImages({ query, publish }) {
+    const node = await loadNode(query);
+    const rows = (await query(
+        `SELECT image_url FROM product WHERE branch_id = $1 AND source = 'HQ' AND deleted_at IS NULL
+            AND image_url LIKE '/media/products/%'`, [node.branch_id])).rows;
+    if (await fetchImages(node, rows.map((r) => r.image_url)) && publish) {
+        publish(node.branch_id, { entity: 'products', op: 'update', id: 'hq-config' });
+    }
 }
 
 function startHqSync({ query, tx, publish, log, loops, app, payDeps }) {
@@ -117,6 +131,7 @@ function startHqSync({ query, tx, publish, log, loops, app, payDeps }) {
         try {
             const r = await pullOnce({ query, tx, publish });
             if (!r.paired) delay = 30000;
+            else if (!r.changed) await retryImages({ query, publish });
             if (r.changed && log) log.info(`[hq] รับเมนู/ค่าตั้งกลางรุ่น ${r.rev} แล้ว`);
             pullBackoff = PULL_MS;
         } catch (err) {

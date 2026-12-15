@@ -92,7 +92,9 @@ const TablePage = {
             return;
         }
         const billed = tab.status !== 'OPEN_TAB';
-        const n = tab.items.reduce((s, i) => s + i.qty, 0);
+        const waitNo = new Set((tab.rounds || []).filter((r) => r.status === 'PENDING').map((r) => r.round));
+        const n = tab.items.filter((i) => !waitNo.has(i.round)).reduce((s, i) => s + i.qty, 0);
+        const roundCount = (tab.rounds || []).filter((r) => r.status === 'SENT').length || (n ? 1 : 0);
         btn.hidden = billed || !tab.items.length;
         el.hidden = false;
         // กำลังรอจ่ายอยู่ → ซ่อนปุ่ม (กดซ้ำจะออก QR ใบใหม่ทับใบที่ลูกค้ากำลังสแกน)
@@ -103,14 +105,39 @@ const TablePage = {
             ${billed ? `<div class="rf-tp-banner is-bill">${this.t('เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ หรือยื่นใบ QR ที่แคชเชียร์ได้เลย')}</div>`
                      : `<div class="rf-tp-banner">${this.t('ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้')}</div>`}
             <button type="button" class="rf-tp-tabbar" onclick="TablePage.toggleTab()" aria-expanded="${this.showTab}">
-                <span>${this.t('สั่งแล้ว {n} รายการ', { n })}</span><b>฿${this.money(tab.total)}</b>
+                <span>${this.t('สั่งแล้ว {n} รายการ', { n })}${roundCount > 1 ? ' · ' + this.t('{r} รอบ', { r: roundCount }) : ''}</span><b>฿${this.money(tab.total)}</b>
                 <span class="rf-tp-caret">${this.showTab ? this.t('ซ่อน') : this.t('ดูรายการ')}</span>
             </button>
-            ${this.showTab ? `<div class="rf-tp-list">${tab.items.length ? tab.items.map((i) => `
-                <div class="rf-tp-line"><span>${i.qty} × ${this.esc(this.lang === 'en' && i.nameEn ? i.nameEn : i.name)}
-                    ${this.itemMods(i).length ? `<small>${this.esc(this.itemMods(i).join(' · '))}</small>` : ''}</span>
-                    <span class="rf-tp-st">${i.status === 'READY' ? this.t('เสร็จแล้ว') : this.t('กำลังทำ')}</span></div>`).join('')
+            ${tab.discount > 0 ? `<div class="rf-tp-banner">${this.t('ส่วนลด ฿{amt}', { amt: this.money(tab.discount) })}</div>` : ''}
+            ${waitNo.size ? `<div class="rf-tp-banner is-bill">${this.t('รายการที่เพิ่งสั่งกำลังรอพนักงานรับ — ยังไม่เข้าครัว')}</div>` : ''}
+            ${this.showTab ? `<div class="rf-tp-list">${tab.items.length || (tab.rounds || []).length ? this.roundsHtml(tab.items, tab.rounds)
                 : `<div class="rf-tp-line">${this.t('ยังไม่มีรายการ')}</div>`}</div>` : ''}`;
+    },
+    /** รายการที่สั่งแล้ว จัดเป็นรอบ — ลูกค้าเห็นว่าอะไรสั่งตอนไหน และเสร็จหรือยัง */
+    /** เวลาที่กดสั่ง — ชั่วโมง:นาที ตามเวลาของมือถือ */
+    timeOf(iso) {
+        const d = new Date(iso);
+        return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    },
+    /** รายการที่สั่งแล้ว แยกเป็นรอบ — แต่ละรอบมีเวลาที่กดสั่ง · รายการของรอบนั้น · "ได้แล้ว x/y" ให้ลูกค้าเช็คว่าครบไหม */
+    roundsHtml(items, rounds) {
+        const meta = Object.fromEntries((rounds || []).map((r) => [r.round, r]));
+        const nums = [...new Set(items.map((i) => i.round || 1).concat(Object.keys(meta).map(Number)))].sort((a, b) => a - b);
+        return nums.map((n, idx) => {
+            const m = meta[n] || {};
+            const mine = items.filter((i) => (i.round || 1) === n);
+            const qty = mine.reduce((s, i) => s + i.qty, 0);
+            const got = mine.filter((i) => i.status === 'READY').reduce((s, i) => s + i.qty, 0);
+            const flag = m.status === 'PENDING' ? `<span class="rf-tp-flag is-wait">${this.t('รอพนักงานรับ')}</span>`
+                : m.status === 'REJECTED' ? `<span class="rf-tp-flag is-no">${this.t('ถูกปฏิเสธ')}</span>`
+                : qty ? `<span class="rf-tp-flag ${got >= qty ? 'is-done' : 'is-cook'}">${got >= qty ? this.t('ครบแล้ว') : this.t('ได้แล้ว {got}/{qty}', { got, qty })}</span>` : '';
+            return `<div class="rf-tp-round"><div class="rf-tp-round-h"><span>${this.t('รอบที่ {n}', { n: idx + 1 })}${m.at ? ' · ' + this.t('สั่งเมื่อ {time}', { time: this.timeOf(m.at) }) : ''}</span>${flag}</div>
+            ${m.status === 'REJECTED' && m.reason ? `<div class="rf-tp-line"><small>${this.esc(m.reason)}</small></div>` : ''}
+            ${mine.map((i, k) => `
+            <div class="rf-tp-line"><span>${k + 1}. ${i.qty} × ${this.esc(this.lang === 'en' && i.nameEn ? i.nameEn : i.name)}
+                ${this.itemMods(i).length ? `<small>${this.esc(this.itemMods(i).join(' · '))}</small>` : ''}</span>
+                ${m.status === 'PENDING' || m.status === 'REJECTED' ? '' : `<span class="rf-tp-st ${i.status === 'READY' ? 'is-ready' : ''}">${i.status === 'READY' ? this.t('เสร็จแล้ว') : this.t('กำลังทำ')}</span>`}</div>`).join('')}</div>`;
+        }).join('');
     },
     itemMods(i) { return (this.lang === 'en' && i.modsEn ? i.modsEn : i.mods) || [];
     },
@@ -186,7 +213,9 @@ const TablePage = {
         // รอบนี้เข้าครัวแล้ว — โหลดบิลใหม่ไม่สำเร็จ (เน็ตสะดุด) ต้องไม่ทำให้ลูกค้าคิดว่าสั่งไม่ได้แล้วกดซ้ำ
         await this.loadInfo().catch(() => {});
         this.panel.setMessage('');
-        this.flash(this.t('ส่งรอบ {n} เข้าครัวแล้ว', { n: out.roundNo }));
+        this.flash(out.pending ? this.t('ส่งรอบ {n} แล้ว — รอพนักงานรับ', { n: out.roundNo }) : this.t('ส่งรอบ {n} เข้าครัวแล้ว', { n: out.roundNo }));
+        this.showTab = true;           // เปิดรายการที่สั่งแล้วให้เห็นรอบใหม่ทันที
+        this.renderTab();
         return true;
     },
 
@@ -261,7 +290,8 @@ const TablePage = {
         this.panel = RFOrderPanel.create({
             host: document.getElementById('tpMain'),
             data: () => this.menu,
-            submitLabel: () => this.t('สั่งเลย · ส่งเข้าครัว'),
+            submitLabel: () => (this.info && this.info.confirmMode ? this.t('สั่งเลย · ส่งให้พนักงาน') : this.t('สั่งเลย · ส่งเข้าครัว')),
+            rich: true, cartMode: 'bar', allTab: true,
             lang: () => this.lang,
             onSubmit: (cart, total) => this.submit(cart, total),
         });

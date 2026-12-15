@@ -10,6 +10,7 @@
  *   node src/db/seed.js           ข้อมูลตั้งต้น
  *   node src/db/seed.js --demo    ใส่ออเดอร์ตัวอย่างด้วย (สำหรับเดโม/ทดสอบ)
  *   node src/db/seed.js --force   เขียนทับแม้มีข้อมูลอยู่แล้ว
+ *   node src/db/seed.js --no-menu สาขาจริงใหม่: ไม่ใส่หมวด/สินค้า/ตัวเลือก — เมนูลงมาจาก HQ ตอนจับคู่
  */
 'use strict';
 const path = require('path');
@@ -23,12 +24,14 @@ const { CF_SEED } = require(path.resolve(__dirname, '..', '..', '..', 'app', 'js
 
 const DEMO = process.argv.includes('--demo');
 const FORCE = process.argv.includes('--force');
+const NO_MENU = process.argv.includes('--no-menu');
 
 const { RFSettings } = require(path.resolve(__dirname, '..', '..', '..', 'shared', 'rf-settings.js'));
 
 async function seed(c) {
     const db = CF_SEED(new Date());
     const s = db.settings;
+    if (NO_MENU) for (const k of ['categories', 'products', 'modifierGroups', 'modifierOptions', 'modifierRules']) db[k] = [];
 
     /* ── สาขา ── */
     const branchId = (await c.query(
@@ -138,7 +141,7 @@ async function seed(c) {
     let settingRows = 0;
     for (const [key, value] of Object.entries(s)) {
         const d = RFSettings.DEFS[key];
-        if (!d || JSON.stringify(value) === JSON.stringify(d.def)) continue;
+        if (!d || d.column || JSON.stringify(value) === JSON.stringify(d.def)) continue;      // column = อยู่ในตาราง branch แล้ว
         const err = RFSettings.validate(key, value, 'BRANCH');
         if (err) throw new Error('seed: ' + err);
         await c.query(
@@ -148,15 +151,17 @@ async function seed(c) {
         settingRows++;
     }
 
-    /* ── รอบขายที่เปิดอยู่ ── */
-    const today = new Date().toISOString().slice(0, 10);
-    const code = process.env.RF_BRANCH_CODE || 'MAIN';
-    await c.query(
-        `INSERT INTO shift (id, branch_id, business_date, opened_at, opened_by,
-                            opening_cash, status)
-         VALUES ($1,$2,$3,now(),$4,$5,'OPEN')
-         ON CONFLICT (id) DO NOTHING`,
-        [`SH-${code}-${today.replace(/-/g, '')}-01`, branchId, today, 'U-3', 2000]);
+    /* ── รอบขายที่เปิดอยู่ ── ร้านใหม่ (--no-menu) ไม่เปิดให้: ต้องรับเมนูจากส่วนกลางก่อนแล้วเปิดรอบเอง */
+    if (!NO_MENU) {
+        const today = new Date().toISOString().slice(0, 10);
+        const code = process.env.RF_BRANCH_CODE || 'MAIN';
+        await c.query(
+            `INSERT INTO shift (id, branch_id, business_date, opened_at, opened_by,
+                                opening_cash, status)
+             VALUES ($1,$2,$3,now(),$4,$5,'OPEN')
+             ON CONFLICT (id) DO NOTHING`,
+            [`SH-${code}-${today.replace(/-/g, '')}-01`, branchId, today, 'U-3', 2000]);
+    }
 
     return { branchId, priceRows, settingRows,
              products: db.products.length, users: db.users.length };

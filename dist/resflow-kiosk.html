@@ -2440,7 +2440,20 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         return problems;
     }
 
-    return { CFRulesCore: { groupsFor, hiddenFor, optionsOf, defaultsFor, validate } };
+    /**
+     * อยู่ในช่วงเวลาขายไหม · from/to/now เป็น "HH:MM" · ไม่ตั้ง = ขายทั้งวัน
+     * ช่วงข้ามเที่ยงคืนได้ (22:00–02:00) · เวลา "ถึง" ไม่นับรวม
+     */
+    function inSaleWindow(from, to, now) {
+        if (!from || !to || from === to) return true;
+        return from < to ? (now >= from && now < to) : (now >= from || now < to);
+    }
+    /** เวลาไทยตอนนี้ "HH:MM" — ไม่ขึ้นกับเขตเวลาของเครื่อง */
+    const shopTime = (at) => new Date((at || Date.now()) + 7 * 3600e3).toISOString().slice(11, 16);
+    /** สินค้า (ฝั่งหน้าเว็บ) อยู่นอกเวลาขายตอนนี้ */
+    const offHours = (p) => !!p && !inSaleWindow(p.availFrom, p.availTo, shopTime());
+
+    return { CFRulesCore: { groupsFor, hiddenFor, optionsOf, defaultsFor, validate, inSaleWindow, shopTime, offHours } };
 });
 
 /* ===== rf-i18n.js ===== */
@@ -2503,6 +2516,7 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'ยังไม่มีสินค้าในหมวดนี้': 'Nothing in this category yet',
         'แนะนำ': 'Popular',
         'สินค้าหมด': 'Sold out',
+        'นอกเวลาขาย': 'Not available now',
         'เริ่ม': 'from',
         '{n} รายการ': { one: '{n} item', other: '{n} items' },
         'ตะกร้าว่าง · เลือกเมนูเพื่อเริ่ม': 'Your order is empty · choose a dish to start',
@@ -2663,6 +2677,22 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'ค้นหาเมนู': 'Search menu',
         'หมด': 'Sold out',
         'ไม่พบเมนู': 'No dishes found',
+        'ดูตะกร้า': 'View basket',
+        'รอบที่ {n}': 'Round {n}',
+        'สั่งเมื่อ {time}': 'ordered at {time}',
+        'ครบแล้ว': 'Complete',
+        'ได้แล้ว {got}/{qty}': 'Ready {got}/{qty}',
+        '{r} รอบ': '{r} rounds',
+        'ทั้งหมด': 'All',
+        'รอพนักงานรับ': 'Waiting for staff',
+        'ถูกปฏิเสธ': 'Declined',
+        'รายการที่เพิ่งสั่งกำลังรอพนักงานรับ — ยังไม่เข้าครัว': 'Your latest order is waiting for staff to accept it — not in the kitchen yet',
+        'ส่งรอบ {n} แล้ว — รอพนักงานรับ': 'Round {n} sent — waiting for staff',
+        'สั่งเลย · ส่งให้พนักงาน': 'Order now · send to staff',
+        'ล้างรายการ': 'Clear all',
+        'ล้างคำค้น': 'Clear search',
+        'ลบรายการ': 'Remove',
+        '฿{amt} / ที่': '฿{amt} each',
         'รายการที่จะสั่ง': 'To order',
         '{n} ชิ้น': { one: '{n} item', other: '{n} items' },
         'ยังไม่มีรายการ — แตะเมนูเพื่อเพิ่ม': 'Nothing yet — tap a dish to add it',
@@ -2681,6 +2711,7 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
             'Bill requested — our staff are on the way, or show this QR slip at the cashier',
         'ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้':
             'To pay: show this QR slip at the cashier or tap "Request bill" · valid for this visit only',
+        'ส่วนลด ฿{amt}': 'Discount ฿{amt}',
         'สั่งแล้ว {n} รายการ': { one: 'Ordered {n} item', other: 'Ordered {n} items' },
         'ซ่อน': 'Hide',
         'ดูรายการ': 'Show',
@@ -5376,9 +5407,11 @@ const CFKiosk = {
         const pills = serves.filter((k) => k !== 'STD')
             .map((k) => `<span class="cfk-serve-pill">${e(this.serveShort(k))}</span>`).join('');
 
-        return `<button class="cfk-card" ${p.soldOut ? 'disabled' : `onclick="CFKiosk.openItem('${p.id}')"`}>
-            ${p.recommended && !p.soldOut ? `<span class="cfk-badge cfk-badge-reco">${this.t('แนะนำ')}</span>` : ''}
-            ${p.soldOut ? `<span class="cfk-badge cfk-badge-out">${this.t('สินค้าหมด')}</span>` : ''}
+        const off = CFRulesCore.offHours(p);
+        return `<button class="cfk-card" ${p.soldOut || off ? 'disabled' : `onclick="CFKiosk.openItem('${p.id}')"`}>
+            ${p.recommended && !p.soldOut && !off ? `<span class="cfk-badge cfk-badge-reco">${this.t('แนะนำ')}</span>` : ''}
+            ${p.soldOut ? `<span class="cfk-badge cfk-badge-out">${this.t('สินค้าหมด')}</span>`
+                : off ? `<span class="cfk-badge cfk-badge-out">${this.t('นอกเวลาขาย')}</span>` : ''}
             ${CFKioskArt.tile(p, serves[0])}
             <span class="cfk-card-body">
                 <span class="cfk-card-name">${e(this.nm(p))}</span>
@@ -5427,6 +5460,7 @@ const CFKiosk = {
     openItem(productId, editLineId) {
         const p = CFStore.byId('products', productId);
         if (!p || p.soldOut) { this.toast(this.t('สินค้านี้หมดแล้ว')); return; }
+        if (CFRulesCore.offHours(p)) { this.toast(this.t('นอกเวลาขาย')); return; }
 
         if (editLineId) {
             const l = this.state.cart.find((x) => x.lineId === editLineId);
@@ -5747,7 +5781,7 @@ const CFKiosk = {
 
     upsellPicks() {
         const inCart = new Set(this.state.cart.map((l) => l.productId));
-        const ok = (p) => p.active && !p.soldOut && !inCart.has(p.id);
+        const ok = (p) => p.active && !p.soldOut && !CFRulesCore.offHours(p) && !inCart.has(p.id);
         let picks = CFStore.where('products', (p) => ok(p) && p.recommended);
         ['C-DESSERT', 'C-DRINK'].forEach((c) => {
             if (picks.length < 4) {
@@ -5794,7 +5828,7 @@ const CFKiosk = {
     /** เพิ่มจากหน้าแนะนำ — ใช้ค่าเริ่มต้นของกฎ ไม่ต้องให้ลูกค้าเลือกซ้ำ */
     quickAdd(productId) {
         const p = CFStore.byId('products', productId);
-        if (!p || p.soldOut) return;
+        if (!p || p.soldOut || CFRulesCore.offHours(p)) return;
         const sv = CFApp.serveTypesOf(p)[0];
         this.state.cart.push({
             lineId: 'L' + Date.now().toString(36), productId, serveType: sv, qty: 1,

@@ -51,8 +51,8 @@ async function issueQr(c, branchId, orderId, ctx) {
         throw new ApiError(409, 'ออเดอร์นี้ไม่อยู่ในขั้นตอนที่ออก QR ได้');
     }
 
-    const br = (await c.query('SELECT promptpay_id, name_th FROM branch WHERE id = $1',
-        [branchId])).rows[0];
+    // ผ่าน settingsOf — ส่วนกลางกำหนดพร้อมเพย์ทับของสาขาได้
+    const br = { promptpay_id: (await settingsOf(c, branchId)).promptpayId };
     if (!br.promptpay_id) {
         // บอกให้ชัดว่าต้องไปตั้งที่ไหน — ไม่ใช่ error ลอย ๆ ที่หน้าร้านแก้เองไม่ได้
         throw new ApiError(409,

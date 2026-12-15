@@ -72,12 +72,15 @@ async function saveSettingsLayer(c, branchId, opts, values, actorUserId) {
         if (!d.rows.length) throw new SettingsError(404, 'ไม่พบเครื่องนี้');
     }
 
-    const { hqLocked } = await loadLayers(c, branchId, null);
+    const { hq, hqLocked } = await loadLayers(c, branchId, null);
     const entries = Object.entries(values || {}).filter(([, v]) => v !== undefined);
 
     // ตรวจทั้งหมดก่อน
     for (const [key, value] of entries) {
         if (layer === 'BRANCH' && BRANCH_COLUMNS[key]) {
+            if (RFSettings.DEFS[key] && hq[key]) {
+                throw new SettingsError(409, `"${RFSettings.DEFS[key].label}" ส่วนกลางกำหนดไว้ — แก้ที่ระบบส่วนกลาง`);
+            }
             if (key === 'vatRegistered') {
                 if (typeof value !== 'boolean') throw new SettingsError(400, `"${key}" ต้องเป็น true หรือ false`);
             } else if (value !== null && typeof value !== 'string') {

@@ -1,0 +1,25 @@
+/* ResFlow — หน้าตั้งค่าสาขา (settings.html) · แท็บหน้าตาเดียวกับ "ค่าตั้งกลาง" ของ HQ */
+/* การ์ดหน้าตาเดียวกับ section-card ของ HQ: พื้นขาวล้วน หัวข้อใหญ่ + คำอธิบายต่อท้าย ไม่มีแถบเทา */
+.rf-set-panel .cf-set-card { border-radius: var(--radius-lg); margin-bottom: 24px; }
+.rf-set-panel .cf-set-head { justify-content: flex-start; align-items: baseline; gap: 10px; padding: 16px 24px 10px; background: #fff;
+    border: 0; font-size: 18px; font-weight: 800; color: #111; }
+.rf-set-panel .cf-set-head small { flex-basis: auto; order: 0; margin: 0; font-size: 13px; font-weight: 500; }
+.rf-set-panel .cf-set-body { padding: 6px 24px 2px; }
+.rf-set-panel .cf-set-row:not(.cf-set-num) { padding: 12px 24px; }
+.rf-set-panel .cf-set-num { padding: 8px 24px; }
+.rf-set-panel .cf-set-card .table-responsive { padding: 0 24px 12px; }
+/* การ์ดรายการลากเรียง (แท็บเมนู): เว้นซ้าย ขวา ล่าง เท่ากันที่ 24px แนวเดียวกับหัวข้อ */
+.rf-set-panel .cf-set-body:has(> .cf-mlist) { padding: 6px 24px 24px; }
+.rf-set-foot { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px;
+    padding: 12px 0; background: var(--brand-bg); border-top: var(--hairline) solid var(--brand-border); }
+.rf-set-foot[hidden] { display: none; }
+/* ตารางค่าตั้ง — หน้าตาเดียวกับ .hq-settings ของ HQ */
+.rf-set-group { border-radius: var(--radius-lg); }
+.rf-set-group > .card-body { padding: 16px 24px; }
+.rf-set-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.rf-set-group-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
+.rf-set-sub { font-size: 13px; color: #666; }
+.rf-set-table th:first-child, .rf-set-table td:first-child { width: 40%; }
+.rf-set-lock { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #444; }
+.rf-set-group .table-responsive { margin: 0; }
+.rf-set-table td:nth-child(4), .rf-set-table td:last-child { white-space: nowrap; }

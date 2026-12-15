@@ -145,6 +145,8 @@ test('เมนูกลาง (source=HQ): สาขาแก้ไม่ได
 test('สินค้าที่สาขาสร้างเองมีรหัสสาขานำหน้า', async () => {
     await inTx(async (c) => {
         const br = await branchOf(c);
+        // ร้านที่ HQ ยอมให้สาขามีเมนูของตัวเอง (ค่าเริ่มต้นคือดูอย่างเดียว)
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'menuFromHqOnly','HQ','false')`, [br]);
         const out = await saveProduct(c, br, null,
             { nameTh: 'ลูกชิ้นกุ้ง', categoryId: 'C-SIDE', station: 'KITCHEN', prices: { STD: 39 } }, CTX);
         assert.match(out.id, /^P-MAIN-/);

@@ -352,7 +352,7 @@ test('ส่วนลดท้ายบิล: เพดานแคชเชี
         const d = Math.round(sub * 10) / 100;
         assert.deepEqual(await bill(), [sub, d, sub - d]);
 
-        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'cashierDiscountLimit','BRANCH','5')`, [br]);
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'cashierDiscountLimit','HQ','5')`, [br]);
         await assert.rejects(setDiscount(c, br, tab.orderId, { value: 6, reason: 'x' }, STAFF), (e) => e.status === 403);
         await setDiscount(c, br, tab.orderId, { value: 5, reason: 'ลูกค้าประจำ' }, STAFF);
 

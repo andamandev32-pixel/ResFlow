@@ -47,6 +47,7 @@
     /**
      * ทะเบียน — label ใช้แสดงในหน้าตั้งค่าและข้อความผิดพลาด
      * layers คือชั้นที่ "ตั้งค่าได้" · ชั้น HQ ล็อกได้ทุกคีย์ที่ HQ ตั้งได้
+     * hqOnly = ตั้งที่ส่วนกลางอย่างเดียว และหน้าตั้งค่าสาขาไม่ต้องแสดง
      * unused = ยังไม่มีโค้ดอ่านค่านี้ — ไม่โชว์ในหน้าตั้งค่า (เก็บคีย์ไว้ให้ค่าที่เคยบันทึกยังผ่านการตรวจ)
      */
     const DEFS = {
@@ -83,17 +84,18 @@
         slipMode:             { label: 'การตรวจสลิป', def: 'auto', check: oneOf('review', 'auto', 'off'), layers: HQ_BRANCH },
         // เทียบผู้รับเงินบนสลิป — พร้อมเพย์ของร้านนับเป็นบัญชีร้านอยู่แล้ว · สลิปบางธนาคารโชว์ชื่อ/เลขบัญชีจริงแทน
         shopAccountName:      { label: 'ชื่อบัญชีผู้รับเงิน (ตามสลิป)', def: '', check: str(100), layers: HQ_BRANCH },
-        // คอลัมน์ branch.promptpay_id — สาขากรอกเอง · ถ้าส่วนกลางตั้ง จะใช้ของส่วนกลางและสาขาแก้ไม่ได้เสมอ (เงินเข้าเบอร์นี้)
-        promptpayId:          { label: 'พร้อมเพย์ของร้าน', def: '', column: true, layers: ['HQ'],
+        // คอลัมน์ branch.promptpay_id — สาขากรอกเอง · ส่วนกลางตั้งแล้วล็อกหรือไม่ก็ได้ (เงินเข้าเบอร์นี้ — ไม่ล็อก = สาขาเปลี่ยนได้)
+        promptpayId:          { label: 'พร้อมเพย์ของร้าน', def: '', column: true, unlockable: true, layers: ['HQ'],
                                 check: (v) => (typeof v === 'string' && /^(\d{10}|\d{13}|\d{15})?$/.test(v))
                                     ? null : 'ต้องเป็นเบอร์โทร 10 หลัก เลข 13 หลัก หรือ e-wallet 15 หลัก' },
         // คอลัมน์ branch.name_th / address — ส่วนกลางกรอกให้ตอนเปิดสาขา (ตั้งรายสาขา) · เว้นว่าง = สาขากรอกเอง
-        shopName:             { label: 'ชื่อร้าน', def: '', column: true, layers: ['HQ'], check: str(120) },
-        address:              { label: 'ที่อยู่ร้าน', def: '', column: true, layers: ['HQ'], check: str(300) },
+        // unlockable: ส่วนกลางเลือกไม่ล็อกได้ → เป็นค่าเริ่มต้นที่สาขาแก้ทับได้
+        shopName:             { label: 'ชื่อร้าน', def: '', column: true, unlockable: true, layers: ['HQ'], check: str(120) },
+        address:              { label: 'ที่อยู่ร้าน', def: '', column: true, unlockable: true, layers: ['HQ'], check: str(300) },
         shopAccountNos:       { label: 'เลขบัญชีรับเงิน', def: '', check: str(200), layers: HQ_BRANCH },
         cashMode:             { label: 'โหมดรับเงินสด', def: 'A', check: oneOf('A', 'B'), layers: HQ_BRANCH, unused: true },
-        cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: HQ_BRANCH },
-        cashierDiscountLimit: { label: 'ส่วนลดสูงสุดที่แคชเชียร์ให้เองได้ (บาท)', def: 0, check: num(0, 100000), layers: HQ_BRANCH },
+        cashierOverrideLimit: { label: 'วงเงินยืนยันแทนของแคชเชียร์', def: 500, check: num(0, 100000), layers: ['HQ'], hqOnly: true },
+        cashierDiscountLimit: { label: 'ส่วนลดสูงสุดที่แคชเชียร์ให้เองได้ (บาท)', def: 0, check: num(0, 100000), layers: ['HQ'], hqOnly: true },
 
         /* ── ช่องทางชำระ (P3) ── Beam ปิดไว้จนกว่าร้านจะมีบัญชี · ตั้งรายเครื่องได้ (คีออสก์บางตัวไม่มีเครื่อง Bolt) */
         payBeamQr:            { label: 'QR พร้อมเพย์ผ่าน Beam (ยืนยันเอง)', def: false, check: bool, layers: ALL },
@@ -126,7 +128,7 @@
         /* ── ตั้งค่าเมนู (แสดง/ซ่อน · ลำดับ) ── { nav:[{key,hidden}], ops:[…], reports:[…] } · แอดมินคนเดียว (ตรวจที่ route) */
         menuLayout:           { label: 'ตั้งค่าเมนู', def: {}, check: menuLayoutCheck, layers: HQ_BRANCH },
         receiptFooter:        { label: 'ข้อความท้ายใบเสร็จ', def: '', check: str(200), layers: HQ_BRANCH },
-        brandLogo:            { label: 'โลโก้ร้าน', def: 'img/brand/logo.png', check: str(500), layers: HQ_BRANCH },
+        brandLogo:            { label: 'โลโก้ร้าน', def: 'img/brand/logo.png', check: str(500), layers: ['HQ'], hqOnly: true },
 
         /* ── คีออสก์ (§9, §35) ── ตั้งต่อเครื่องได้ เพราะจอแต่ละจุดต่างกัน */
         kioskOrientation:     { label: 'แนวจอคีออสก์', def: 'PORTRAIT', check: oneOf('PORTRAIT', 'LANDSCAPE'), layers: ALL },
@@ -195,7 +197,12 @@
             const ok = (x, layer) => x !== undefined && d.layers.includes(layer) && !d.check(x);
             // คอลัมน์ของตาราง branch: ส่งค่าออกเฉพาะเมื่อส่วนกลางตั้ง (ไม่งั้นค่าว่างจะทับของสาขา)
             if (d.column) {
-                if (hq[k] && ok(hq[k], 'HQ')) { values[k] = hq[k]; meta[k] = { from: 'HQ', locked: true }; }
+                if (hq[k] && ok(hq[k], 'HQ')) {
+                    const isFixed = !d.unlockable || !!locked[k];
+                    const own = !isFixed && br[k] !== undefined && !d.check(br[k]);   // สาขาแก้ทับค่าที่ไม่ล็อก
+                    values[k] = own ? br[k] : hq[k];
+                    meta[k] = { from: own ? 'BRANCH' : 'HQ', locked: isFixed };
+                }
                 continue;
             }
 

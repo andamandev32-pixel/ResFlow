@@ -44,9 +44,10 @@ const DashPage = {
         const name = st.branch || st.shopName || '';
         document.getElementById('dashTitle').textContent = 'ภาพรวมวันนี้' + (name ? ' · ' + name : '');
         document.getElementById('dayLine').textContent = 'วันทำการ ' + CFApp.date(day + 'T12:00:00+07:00');
-        const online = CFStore.mode !== 'api' || !CFStore.bootedOffline;
+        const online = CFStore.isOnline();
+        const at = CFStore.lastSyncAt() || (CFStore.mode !== 'api' ? new Date().toISOString() : null);
         document.getElementById('shiftLine').innerHTML =
-            `<span class="cf-pill ${online ? 'ok' : 'bad'}"><i></i>เครื่องแม่ข่ายสาขา ${online ? 'ออนไลน์' : 'ออฟไลน์'} · อัปเดต ${CFApp.time(new Date().toISOString())}</span>` +
+            `<span class="cf-pill ${online ? 'ok' : 'bad'}"><i></i>เครื่องแม่ข่ายสาขา ${online ? 'ออนไลน์' : 'ออฟไลน์'}${at ? ' · อัปเดต ' + CFApp.time(at) : ''}</span>` +
             (shift
                 ? `<span class="cf-pill ok-soft">เปิดขายอยู่ · ตั้งแต่ ${CFApp.esc(CFApp.time(shift.openedAt))}</span>`
                 : '<span class="cf-pill bad">ยังไม่เปิดรอบ</span>');
@@ -681,6 +682,8 @@ const DashPage = {
         CFStore.subscribe(() => this.render());
         this.loadAux();
         setInterval(() => this.loadAux(), 60000);
+        // ดึง snapshot สำเร็จแต่ข้อมูลไม่เปลี่ยนจะไม่มี notify — วาดหัวหน้าเองให้เวลา "อัปเดต" เดินตามจริง
+        setInterval(() => this.renderHeader(this.businessDate()), 5000);
 
         // ลิงก์เก่าของเมนูตั้งค่า (?kiosk=1 ฯลฯ) → แท็บในหน้าตั้งค่า
         const q = new URLSearchParams(location.search);

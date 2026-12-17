@@ -74,6 +74,34 @@ const PosPage = {
         }
     },
 
+    /* ── จอฝั่งลูกค้า (customer.html) — เขียนภาพสถานะให้แท็บนั้นอ่าน · ชื่อแท็บเดิม กดซ้ำไม่เปิดเพิ่ม ── */
+    openCustomerScreen() {
+        this.publish();
+        window.open('customer.html', 'rfCustomerScreen');
+    },
+    publish(extra) {
+        const db = CFStore.db || {};
+        const s = CFStore.settings() || {};
+        const byId = new Map((db.products || []).map((p) => [p.id, p]));
+        const cart = this.panel ? this.panel.cart : [];
+        const off = this.pending && this.pending.discount ? this.pending.discount.amount : 0;
+        const view = {
+            shopName: s.shopName, logo: s.brandLogo,
+            // โฆษณา = เมนูแนะนำที่มีรูป
+            ads: (db.products || []).filter((p) => p.active !== false && !p.soldOut && p.recommended && p.imageUrl)
+                .map((p) => ({ name: p.nameTh, image: p.imageUrl, price: CFPricing.minPriceOf(p) })),
+            lines: cart.map((l) => ({
+                name: (byId.get(l.productId) || {}).nameTh, qty: l.qty,
+                mods: l.mods.map((m) => m.label).join(' · '),
+                price: CFPricing.lineTotal(byId.get(l.productId), l.serveType, l.mods, l.qty),
+            })),
+            discount: off,
+            total: this.panel ? Math.round((this.panel.total() - off) * 100) / 100 : 0,
+        };
+        try { localStorage.setItem('resflow.custscreen', JSON.stringify(Object.assign(view, extra))); }
+        catch (err) { /* พื้นที่เต็ม — จอลูกค้าไม่อัปเดต แต่การขายต้องไม่สะดุด */ }
+    },
+
     /** กด "รับเงิน" ที่แผง → เปิดหน้าต่างเลือกวิธีรับเงิน (ยังไม่สร้างบิล) */
     onSubmit(cart, total) {
         this.pending = { cart, total, uuid: crypto.randomUUID() };
@@ -83,7 +111,7 @@ const PosPage = {
             contentHtml: this.cashHtml(),
             footerHtml: this.footerHtml(null),
             onOpen: () => { refreshIcons(); this.loadMethods(); },
-            onClose: () => { this.pending = null; this.stopCam(); },
+            onClose: () => { this.pending = null; this.stopCam(); this.publish(); },
         });
         return false;     // ยังไม่ล้างตะกร้า — ล้างเมื่อสร้างบิลสำเร็จ
     },
@@ -122,6 +150,7 @@ const PosPage = {
         Drawer.setTitle('รับเงิน · ฿' + CFApp.money(this.due()));
         Drawer.setContent(this.cashHtml());
         this.loadMethods();
+        this.publish();
     },
 
     /** ปุ่มรับเงินตามช่องทางที่ใช้ได้ตอนนี้ (Beam ล่ม → ปุ่ม Beam หาย QR ของร้านกลับมา) */
@@ -231,6 +260,7 @@ const PosPage = {
             const cart = this.pending.cart;
             this.pending = null;
             this.panel.reset();
+            this.publish({ qr: qr.svg, total: qr.amount });
             Drawer.setTitle('ให้ลูกค้าสแกนจ่าย · บิล ' + CFApp.esc(bill.orderNo));
             Drawer.setContent(`<div style="text-align:center">
                 <div class="rf-pos-qr">${qr.svg}</div>
@@ -309,6 +339,7 @@ const PosPage = {
             rich: true,
             headHtml: () => this.headHtml(),
             onSubmit: (cart, total) => this.onSubmit(cart, total),
+            onRender: () => this.publish(),
         });
         this.panel.render();
         // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่

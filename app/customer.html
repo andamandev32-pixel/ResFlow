@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+  ResFlow — จอฝั่งลูกค้าของหน้าขายหน้าร้าน (เปิดจากปุ่ม "จอลูกค้า" ใน pos.html)
+  ซ้าย = โฆษณา · ขวา = รายการที่สั่ง · ข้อมูลมาจากแท็บขายหน้าร้านในเครื่องเดียวกัน (localStorage)
+  ไม่ล็อกอิน ไม่เรียกเซิร์ฟเวอร์ ไม่มีเมนูข้าง
+  ========================================================================= -->
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResFlow — จอลูกค้า</title>
+
+    <link rel="stylesheet" href="../design-system-2/css/ds-tokens.css">
+    <link rel="stylesheet" href="../design-system-2/css/ds-base.css">
+    <link rel="stylesheet" href="css/ds-cafeflow-theme.css">
+    <link rel="stylesheet" href="css/rf-brand.css">
+    <link rel="stylesheet" href="css/rf-customer-screen.css">
+</head>
+<body>
+<main class="rf-cs">
+    <section class="rf-cs-ad" id="csAd" aria-label="โฆษณา"></section>
+    <section class="rf-cs-order">
+        <header class="rf-cs-head" id="csShop"></header>
+        <div class="rf-cs-body" id="csBody"></div>
+        <footer class="rf-cs-foot" id="csFoot"></footer>
+    </section>
+</main>
+<script src="js/rf-customer-screen.js"></script>
+</body>
+</html>

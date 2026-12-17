@@ -5,7 +5,7 @@ const CashierPage = {
 
 
     // view state เท่านั้น — ไม่เก็บข้อมูล เพื่อให้ remote change re-render ได้โดยไม่เสีย tab/คำค้น
-    state: { tab: 'search', q: '', status: '' },
+    state: { tab: 'cash', q: '', status: '' },
 
     /* ══════════════════════════════════════════════════════
        RENDER
@@ -24,7 +24,7 @@ const CashierPage = {
 
         // แท็บ
         document.querySelectorAll('#tabs .ds-tab').forEach((b, i) => {
-            b.classList.toggle('active', ['search', 'cash', 'review', 'ready'][i] === this.state.tab);
+            b.classList.toggle('active', ['cash', 'review', 'ready', 'search'][i] === this.state.tab);
         });
         document.getElementById('searchBar').style.display = this.state.tab === 'search' ? '' : 'none';
 

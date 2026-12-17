@@ -58,6 +58,20 @@ async function effectiveSettings(c, branchId, deviceId) {
     return { settings, meta };
 }
 
+/** เขียน/ลบค่าชั้นสาขาใน app_setting (value = null คือลบ) */
+async function saveBranchValue(c, branchId, key, value, actorUserId) {
+    if (value === null) {
+        await c.query("DELETE FROM app_setting WHERE branch_id = $1 AND key = $2 AND layer = 'BRANCH'", [branchId, key]);
+        return;
+    }
+    await c.query(
+        `INSERT INTO app_setting (branch_id, key, layer, value, updated_by)
+         VALUES ($1,$2,'BRANCH',$3,$4)
+         ON CONFLICT (branch_id, key, layer)
+         DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by`,
+        [branchId, key, JSON.stringify(value), actorUserId || null]);
+}
+
 /**
  * บันทึกค่าตั้งชั้นสาขาหรือชั้นเครื่อง
  * value = null หมายถึง "ล้างค่าที่ตั้งทับ" ให้กลับไปใช้ค่าชั้นบน
@@ -73,18 +87,24 @@ async function saveSettingsLayer(c, branchId, opts, values, actorUserId) {
     }
 
     const { hq, hqLocked } = await loadLayers(c, branchId, null);
+    const unlockable = (key) => !!(RFSettings.DEFS[key] && RFSettings.DEFS[key].unlockable);
     const entries = Object.entries(values || {}).filter(([, v]) => v !== undefined);
 
     // ตรวจทั้งหมดก่อน
     for (const [key, value] of entries) {
         if (layer === 'BRANCH' && BRANCH_COLUMNS[key]) {
-            if (RFSettings.DEFS[key] && hq[key]) {
+            if (RFSettings.DEFS[key] && hq[key] && (!unlockable(key) || hqLocked[key])) {
                 throw new SettingsError(409, `"${RFSettings.DEFS[key].label}" ส่วนกลางกำหนดไว้ — แก้ที่ระบบส่วนกลาง`);
             }
             if (key === 'vatRegistered') {
                 if (typeof value !== 'boolean') throw new SettingsError(400, `"${key}" ต้องเป็น true หรือ false`);
             } else if (value !== null && typeof value !== 'string') {
                 throw new SettingsError(400, `"${key}" ต้องเป็นข้อความ`);
+            }
+            // ค่าที่สาขาแก้ทับส่วนกลางได้ ต้องผ่านตัวตรวจเดียวกัน ไม่งั้น resolve() จะทิ้งแล้วโชว์ค่าส่วนกลางแทน
+            if (value !== null && unlockable(key)) {
+                const err = RFSettings.DEFS[key].check(value);
+                if (err) throw new SettingsError(400, `"${RFSettings.DEFS[key].label}" ${err}`);
             }
             continue;
         }
@@ -107,19 +127,13 @@ async function saveSettingsLayer(c, branchId, opts, values, actorUserId) {
     const changed = [];
     for (const [key, value] of entries) {
         if (layer === 'BRANCH' && BRANCH_COLUMNS[key]) {
-            await c.query(`UPDATE branch SET ${BRANCH_COLUMNS[key]} = $2 WHERE id = $1`, [branchId, value]);
+            // ล้างค่าที่ตั้งทับ (null) → กลับไปใช้ค่าของส่วนกลางถ้ามี
+            await c.query(`UPDATE branch SET ${BRANCH_COLUMNS[key]} = $2 WHERE id = $1`,
+                [branchId, value === null && unlockable(key) && hq[key] ? hq[key] : value]);
+            // คอลัมน์มีช่องเดียว — จำค่าที่สาขากรอกไว้ด้วย จะได้ไม่ถูกค่าไม่ล็อกของส่วนกลางทับตอนซิงก์
+            if (unlockable(key)) await saveBranchValue(c, branchId, key, value, actorUserId);
         } else if (layer === 'BRANCH') {
-            if (value === null) {
-                await c.query("DELETE FROM app_setting WHERE branch_id = $1 AND key = $2 AND layer = 'BRANCH'",
-                    [branchId, key]);
-            } else {
-                await c.query(
-                    `INSERT INTO app_setting (branch_id, key, layer, value, updated_by)
-                     VALUES ($1,$2,'BRANCH',$3,$4)
-                     ON CONFLICT (branch_id, key, layer)
-                     DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by`,
-                    [branchId, key, JSON.stringify(value), actorUserId || null]);
-            }
+            await saveBranchValue(c, branchId, key, value, actorUserId);
         } else if (value === null) {
             await c.query('DELETE FROM device_setting WHERE device_id = $1 AND key = $2', [opts.deviceId, key]);
         } else {

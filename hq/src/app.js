@@ -13,6 +13,7 @@ const { registerConfig } = require('./routes/config');
 const { registerReports } = require('./routes/reports');
 const { registerRelay } = require('./routes/relay');
 const { registerMedia } = require('./routes/media');
+const { registerEvents } = require('./routes/events');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -39,6 +40,7 @@ async function buildApp({ db, logger, argon2 }) {
 
     const ctx = { db, hooks: {}, argon2 };
     registerAuth(app, ctx);
+    registerEvents(app, ctx);          // ก่อน ingest/config — สองตัวนั้นเรียก ctx.notify
     registerBranches(app, ctx);
     registerIngest(app, ctx);
     registerConfig(app, ctx);

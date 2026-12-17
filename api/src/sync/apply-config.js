@@ -106,10 +106,22 @@ async function applyConfig(c, br, snap) {
             [br, s.key, JSON.stringify(s.value), !!s.locked]);
         n.settings++;
         // ข้อมูลร้านที่ส่วนกลางกรอก ต้องลงคอลัมน์จริงด้วย — ใบเสร็จ/จอคิว/รายงานอ่านจากตาราง branch ตรง ๆ
-        if (RFSettings.DEFS[s.key].column && s.value) {
+        if (RFSettings.DEFS[s.key].column && !RFSettings.DEFS[s.key].unlockable && s.value) {
             await c.query(`UPDATE branch SET ${BRANCH_COLUMNS[s.key]} = $2 WHERE id = $1 AND ${BRANCH_COLUMNS[s.key]} IS DISTINCT FROM $2`,
                 [br, s.value]);
         }
+    }
+    // ชื่อร้าน/ที่อยู่: ล็อก = ค่าส่วนกลาง · ไม่ล็อกหรือเลิกตั้ง = ค่าที่สาขากรอกไว้ (ถ้ามี) ก่อนค่าส่วนกลาง
+    for (const [key, d] of Object.entries(RFSettings.DEFS)) {
+        if (!d.unlockable) continue;
+        const rows = (await c.query('SELECT value, layer, locked FROM app_setting WHERE branch_id = $1 AND key = $2',
+            [br, key])).rows;
+        const hq = rows.find((r) => r.layer === 'HQ' && r.value);
+        const own = rows.find((r) => r.layer === 'BRANCH');
+        const value = hq && hq.locked ? hq.value : own ? own.value : hq ? hq.value : null;
+        if (value === null) continue;
+        await c.query(`UPDATE branch SET ${BRANCH_COLUMNS[key]} = $2 WHERE id = $1 AND ${BRANCH_COLUMNS[key]} IS DISTINCT FROM $2`,
+            [br, value]);
     }
     await c.query('UPDATE rf_node SET hq_config_rev = $1, hq_last_pull_at = now(), hq_last_error = NULL', [snap.rev]);
     return n;

@@ -238,7 +238,7 @@ const TablesPage = {
         if (!t) return '<div class="ds-note">ไม่พบโต๊ะ</div>';
         if (!t.session) return '<div class="ds-note">โต๊ะว่าง — ปิดหน้าต่างนี้แล้วกด "เปิดโต๊ะ" ที่แถบล่างของผัง</div>';
         const o = CFStore.byId('orders', t.session.orderId);
-        if (!o) return '<div class="ds-note">กำลังโหลดบิล…</div>';
+        if (!o) return '<div class="rf-loading" role="status"><i></i>กำลังโหลดบิล…</div>';
         const items = CFOrders.items(o.id).filter((i) => i.itemStatus !== 'VOID');
         const rounds = (o.rounds || []);
         const stLabel = (v) => ({ QUEUED: 'รอทำ', PREPARING: 'กำลังทำ', READY: 'เสร็จ' }[v] || v);
@@ -548,7 +548,7 @@ const TablesPage = {
     /** QR ของมื้อนี้บนจอ — ลูกค้าสแกนได้เลยไม่ต้องรอใบ · โหลดครั้งเดียวต่อการเปิดหน้าต่าง */
     async loadQr(tableId, orderId) {
         if (this.qr && this.qr.orderId === orderId) return;
-        const qr = this.qr = { orderId, html: '<span class="rf-muted">กำลังโหลด QR…</span>' };
+        const qr = this.qr = { orderId, html: '<div class="rf-loading" role="status"><i></i>กำลังโหลด QR…</div>' };
         try {
             const q = await CFApi.get('/api/tables/' + encodeURIComponent(tableId) + '/qr');
             qr.html = q.svg;

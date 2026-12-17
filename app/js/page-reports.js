@@ -123,7 +123,7 @@ const ReportsPage = {
         const d = this.state.data;
         if (!d) {
             body.innerHTML = this.head(meta[2], false) +
-                `<div class="clinical-card"><div class="ds-empty-sm">${this.state.loading ? 'กำลังโหลด…' : 'ไม่มีข้อมูล'}</div></div>`;
+                `<div class="clinical-card">${this.state.loading ? '<div class="rf-loading" role="status"><i></i>กำลังโหลด…</div>' : '<div class="ds-empty-sm">ไม่มีข้อมูล</div>'}</div>`;
             refreshIcons();
             return;
         }
@@ -157,7 +157,7 @@ const ReportsPage = {
         const days = this.slipDays();
         const key = days;
         if (!this._slip || this._slip.key !== key) {
-            body.innerHTML = this.head(title, false) + '<div class="clinical-card"><div class="ds-empty-sm">กำลังโหลด…</div></div>';
+            body.innerHTML = this.head(title, false) + '<div class="clinical-card"><div class="rf-loading" role="status"><i></i>กำลังโหลด…</div></div>';
             try {
                 this._slip = { key, data: await CFApi.get('/api/reports/slip-accuracy?days=' + days) };
             } catch (err) {
@@ -457,10 +457,10 @@ const ReportsPage = {
         ], d.serviceModes), 'จ่ายก่อน = จ่ายแล้วเข้าครัว · เปิดโต๊ะ = สั่งหลายรอบ จ่ายตอนปิดบิล · ตารางแรก (ประเภทการชำระ) คือตัวที่ส่งออก CSV');
     },
 
-    /** 6. ใบเสร็จรับเงิน — แบ่งหน้า · คลิกแถวเปิดบิลในหน้าจัดการออเดอร์ */
+    /** 6. ใบเสร็จรับเงิน — แบ่งหน้า · คลิกแถวเปิดบิลในหน้าประวัติออเดอร์ */
     r_receipts() {
         const st = this.state;
-        if (!st.rcpt) { this.loadReceipts(); return this.card('', '<div class="ds-empty-sm">กำลังโหลด…</div>'); }
+        if (!st.rcpt) { this.loadReceipts(); return this.card('', '<div class="rf-loading" role="status"><i></i>กำลังโหลด…</div>'); }
         const r = st.rcpt;
         const e = CFApp.esc;
         const from = r.total ? r.offset + 1 : 0, to = r.offset + r.receipts.length;

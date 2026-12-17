@@ -73,6 +73,72 @@
         displayTicker: 'ไม่เกิน 200 ตัวอักษร · ว่างไว้ = ไม่แสดง',
     };
 
+    // คำอธิบายภาษาคนใต้ชื่อรายการ — คีย์ใหม่ต้องเพิ่มที่นี่ (มีเทสต์ตรวจ)
+    const DESCS = {
+        shopName: 'ชื่อที่ขึ้นบนใบเสร็จและหน้าจอลูกค้า',
+        address: 'ที่อยู่ที่พิมพ์บนใบเสร็จ',
+        shopPhone: 'เบอร์ติดต่อของร้าน',
+        taxId: 'เลข 13 หลักสำหรับใบกำกับภาษี',
+        vatRegistered: 'ร้านจดภาษีมูลค่าเพิ่มหรือยัง',
+        vatPercent: 'อัตราภาษีที่รวมอยู่ในราคา',
+        brandLogo: 'รูปโลโก้บนใบเสร็จและหน้าจอ',
+        promptpayId: 'เงินที่ลูกค้าสแกนจ่ายจะเข้าเบอร์หรือเลขนี้',
+        shopAccountName: 'ชื่อผู้รับที่ขึ้นบนสลิป ใช้ตรวจสลิป',
+        shopAccountNos: 'ใช้ตรวจว่าลูกค้าโอนเข้าบัญชีร้านจริง',
+        payCash: 'ลูกค้าจ่ายเงินสดที่เคาน์เตอร์ได้',
+        payStaticQr: 'ลูกค้าสแกน QR ของร้าน แล้วให้ตรวจสลิป',
+        slipMode: 'ลูกค้าโอนแล้ว ใครเป็นคนตรวจ',
+        qrTimeoutSec: 'ให้เวลาลูกค้าสแกนจ่ายนานแค่ไหน',
+        payBeamQr: 'QR ที่ระบบรู้เองว่าจ่ายแล้ว (ต้องมีบัญชี Beam)',
+        staticQrOnlyWhenOffline: 'โชว์ QR ของร้านเฉพาะตอน Beam ใช้ไม่ได้',
+        payBoltCard: 'รับบัตรและ e-wallet ด้วยเครื่อง Bolt',
+        boltExpirySec: 'ให้เวลาลูกค้าแตะบัตรนานแค่ไหน',
+        cashierOverrideLimit: 'ยอดสูงสุดที่แคชเชียร์ยืนยันเองได้',
+        cashierDiscountLimit: 'แคชเชียร์ลดราคาเองได้ไม่เกินกี่บาท',
+        receiptFooter: 'ข้อความล่างสุดของใบเสร็จ',
+        autoPrintReceipt: 'จ่ายเสร็จแล้วใบเสร็จออกเอง',
+        counterReceiptOnKioskPaid: 'จ่ายที่ตู้แล้ว ให้พิมพ์ที่เคาน์เตอร์ด้วยไหม',
+        receiptWidth: 'ความกว้างกระดาษใบเสร็จ',
+        kitchenSlipWidth: 'ความกว้างกระดาษใบสั่งครัว',
+        closingWidth: 'กระดาษของรายงานปิดรอบ',
+        allowTableQr: 'ลูกค้าสแกนใบ QR เพื่อสั่งเพิ่มได้ไหม',
+        qrOrderMode: 'ลูกค้าสั่งเองแล้ว ต้องรอพนักงานรับไหม',
+        autoPrintVisitQr: 'เปิดโต๊ะแล้วใบ QR ออกเอง',
+        tableQrViaCloud: 'ลูกค้าใช้เน็ตมือถือสั่งได้',
+        publicBaseUrl: 'ที่อยู่เว็บที่ฝังใน QR',
+        tableTagMode: 'ถามเพื่อให้พนักงานยกอาหารไปถูกที่',
+        kdsWarnMin: 'รอนานกว่านี้ จอครัวจะเตือน',
+        kdsDangerMin: 'รอนานกว่านี้ จอครัวจะแจ้งด่วน',
+        autoCompleteServedMin: 'เสิร์ฟแล้วลืมกดปิด ระบบปิดให้',
+        kioskOrientation: 'จอตู้ตั้งหรือนอน',
+        kioskScale: 'ปรับตัวอักษรตามขนาดจอ',
+        kioskFrame: 'ใช้ตอนลองบนจอคอมพิวเตอร์',
+        kioskDiningMode: 'ถามลูกค้าว่าทานที่ร้านหรือกลับบ้าน',
+        kioskUpsell: 'ชวนสั่งเพิ่มก่อนจ่ายเงิน',
+        kioskImages: 'โชว์รูปอาหารบนตู้',
+        kioskIdleSec: 'ไม่มีคนกดนานเท่านี้ จะกลับหน้าแรก',
+        kioskDoneSec: 'หน้าสรุปออเดอร์ค้างไว้นานแค่ไหน',
+        kioskOfflineWaitSec: 'เน็ตหลุดตอนจ่าย รอส่งออเดอร์นานแค่ไหน',
+        defaultLang: 'ภาษาแรกที่ลูกค้าเห็น',
+        voiceEnabled: 'มีเสียงบอกลูกค้าว่าต้องทำอะไร',
+        voiceVolume: 'เสียงดังแค่ไหน',
+        voiceFollowLang: 'ลูกค้าเลือกภาษาอังกฤษ เสียงก็เป็นอังกฤษ',
+        voiceTts: 'ไม่มีไฟล์เสียง ให้เครื่องอ่านแทน',
+        voiceInterrupt: 'ไม่ให้เสียงพูดทับกัน',
+        voiceCallLangs: 'เรียกคิวเป็นภาษาอะไร',
+        displayTheme: 'สีพื้นของจอทีวี',
+        displayHighlights: 'โชว์อาหารแนะนำบนจอทีวี',
+        displayHighlightSec: 'เปลี่ยนเมนูแนะนำทุกกี่วินาที',
+        displaySound: 'มีเสียงตอนเรียกคิว',
+        displayTicker: 'ข้อความเลื่อนด้านล่างจอทีวี',
+        menuFromHqOnly: 'เปิดไว้ สาขาจะแก้เมนูและราคาเองไม่ได้',
+    };
+
+    // รายการที่ร้านทั่วไปไม่ต้องแตะ — พับไว้ใต้ "ตั้งค่าขั้นสูง"
+    const ADVANCED = ['qrTimeoutSec', 'boltExpirySec', 'staticQrOnlyWhenOffline', 'publicBaseUrl', 'tableQrViaCloud',
+        'autoCompleteServedMin', 'kioskScale', 'kioskFrame', 'kioskIdleSec', 'kioskDoneSec', 'kioskOfflineWaitSec',
+        'voiceFollowLang', 'voiceTts', 'voiceInterrupt', 'displayHighlightSec'];
+
     /** ค่า → ข้อความที่คนอ่าน */
     function show(key, v) {
         const c = CHOICES[key] && CHOICES[key].find(([x]) => x === v);
@@ -82,8 +148,8 @@
         if (v === '' || v == null) return '—';
         const s = String(v);
         if (s.startsWith('data:')) return 'รูปที่อัปโหลด';
-        return s.length > 60 ? s.slice(0, 57) + '…' : s;
+        return s;   // ไม่ตัดข้อความ — ตารางค่าตั้งขึ้นบรรทัดใหม่เอง
     }
 
-    return { RFSettingsUI: { GROUPS, CHOICES, HINTS, show } };
+    return { RFSettingsUI: { GROUPS, CHOICES, HINTS, DESCS, ADVANCED, show } };
 });

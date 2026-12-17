@@ -57,6 +57,7 @@
             <input class="sip-input rf-scan" id="scanVisit" autocomplete="off" aria-label="สแกนใบ QR ของลูกค้า"
                    placeholder="สแกนใบ QR ของลูกค้าเพื่อปิดบิล"
                    onkeydown="if(event.key==='Enter'&&this.value.trim()){location.href='tables.html?visit='+encodeURIComponent(this.value.trim());}">
+            <button type="button" class="btn btn-outline" onclick="PosPage.openCustomerScreen()" title="เปิดแท็บใหม่สำหรับจอที่หันหาลูกค้า"><i data-lucide="monitor-smartphone" class="icon-sm"></i> จอลูกค้า</button>
             <a class="btn btn-outline" href="tables.html"><i data-lucide="layout-grid" class="icon-sm"></i> โต๊ะ</a>
             <a class="btn btn-outline" href="cashier.html"><i data-lucide="banknote" class="icon-sm"></i> คิวรอชำระ <span class="rf-badge-n" id="posQueueN" hidden>0</span></a>
         </div>

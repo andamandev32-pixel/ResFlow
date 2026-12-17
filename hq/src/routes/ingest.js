@@ -17,7 +17,8 @@ const SECRET_KEYS = ['password_hash', 'pin_hash', 'pairing_token_hash', 'pair_co
     'bolt_connection_id', 'idempotency_key', 'token_hash', 'hq_token', 'ocr_raw'];
 const ENTITY = /^[a-z_]{2,40}$/;
 
-function registerIngest(app, { db, onIngest }) {
+function registerIngest(app, ctx) {
+    const { db, onIngest } = ctx;
     app.post('/ingest/v1', { bodyLimit: 16 * 1024 * 1024 }, handle(async (req) => {
         const br = await branchAuth(db, req);
         if (!br.branch_id) throw new ApiError(409, 'สาขายังจับคู่ไม่สมบูรณ์');
@@ -74,6 +75,8 @@ function registerIngest(app, { db, onIngest }) {
             return { ok: true, accepted, received: rows.length };
         });
         if (onIngest && !out.duplicate) onIngest(br);
+        // สาขาแก้ค่าตั้ง/ข้อมูลร้าน → หน้าค่าตั้งกลางที่เปิดอยู่ดึงใหม่
+        if (out.accepted && ctx.notify && rows.some((r) => r.entity === 'app_setting' || r.entity === 'branch')) ctx.notify();
         return out;
     }));
 }

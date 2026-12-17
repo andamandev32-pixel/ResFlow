@@ -397,12 +397,40 @@ function registerConfig(app, ctx) {
     }));
 
     /* ── ค่าตั้งกลาง ── */
+    // ค่าที่แต่ละสาขาใช้จริง = ค่าส่วนกลาง + ค่าที่สาขาตั้งเอง (จาก mirror) ผ่าน resolve() ตัวเดียวกับสาขา
+    const BRANCH_COLUMNS = { shopName: 'name_th', address: 'address', promptpayId: 'promptpay_id' };
+    async function effectiveByBranch(defs, rows) {
+        const branches = (await db.query('SELECT id, branch_id FROM hq_branch')).rows;
+        const mirrored = (await db.query(
+            "SELECT branch_id, entity, payload FROM mirror WHERE entity IN ('app_setting','branch') AND NOT deleted")).rows;
+        const out = {};
+        for (const b of branches) {
+            const hq = {}, hqLocked = {}, own = {};
+            // แถวทุกสาขามาก่อน (ORDER BY ... NULLS FIRST) → เฉพาะสาขาทับ
+            for (const r of rows) {
+                if (r.hq_branch_id && r.hq_branch_id !== b.id) continue;
+                hq[r.key] = r.value; hqLocked[r.key] = r.locked;
+            }
+            const mine = mirrored.filter((m) => m.branch_id === b.branch_id);
+            for (const m of mine) if (m.entity === 'app_setting' && m.payload.layer === 'BRANCH') own[m.payload.key] = m.payload.value;
+            const { values, meta } = RFSettings.resolve({ hq, hqLocked, branch: own });
+            const columns = (mine.find((m) => m.entity === 'branch') || {}).payload || {};
+            out[b.id] = {};
+            for (const { key } of defs) {
+                if (values[key] !== undefined) out[b.id][key] = { value: values[key], from: meta[key].from };
+                else if (columns[BRANCH_COLUMNS[key]]) out[b.id][key] = { value: columns[BRANCH_COLUMNS[key]], from: 'BRANCH' };
+            }
+        }
+        return out;
+    }
+
     app.get('/api/hq/settings', handle(async (req) => {
         await requireUser(db, req);
         const defs = Object.entries(RFSettings.DEFS).filter(([, d]) => d.layers.includes('HQ') && !d.unused)
-            .map(([key, d]) => ({ key, label: d.label, def: d.def }));
+            .map(([key, d]) => ({ key, label: d.label, def: d.def, }));
         const rows = (await db.query('SELECT * FROM hq_setting ORDER BY key, hq_branch_id NULLS FIRST')).rows;
-        return { defs, rows: rows.map((r) => ({ id: r.id, hqBranchId: r.hq_branch_id, key: r.key, value: r.value, locked: r.locked, updatedAt: r.updated_at, updatedBy: r.updated_by })) };
+        return { defs, effective: await effectiveByBranch(defs, rows),
+            rows: rows.map((r) => ({ id: r.id, hqBranchId: r.hq_branch_id, key: r.key, value: r.value, locked: r.locked, updatedAt: r.updated_at, updatedBy: r.updated_by })) };
     }));
     app.put('/api/hq/settings', handle(async (req) => {
         const u = await requireUser(db, req, EDIT);
@@ -417,14 +445,15 @@ function registerConfig(app, ctx) {
             : `INSERT INTO hq_setting (hq_branch_id, key, value, locked, updated_by) VALUES ($1,$2,$3,$4,$5)
                ON CONFLICT (key) WHERE hq_branch_id IS NULL
                DO UPDATE SET value = EXCLUDED.value, locked = EXCLUDED.locked, updated_by = EXCLUDED.updated_by, updated_at = now()`;
-        // ค่าที่เป็นคอลัมน์ของสาขา (พร้อมเพย์) ตั้งจากส่วนกลางแล้วล็อกเสมอ
-        await db.query(sql, [bid, b.key, JSON.stringify(b.value), !!(b.locked || RFSettings.DEFS[b.key].column), u.username]);
+        await db.query(sql, [bid, b.key, JSON.stringify(b.value), !!b.locked, u.username]);
         bumped();
+        if (ctx.notify) ctx.notify();
     }));
     app.delete('/api/hq/settings/:id', handle(async (req) => {
         await requireUser(db, req, EDIT);
         await db.query('DELETE FROM hq_setting WHERE id = $1', [req.params.id]);
         bumped();
+        if (ctx.notify) ctx.notify();
     }));
 }
 

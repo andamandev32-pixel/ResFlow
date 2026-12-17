@@ -1,0 +1,31 @@
+/* ResFlow — จอฝั่งลูกค้า (customer.html) · ซ้ายโฆษณา ขวารายการที่สั่ง · ไม่มีเงา */
+html, body { height: 100%; margin: 0; overflow: hidden; background: #fff; }
+.rf-cs { display: grid; grid-template-columns: 55% 45%; height: 100vh; }
+
+.rf-cs-ad { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--primary, #D7210B); }
+.rf-cs-ad-img { width: 100%; height: 100%; object-fit: cover; }
+.rf-cs-ad-logo { max-width: 60%; max-height: 60%; object-fit: contain; background: #fff; border-radius: 24px; padding: 32px; }
+.rf-cs-ad-text { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 16px; padding: 20px 32px;
+    background: var(--primary, #D7210B); color: #fff; font-size: 2.2vw; font-weight: 700; }
+
+.rf-cs-order { display: flex; flex-direction: column; min-height: 0; }
+.rf-cs-head { padding: 20px 28px; border-bottom: 1px solid #e5e5e5; font-size: 2vw; font-weight: 700; }
+.rf-cs-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 28px; }
+.rf-cs-line { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 1.6vw; }
+.rf-cs-qty { flex: none; min-width: 2.4em; font-weight: 700; color: var(--primary, #D7210B); }
+.rf-cs-name { flex: 1; min-width: 0; }
+.rf-cs-name small { display: block; font-size: .75em; color: #777; }
+.rf-cs-price { flex: none; font-weight: 700; }
+.rf-cs-center { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 1.4vw; }
+.rf-cs-qr svg { width: min(30vw, 55vh); height: auto; }
+.rf-cs-foot { padding: 0 28px; }
+.rf-cs-discount { display: flex; justify-content: space-between; padding-top: 12px; font-size: 1.4vw; }
+.rf-cs-total { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 0 24px; font-size: 2vw; font-weight: 700; }
+.rf-cs-total b { font-size: 1.9em; color: var(--primary, #D7210B); }
+
+@media (orientation: portrait) {
+    .rf-cs { grid-template-columns: 100%; grid-template-rows: 40% 60%; }
+    .rf-cs-ad-text, .rf-cs-head, .rf-cs-total { font-size: 3.6vw; }
+    .rf-cs-line { font-size: 3vw; }
+    .rf-cs-center, .rf-cs-discount { font-size: 2.6vw; }
+}

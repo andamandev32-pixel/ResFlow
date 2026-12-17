@@ -9,7 +9,7 @@
  */
 (function () {
     'use strict';
-    const { GROUPS, CHOICES, HINTS, show } = RFSettingsUI;
+    const { GROUPS, CHOICES, HINTS, DESCS, ADVANCED, show } = RFSettingsUI;
     const $ = (id) => document.getElementById(id);
     const e = (s) => CFApp.esc(s);
 
@@ -25,12 +25,14 @@
     };
     const def = (key) => RFSettings.DEFS[key] || BRANCH_ONLY[key];
 
+    const shown = (k) => !!def(k) && !def(k).unused && !def(k).hqOnly;
+
     function groups() {
-        const rest = new Set(Object.keys(RFSettings.DEFS).filter((k) => !RFSettings.DEFS[k].unused && k !== 'menuLayout'));
+        const rest = new Set(Object.keys(RFSettings.DEFS).filter((k) => shown(k) && k !== 'menuLayout'));
         const out = GROUPS.map(([id, icon, label, hint, keys]) => {
             keys.forEach((k) => rest.delete(k));
-            return { id, icon, label, hint, keys: keys.filter((k) => def(k) && !def(k).unused) };
-        });
+            return { id, icon, label, hint, keys: keys.filter(shown) };
+        }).filter((g) => g.keys.length);
         if (rest.size) out.push({ id: 'other', icon: 'ellipsis', label: 'อื่น ๆ', hint: '', keys: [...rest] });
         return out;
     }
@@ -48,6 +50,7 @@
     let dirty = false;
     let seen = '';
     let editing = null;
+    let advOpen = false;   // "ตั้งค่าขั้นสูง" กางอยู่ไหม
 
     const tabs = () => TABS.filter((t) => !t[4] || t[4].includes(CFAuth.getRole()));
     const meta = (key) => ((CFStore.db && CFStore.db.settingsMeta) || {})[key] || {};
@@ -60,16 +63,51 @@
         return s[key] === undefined || s[key] === null ? def(key).def : s[key];
     }
 
-    /** ที่มาของค่าที่ใช้อยู่ */
+    /** ใครกำหนดค่าที่ใช้อยู่ — ส่วนกลาง หรือ สาขา (ค่าที่ยังไม่มีใครตั้งถือเป็นของสาขา) */
     function origin(key) {
         const m = meta(key);
         if (m.locked) return '<span class="rf-set-lock"><i data-lucide="lock" class="icon-sm"></i>ส่วนกลางล็อก</span>';
         if (m.from === 'HQ') return 'ส่วนกลาง';
-        if (m.from === 'BRANCH' || m.from === 'DEVICE') return 'สาขาตั้งเอง';
-        if (isColumn(key) && current(key) !== def(key).def) return 'สาขาตั้งเอง';
-        return '<span class="rf-set-sub">ค่าเริ่มต้น</span>';
+        // ช่องในตาราง branch ไม่มี from — มีค่าอยู่ = สาขาตั้ง
+        const set = m.from ? m.from !== 'DEFAULT' : !!current(key);
+        return set ? 'สาขา' : 'ยังไม่ได้ตั้ง';
     }
     const editable = (key) => !meta(key).locked && (isColumn(key) || def(key).layers.includes('BRANCH'));
+
+    const isPick = (key) => !!CHOICES[key] || typeof def(key).def === 'boolean';   // ไม่ต้องพิมพ์ค่า → กดเปลี่ยนในตารางเลย
+    const boolLabel = (key, on) => (key === 'vatRegistered' ? (on ? 'จด' : 'ไม่จด') : (on ? 'เปิด' : 'ปิด'));
+
+    // สวิตช์หรือปุ่มตัวเลือกในช่องค่า — ห้ามขึ้นบรรทัดในผลลัพธ์ (ช่องค่าเป็น pre-line)
+    function picker(key) {
+        const value = current(key), off = editable(key) ? '' : 'disabled';
+        const call = (i) => `onclick="RFSettingsPage.set('${key}', ${i})"`;
+        if (CHOICES[key]) {
+            return `<span class="rf-set-choices">${CHOICES[key].map(([v, label], i) => `<button type="button" class="btn btn-sm ${v === value ? 'btn-primary' : 'btn-outline'}" aria-pressed="${v === value}" ${off} ${call(i)}>${e(label)}</button>`).join('')}</span>`;
+        }
+        return `<button type="button" role="switch" class="rf-switch" aria-checked="${!!value}" aria-label="${e(def(key).label)}" ${off} ${call(value ? 0 : 1)}><i></i></button> <span class="rf-set-sub">${boolLabel(key, !!value)}</span>`;
+    }
+
+    function actions(key) {
+        if (!editable(key)) return `<span class="rf-set-sub">${meta(key).locked ? '' : 'ตั้งที่ส่วนกลาง'}</span>`;
+        if (!isPick(key)) return `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.edit('${key}')"><i data-lucide="pencil" class="icon-sm"></i> ตั้งค่า</button>`;
+        // ค่าที่สาขาตั้งทับไว้ ต้องมีทางกลับไปใช้ค่าชั้นบน
+        return !isColumn(key) && meta(key).from === 'BRANCH'
+            ? `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.send('${key}', null, 'เลิกตั้งแล้ว')">เลิกตั้ง</button>` : '';
+    }
+
+    const row = (k) => `<tr>
+                    <td>${e(def(k).label)}${DESCS[k] ? `<div class="rf-set-sub">${e(DESCS[k])}</div>` : ''}</td>
+                    <td class="rf-set-sub">${e(show(k, def(k).def))}</td>
+                    <td>${isPick(k) ? picker(k) : `<b>${e(show(k, current(k)))}</b>`}</td>
+                    <td>${origin(k)}</td>
+                    <td style="text-align:right">${actions(k)}</td></tr>`;
+    // รายการปกติก่อน แล้วจึงแถวปุ่มกาง/พับรายการขั้นสูง
+    function bodyRows(keys) {
+        const adv = keys.filter((k) => ADVANCED.includes(k));
+        const more = !adv.length ? '' : `<tr><td colspan="5"><button type="button" class="btn btn-outline btn-sm" aria-expanded="${advOpen}" onclick="RFSettingsPage.advanced()">
+                <i data-lucide="${advOpen ? 'chevron-up' : 'chevron-down'}" class="icon-sm"></i> ตั้งค่าขั้นสูง (${adv.length})</button></td></tr>`;
+        return keys.filter((k) => !ADVANCED.includes(k)).map(row).join('') + more + (advOpen ? adv.map(row).join('') : '');
+    }
 
     function renderGroup(g) {
         $('rfSetTable').innerHTML = `
@@ -77,14 +115,7 @@
             <div class="rf-set-group-head"><h2>${g.label}</h2><span class="rf-set-sub">${g.hint}</span></div>
             <div class="table-responsive"><table class="data-table compact rf-set-table">
                 <thead><tr><th>ค่าตั้ง</th><th>ค่าเริ่มต้นของระบบ</th><th>ค่าของสาขานี้</th><th>ที่มา</th><th></th></tr></thead>
-                <tbody>${g.keys.map((k) => `<tr>
-                    <td>${e(def(k).label)}</td>
-                    <td class="rf-set-sub">${e(show(k, def(k).def))}</td>
-                    <td><b>${e(show(k, current(k)))}</b></td>
-                    <td>${origin(k)}</td>
-                    <td style="text-align:right">${editable(k)
-                        ? `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.edit('${k}')"><i data-lucide="pencil" class="icon-sm"></i> ตั้งค่า</button>`
-                        : `<span class="rf-set-sub">${meta(k).locked ? '' : 'ตั้งที่ส่วนกลาง'}</span>`}</td></tr>`).join('')}
+                <tbody>${bodyRows(g.keys)}
                 </tbody>
             </table></div>
         </div></div>`;
@@ -169,6 +200,7 @@
                 if (!leave) { history.replaceState(null, '', '#' + tab); return; }
             }
             const changed = t[0] !== tab;
+            if (changed) advOpen = false;
             tab = t[0];
             history.replaceState(null, '', '#' + tab);
             paintTabs();
@@ -176,6 +208,7 @@
             if (changed) { $('rfSetTable').innerHTML = ''; $('rfSetBody').innerHTML = ''; $('rfSetFoot').hidden = true; window.scrollTo(0, 0); }
             this.reload();
         },
+        advanced() { advOpen = !advOpen; this.reload(); },
         reload() {
             dirty = false;
             seen = signature();
@@ -206,6 +239,13 @@
             this.send(key, value, 'บันทึก "' + def(key).label + '" แล้ว');
         },
         unset() { this.send(editing.key, null, 'เลิกตั้งแล้ว'); },
+        /** i = ลำดับตัวเลือก · สวิตช์ใช้ 1 = เปิด, 0 = ปิด */
+        set(key, i) {
+            const value = CHOICES[key] ? CHOICES[key][i][0] : !!i;
+            if (value === current(key)) return;
+            if (key === 'vatRegistered' && value && !CFStore.settings().taxId) { showToast('ร้านจด VAT ต้องใส่เลขผู้เสียภาษีก่อน', 'error', 4000); return; }
+            this.send(key, value, 'บันทึก "' + def(key).label + '" แล้ว');
+        },
         async send(key, value, message) {
             try {
                 await CFStore.cmd('patch', '/api/settings', { [key]: value });

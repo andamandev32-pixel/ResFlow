@@ -23,3 +23,12 @@
 .rf-set-lock { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #444; }
 .rf-set-group .table-responsive { margin: 0; }
 .rf-set-table td:nth-child(4), .rf-set-table td:last-child { white-space: nowrap; }
+/* ข้อความยาว (ที่อยู่ ท้ายใบเสร็จ) แสดงครบ ขึ้นบรรทัดใหม่ในช่องค่า */
+.rf-set-table td:nth-child(3) { white-space: pre-line; overflow-wrap: anywhere; }
+/* สวิตช์เปิด/ปิดและปุ่มตัวเลือกในตาราง — หน้าตาเดียวกับ HQ */
+.rf-switch { position: relative; width: 42px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: #d0d5dd; cursor: pointer; vertical-align: middle; }
+.rf-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.rf-switch[aria-checked="true"] { background: var(--primary); }
+.rf-switch[aria-checked="true"] i { transform: translateX(18px); }
+.rf-switch:disabled { opacity: .5; cursor: default; }
+.rf-set-choices { display: inline-flex; flex-wrap: wrap; gap: 6px; white-space: normal; }

@@ -1,4 +1,4 @@
-/** ResFlow — จัดการออเดอร์ (3-pane) */
+/** ResFlow — ประวัติออเดอร์ (3-pane) · ดูย้อนหลังและแก้ปัญหา การรับเงินทำที่หน้ารับเงินที่เดียว */
 const OrdersPage = {
 
     state: { filter: 'all', q: '', group: 'recent', selectedId: null, tab: 'items', slipStation: null },
@@ -348,6 +348,8 @@ const OrdersPage = {
         // ปุ่มสร้างจาก CF_FLOW เท่านั้น — ปุ่มที่กดแล้วพังจึงไม่มีทางโผล่
         const nexts = CFOrders.nextStates(o).filter((s) => !CF_REASON_REQUIRED.includes(s));
         const destructive = CFOrders.nextStates(o).filter((s) => CF_REASON_REQUIRED.includes(s));
+        // บิลที่รอเงิน (สด/โอน/สลิป) ทำต่อที่หน้ารับเงิน · สถานะอื่นยังเปลี่ยนได้ที่นี่
+        const toCashier = ['WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW'].includes(o.status);
 
         // เงื่อนไขเดียวกับ /queue-ticket: บิลจ่ายก่อนที่รอชำระหรือชำระแล้ว
         const canTicket = CFAuth.can('PAY_RECEIVE') && o.serviceMode !== 'OPEN_TABLE' && (CFDocs.canReceipt(o) ||
@@ -373,7 +375,10 @@ const OrdersPage = {
                 </div>` : ''}
             </div>
 
-            ${nexts.length ? `
+            ${toCashier ? (CFAuth.can('PAY_RECEIVE') ? `
+            <div class="ds-actions cf-stack">
+                <a class="btn btn-primary" href="cashier.html?order=${encodeURIComponent(o.id)}"><i data-lucide="banknote" class="icon-sm"></i> ไปรับเงิน</a>
+            </div>` : '<div class="cf-ended-note">รอรับเงินที่หน้ารับเงิน</div>') : nexts.length ? `
             <div class="ds-section-label" style="padding:0 16px">เปลี่ยนสถานะ</div>
             <div class="ds-actions cf-stack">
                 ${nexts.map((s, i) => `
@@ -407,12 +412,6 @@ const OrdersPage = {
     },
 
     async go(status) {
-        // บิลรอเงินโอนยืนยันได้ที่กล่องตรวจของแคชเชียร์ที่เดียว (เห็นสลิป · ใส่เหตุผล · ติดเพดานยอด)
-        const o = CFStore.byId('orders', this.state.selectedId);
-        if (status === 'PAID' && o && ['WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW'].includes(o.status)) {
-            location.href = 'cashier.html?order=' + encodeURIComponent(o.id);
-            return;
-        }
         if (await CFOrders.transition(this.state.selectedId, status)) {
             showToast('เปลี่ยนสถานะเป็น "' + CFApp.statusLabel(status) + '" แล้ว', 'success');
         }

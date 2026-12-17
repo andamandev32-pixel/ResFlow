@@ -97,7 +97,7 @@ body.hq-app { margin: 0; background: #F7F6F6; }
 .hq-fs:hover { background: #F7F1F0; color: #111; }
 .hq-bell.is-off { color: var(--text-muted, #9ca3af); }
 .hq-bell.is-locked { color: var(--status-warning-strong, #b45309); }
-.hq-main { min-width: 0; padding: 12px 24px 40px; }
+.hq-main { min-width: 0; padding: 2px 40px 40px; }   /* เนื้อหาเริ่มที่ 52px ขอบข้าง 40px เท่าหน้าสาขา */
 
 /* ── ภาพรวม ── */
 .hq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -162,3 +162,28 @@ body.hq-app { margin: 0; background: #F7F6F6; }
 .hq-sw.is-on i { background: var(--status-success, #1F9D55); }
 .hq-sw.is-on i::after { transform: translateX(16px); }
 .hq-sw:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+/* ข้อความยาว (ที่อยู่ ท้ายใบเสร็จ) แสดงครบ ขึ้นบรรทัดใหม่ */
+.hq-settings td:nth-child(3), .hq-settings td:nth-child(4) { white-space: pre-line; overflow-wrap: anywhere; }
+.hq-settings .sip-chip { white-space: pre-line; height: auto; text-align: left; }
+.hq-row-actions { display: inline-flex; align-items: center; gap: 6px; }
+/* การ์ดค่าตั้งรายสาขา — กางทีละใบ */
+.hq-acc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hq-acc-head h2 { margin: 0; font-size: 17px; }
+.hq-acc-body { margin-top: 14px; border-top: 1px solid var(--border, #e5e5e5); padding-top: 6px; }
+.hq-acc-body.is-opening { animation: hq-acc-down .2s ease-out; }
+@keyframes hq-acc-down { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.hq-btn-delete, .hq-btn-delete:hover { background: #d92d20; border-color: #d92d20; color: #fff; }
+.hq-btn-delete:disabled { opacity: .45; }
+/* เลือกหลายสาขา — แถวที่เลือกเปลี่ยนสี */
+.hq-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; }
+.hq-pick { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; width: 100%; padding: 10px 12px;
+    text-align: left; font: inherit; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; cursor: pointer; }
+.hq-pick.is-on { background: #fdecea; border-color: #D7210B; }
+.hq-pick.is-on b { color: #D7210B; }
+/* สวิตช์เปิด/ปิดในตารางค่าตั้ง */
+.hq-switch { position: relative; width: 42px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: #d0d5dd; cursor: pointer; vertical-align: middle; }
+.hq-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.hq-switch[aria-checked="true"] { background: #D7210B; }
+.hq-switch[aria-checked="true"] i { transform: translateX(18px); }
+.hq-switch:disabled { opacity: .5; cursor: default; }
+.hq-choices { flex-wrap: wrap; white-space: normal; }

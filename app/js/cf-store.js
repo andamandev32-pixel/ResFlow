@@ -30,6 +30,7 @@
     let _mem = null;          // fallback เมื่อ localStorage ใช้ไม่ได้
     let _usable = true;
     let _online = true;       // หลังบ้าน api: ต่อเซิร์ฟเวอร์ติดอยู่ไหม
+    let _syncedAt = null;    // หลังบ้าน api: เวลาที่ดึง snapshot สำเร็จล่าสุด
     const subs = [];
     let bc = null;
     let pollTimer = null;
@@ -138,6 +139,7 @@
                 const wasOnline = _online;
                 CFStore.db = snap;
                 _online = true;
+                _syncedAt = new Date().toISOString();
                 CFStore.bootedOffline = false;
                 // กลับมาออนไลน์ต้องบอกเสมอ แม้ข้อมูลไม่เปลี่ยน — คีออสก์รอส่งออเดอร์ที่ค้างอยู่
                 if (!wasOnline) notify({ origin: 'online' });
@@ -225,6 +227,10 @@
          */
         offlineFallback: null,
         bootedOffline: false,
+
+        /** สถานะสายไปเครื่องแม่ข่าย ณ ตอนนี้ (หลังบ้าน local ถือว่าติดเสมอ) */
+        isOnline() { return MODE !== 'api' || _online; },
+        lastSyncAt() { return _syncedAt; },
 
         async initAsync() {
             if (this.db) return this.db;

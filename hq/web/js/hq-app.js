@@ -14,7 +14,7 @@
         document.title = view.title + ' — ResFlow HQ';
         HQ.renderNav();
         document.body.dataset.page = view.page || 'hq';
-        host.innerHTML = '<div class="hq-empty">กำลังโหลด…</div>';
+        host.innerHTML = '<div class="rf-loading rf-loading-page" role="status"><i></i>กำลังโหลด…</div>';
         try {
             if (!HQ.branches.length) { await HQ.loadBranches(); HQ.renderNav(); }
             await view.render(host);

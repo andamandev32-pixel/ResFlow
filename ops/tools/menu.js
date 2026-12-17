@@ -39,6 +39,7 @@ const ITEMS = [
     { group: 'นาน ๆ ครั้ง' },
     { label: 'อัปเดตระบบเป็นรุ่นใหม่', desc: 'สำรอง → ดึงโค้ดใหม่ (ต้องมีเน็ต) → ไลบรารี → อัปเดตฐานข้อมูล → รีสตาร์ท · ระบบหยุด ~1 นาที', run: update },
     { label: 'ล้างข้อมูลขาย (ก่อนเปิดร้านจริง)', desc: 'ลบออเดอร์/การชำระ/รอบขาย — เก็บเมนู ผู้ใช้ อุปกรณ์ · ถามก่อนว่าจะสำรองไหม', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-transactions.js')) },
+    { label: 'ล้างเมนูในเครื่อง (ก่อนจับคู่ส่วนกลาง)', desc: 'ลบหมวด/สินค้า/ตัวเลือก เช่นเมนูตัวอย่าง — เก็บผู้ใช้ อุปกรณ์ ค่าตั้ง · สำรองให้ก่อน', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-menu.js')) },
     { label: 'ตั้งให้ระบบเปิดเองตอนเปิดเครื่อง', desc: 'Task Scheduler: เปิดระบบตอน login + สำรองทุกคืน 23:30', run: () => runNode(path.join(__dirname, 'install-autostart.js')) },
     { label: 'เปลี่ยนรหัสผ่านฐานข้อมูล', desc: 'ทำครั้งเดียวตอนติดตั้ง — เปลี่ยนจากรหัสเริ่มต้นเป็นรหัสสุ่ม แล้วรีสตาร์ท', run: () => { const r = runNode(path.join(__dirname, 'rotate-db-password.js')); if (r.status === 0) runBat('tools\\restart-api.bat'); } },
     { label: 'ติดตั้งซ้ำ / ซ่อมระบบ', desc: 'ตรวจ Git · Node · Docker · ฐานข้อมูล · ไฟร์วอลล์ ทำเฉพาะส่วนที่ขาด — เปิดหน้าต่างใหม่ (กด Yes)', run: () => runBat('resflow.bat', ['install']) },

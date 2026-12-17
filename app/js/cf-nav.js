@@ -245,6 +245,10 @@ const RFSidebar = {
         };
         paintDate();
         setInterval(paintDate, 30000);
+        // วันเวลา/กระดิ่ง/เต็มจอ มุมขวาบนเลื่อนขึ้นไปพร้อมหน้า — ไม่ลอยทับเนื้อหา (อยู่ใน navbar ที่ fixed จึงต้องขยับเอง)
+        const follow = () => document.body.style.setProperty('--rf-scroll', window.scrollY + 'px');
+        window.addEventListener('scroll', follow, { passive: true });
+        follow();
         // โหมดย่อเหลือแต่ไอคอน — ใส่ชื่อเป็น tooltip
         document.querySelectorAll('.mc-navbar .mc-nav-left .mc-nav-link, .mc-navbar .mc-nav-left .mc-dd-item').forEach((el) => { if (!el.title) el.title = el.textContent.replace(/\s+/g, ' ').trim(); });
         this.apply(this.isCollapsed());

@@ -85,6 +85,7 @@
     .mc-navbar .cf-sound-toggle { position: fixed; top: 14px; right: 68px; z-index: 40; width: 36px; height: 36px; margin: 0; flex: none;
         border: var(--hairline) solid var(--cf-line, var(--brand-border)); border-radius: 10px; background: #fff; }
     .mc-navbar .cf-sound-toggle:hover { background: var(--brand-bg); }
+    .mc-navbar .rf-fs-toggle, .mc-navbar .mc-nav-clock, .mc-navbar .cf-sound-toggle { translate: 0 calc(-1 * var(--rf-scroll, 0px)); }
     /* "ตั้งค่า" เป็นลิงก์แถวเดียวเหนือชื่อบัญชี */
     .mc-navbar .mc-nav-right > .mc-nav-link { order: 2; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0;
         padding: 9px 12px; box-sizing: border-box; border: 0; border-radius: 10px; background: none;

@@ -15,6 +15,7 @@
     "test:int": "node --test --test-concurrency=1 test/int/*.int.test.js",
     "fake-beam": "node test/fake-beam.js",
     "clear-tx": "node src/db/clear-transactions.js",
+    "clear-menu": "node src/db/clear-menu.js",
     "hq:pair": "node src/sync/pair.js",
     "hq:resync": "node src/sync/resync.js",
     "fetch-tessdata": "node src/db/fetch-tessdata.js"

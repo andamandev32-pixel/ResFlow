@@ -152,19 +152,29 @@ async function stepDatabase() {
     log('  ✓ ฐานข้อมูลพร้อม');
 }
 
+/** ไลบรารีใช้ได้จริงไหม — npm ci ที่ล้มกลางคันทิ้งโฟลเดอร์ node_modules ค้างแบบไม่ครบ
+ *  .package-lock.json เขียนตอนลงเสร็จเท่านั้น · แล้วลองโหลดตัวหลักจริง */
+function packagesOk() {
+    if (!fs.existsSync(path.join(API, 'node_modules', '.package-lock.json'))) return false;
+    return spawnSync(process.execPath, ['-e', "require('pg'); require('fastify')"], { cwd: API, stdio: 'ignore' }).status === 0;
+}
+
 function stepPackages() {
     const lock = fs.readFileSync(path.join(API, 'package-lock.json'));
     const hash = crypto.createHash('sha256').update(lock).digest('hex');
-    const nm = path.join(API, 'node_modules');
-    const marker = path.join(nm, '.resflow-lock');
-    if (fs.existsSync(nm) && (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') === hash)) {
-        // ติดตั้งไว้ก่อนมี marker (ลงมือเอง) — ถือว่าตรง แล้วจดไว้เทียบรอบหน้า
-        if (!fs.existsSync(marker)) fs.writeFileSync(marker, hash);
+    const marker = path.join(API, 'node_modules', '.resflow-lock');
+    // ไม่มี marker = ลงมือเอง (หรือรอบก่อนล้ม) — ข้ามได้เฉพาะเมื่อไลบรารีครบ
+    if (packagesOk() && (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') === hash)) {
+        fs.writeFileSync(marker, hash);
         return skip('แพ็กเกจของ API');
     }
+    fs.rmSync(marker, { force: true });
     doing('ติดตั้งแพ็กเกจของ API (npm ci)');
     const r = run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: API, inherit: true, shell: true });
-    if (r.code !== 0) stop('npm ci ไม่สำเร็จ — เช็กอินเทอร์เน็ตแล้วกดไฟล์ติดตั้งอีกครั้ง');
+    // exit code ของ npm บน Windows เชื่อไม่ได้ — ตรวจผลจริงด้วย
+    if (r.code !== 0 || !packagesOk()) {
+        stop('ลงแพ็กเกจไม่สำเร็จ — 1. ปิดหน้าต่างเซิร์ฟเวอร์ ResFlow (หรือรีสตาร์ทเครื่อง) 2. เช็กอินเทอร์เน็ต 3. กดไฟล์ติดตั้งอีกครั้ง');
+    }
     fs.writeFileSync(marker, hash);
 }
 
@@ -172,6 +182,18 @@ function stepMigrate() {
     doing('อัปเดตโครงสร้างฐานข้อมูล');
     const r = run(process.execPath, ['src/db/migrate.js'], { cwd: API, inherit: true });
     if (r.code !== 0) stop('migrate ไม่สำเร็จ — ถ่ายรูปหน้าจอส่งช่าง');
+}
+
+/** ร้านจริงรับเมนูจากส่วนกลาง — เมนูตัวอย่างใส่เฉพาะเมื่อขอ (ลองระบบ) */
+async function askDemoMenu() {
+    if (!process.stdin.isTTY) return false;
+    const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout });
+    try {
+        const a = await new Promise((r) => rl.question('  ใส่เมนูตัวอย่างไว้ลองระบบไหม (y = ใส่ · Enter = ไม่ใส่ รับเมนูจากส่วนกลาง): ', r));
+        return a.trim().toLowerCase() === 'y';
+    } finally {
+        rl.close();
+    }
 }
 
 async function stepSeed() {
@@ -184,8 +206,9 @@ async function stepSeed() {
         await pool.end();
     }
     if (products > 0) return skip('ข้อมูลตั้งต้น', `มีเมนูแล้ว ${products} รายการ — ไม่ทับ`);
-    doing('ใส่ข้อมูลตั้งต้น (เมนูตัวอย่าง · บัญชีผู้ใช้ รหัส demo)');
-    const r = run(process.execPath, ['src/db/seed.js'], { cwd: API, inherit: true });
+    const demo = await askDemoMenu();
+    doing(`ใส่ข้อมูลตั้งต้น (${demo ? 'เมนูตัวอย่าง · ' : 'ไม่มีเมนู · '}บัญชีผู้ใช้ รหัส demo)`);
+    const r = run(process.execPath, ['src/db/seed.js', ...(demo ? [] : ['--no-menu'])], { cwd: API, inherit: true });
     if (r.code !== 0) stop('seed ไม่สำเร็จ — ถ่ายรูปหน้าจอส่งช่าง');
 }
 

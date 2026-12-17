@@ -159,6 +159,14 @@
                 ? (p.nameTh + ' ' + (p.nameEn || '') + ' ' + (p.code || '') + ' ' + (p.shortName || '')).toLowerCase().includes(st.q.trim().toLowerCase())
                 : showAll ? true : p.categoryId === st.cat));
 
+            // วาดใหม่ทั้งก้อน — ต้องคืนตำแหน่งเลื่อนเดิม ไม่งั้นแตะตัวเลือกแล้วเด้งกลับขึ้นบนสุด
+            const KEEP = [['.rf-op-cats', 'scrollLeft'], ['.rf-op-sheet:not(.is-cart) .rf-op-sheet-body', 'scrollTop'],
+                ['.rf-op-lines', 'scrollTop'], ['.rf-op-grid', 'scrollTop']];
+            const kept = KEEP.map(([sel, prop]) => (opts.host.querySelector(sel) || {})[prop] || 0);
+            // แผ่นเลื่อนขึ้นเฉพาะตอนเพิ่งเปิด — กด +/− ข้างในไม่ต้องเล่นซ้ำ
+            const sheetWas = !!opts.host.querySelector('.rf-op-sheet:not(.is-cart)');
+            const cartWas = !!opts.host.querySelector('.rf-op-sheet.is-cart');
+
             opts.host.innerHTML = `
             <div class="rf-op ${opts.compact ? 'is-compact' : ''} ${bar ? 'is-bar' : ''}" id="${id}">
                 <section class="rf-op-menu">
@@ -179,6 +187,11 @@
                 ${bar && st.cartOpen ? `<div class="rf-op-sheet is-cart" data-act="cartbackdrop" role="dialog" aria-modal="true" aria-label="${esc(T('รายการที่จะสั่ง'))}"><div class="rf-op-sheet-card">${cartAside()}</div></div>` : ''}
                 ${st.sheet ? sheetHtml() : ''}
             </div>`;
+            KEEP.forEach(([sel, prop], i) => { const el = opts.host.querySelector(sel); if (el && kept[i]) el[prop] = kept[i]; });
+            const sheet = opts.host.querySelector('.rf-op-sheet:not(.is-cart)');
+            const cart = opts.host.querySelector('.rf-op-sheet.is-cart');
+            if (sheet && !sheetWas) sheet.classList.add('is-entering');
+            if (cart && !cartWas) cart.classList.add('is-entering');
             if (opts.onRender) opts.onRender();
         }
 
@@ -296,7 +309,14 @@
             const b = ev.target.closest('[data-act]');
             if (!b || !opts.host.contains(b) || b.disabled) return;
             const a = b.dataset.act;
-            if (a === 'cat') { st.cat = b.dataset.id; st.q = ''; render(); }
+            if (a === 'cat') {
+                st.cat = b.dataset.id; st.q = ''; render();
+                // เลื่อนดูอยู่ลึก ๆ แล้วเปลี่ยนหมวด → พากลับมาหัวรายการของหมวดใหม่
+                const bar = opts.host.querySelector('.rf-op-cats'), grid = opts.host.querySelector('.rf-op-grid');
+                if (opts.rich && bar && grid && grid.getBoundingClientRect().top < bar.getBoundingClientRect().bottom) {
+                    root.scrollBy(0, opts.host.querySelector('.rf-op-menu').getBoundingClientRect().top);
+                }
+            }
             else if (a === 'pick') openSheet(b.dataset.id);
             else if (a === 'close') { st.sheet = null; render(); }
             else if (a === 'serve') {

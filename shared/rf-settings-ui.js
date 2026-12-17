@@ -17,8 +17,8 @@
         ['shop', 'store', 'ข้อมูลร้าน', 'ชื่อ ที่อยู่ เบอร์โทร และโลโก้ที่ขึ้นบนใบเสร็จและหน้าจอ',
             ['shopName', 'address', 'shopPhone', 'taxId', 'vatRegistered', 'brandLogo']],
         ['pay', 'banknote', 'การรับเงิน', 'ช่องทางจ่าย บัญชีรับเงิน และการตรวจสลิป',
-            ['promptpayId', 'shopAccountName', 'shopAccountNos', 'payCash', 'payStaticQr', 'slipMode', 'qrTimeoutSec',
-             'payBeamQr', 'staticQrOnlyWhenOffline', 'payBoltCard', 'boltExpirySec']],
+            ['payCash', 'payStaticQr', 'promptpayId', 'shopAccountName', 'shopAccountNos', 'slipMode',
+             'payBeamQr', 'staticQrOnlyWhenOffline', 'qrTimeoutSec', 'payBoltCard', 'boltExpirySec']],
         ['staff', 'shield-check', 'สิทธิ์แคชเชียร์', 'เกินวงเงินนี้ต้องให้ผู้จัดการเป็นคนกด',
             ['cashierOverrideLimit', 'cashierDiscountLimit']],
         ['print', 'printer', 'ใบเสร็จและการพิมพ์', 'พิมพ์เมื่อไหร่ และกระดาษขนาดไหน',
@@ -36,6 +36,26 @@
             ['displayTheme', 'displayHighlights', 'displayHighlightSec', 'displaySound', 'displayTicker']],
         ['menu', 'book-open', 'เมนู', 'สาขาแก้เมนูเองได้ไหม', ['menuFromHqOnly']],
     ];
+
+    // หมวดบนสุด (แถวแท็บแรก) → แท็บย่อยข้างใน · รวมแท็บของสาขาเอง (printers, devices, users, hq) ด้วย
+    const CATEGORIES = [
+        ['c-shop', 'store', 'ร้าน', ['shop', 'menu', 'other']],
+        ['c-sales', 'banknote', 'การขาย', ['pay', 'staff', 'table', 'kitchen']],
+        ['c-screens', 'monitor', 'จอลูกค้า', ['kiosk', 'voice', 'display']],
+        ['c-devices', 'printer', 'พิมพ์และอุปกรณ์', ['print', 'printers', 'devices']],
+        ['c-system', 'settings', 'ระบบ', ['users', 'hq']],
+    ];
+    /** หมวดที่มีแท็บให้แสดงจริง — ids ของแท็บที่หน้านั้นมี (ลำดับย่อยตาม CATEGORIES) */
+    const categoriesOf = (ids) => CATEGORIES
+        .map(([id, icon, label, subs]) => ({ id, icon, label, subs: subs.filter((s) => ids.includes(s)) }))
+        .filter((c) => c.subs.length);
+
+    // ค่าที่ใช้เมื่อเปิดช่องทางรับเงินนั้นเท่านั้น — ปิดอยู่ไม่ต้องโชว์ · มีหลายตัว = เปิดตัวใดตัวหนึ่งก็โชว์
+    const DEPENDS = {
+        promptpayId: ['payStaticQr'], shopAccountName: ['payStaticQr'], shopAccountNos: ['payStaticQr'], slipMode: ['payStaticQr'],
+        staticQrOnlyWhenOffline: ['payBeamQr'], qrTimeoutSec: ['payStaticQr', 'payBeamQr'], boltExpirySec: ['payBoltCard'],
+    };
+    const needed = (key, isOn) => !DEPENDS[key] || DEPENDS[key].some(isOn);
 
     // ค่าที่เลือกได้ — ไม่มีในนี้ = กรอกเอง (ข้อความ/ตัวเลข) หรือ เปิด/ปิด
     const CHOICES = {
@@ -134,6 +154,13 @@
         menuFromHqOnly: 'เปิดไว้ สาขาจะแก้เมนูและราคาเองไม่ได้',
     };
 
+    // อ่านชื่อแล้วเข้าใจเอง — ไม่แสดงคำอธิบายใต้ชื่อ หน้าจะได้ไม่รก
+    const PLAIN = ['shopName', 'address', 'shopPhone', 'taxId', 'vatRegistered', 'vatPercent', 'brandLogo', 'payCash',
+        'receiptFooter', 'autoPrintReceipt', 'receiptWidth', 'kitchenSlipWidth', 'closingWidth', 'autoPrintVisitQr',
+        'kioskOrientation', 'kioskImages', 'defaultLang', 'voiceEnabled', 'voiceVolume', 'voiceCallLangs',
+        'displayTheme', 'displaySound'];
+    const desc = (key) => (PLAIN.includes(key) ? '' : DESCS[key] || '');
+
     // รายการที่ร้านทั่วไปไม่ต้องแตะ — พับไว้ใต้ "ตั้งค่าขั้นสูง"
     const ADVANCED = ['qrTimeoutSec', 'boltExpirySec', 'staticQrOnlyWhenOffline', 'publicBaseUrl', 'tableQrViaCloud',
         'autoCompleteServedMin', 'kioskScale', 'kioskFrame', 'kioskIdleSec', 'kioskDoneSec', 'kioskOfflineWaitSec',
@@ -151,5 +178,5 @@
         return s;   // ไม่ตัดข้อความ — ตารางค่าตั้งขึ้นบรรทัดใหม่เอง
     }
 
-    return { RFSettingsUI: { GROUPS, CHOICES, HINTS, DESCS, ADVANCED, show } };
+    return { RFSettingsUI: { GROUPS, CHOICES, HINTS, DESCS, ADVANCED, show, categoriesOf, needed, desc, DEPENDS } };
 });

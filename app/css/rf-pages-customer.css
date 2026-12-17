@@ -256,3 +256,42 @@ body.rf-tp .rf-op-sec small { font-size: 12px; font-weight: 500; color: #888; }
 body.rf-tp .rf-tp-round-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 body.rf-tp .rf-tp-flag.is-done { background: #e6f6ec; color: #17803d; }
 body.rf-tp .rf-tp-flag.is-cook { background: #fff4e0; color: #9a5b00; }
+
+/* ── มือถือ: กดง่าย ไม่รก ── */
+body.rf-tp { -webkit-tap-highlight-color: transparent; }
+body.rf-tp button { touch-action: manipulation; }          /* แตะรัว ๆ ไม่ซูมหน้าจอ */
+body.rf-tp .rf-op-search { font-size: 16px; }              /* เล็กกว่า 16px iPhone จะซูมตอนแตะช่องค้นหา */
+body.rf-tp:has(.rf-op-sheet) { overflow: hidden; }         /* แผ่นเปิดอยู่ หน้าหลังไม่เลื่อนตาม */
+
+/* หัว: ชื่อร้านบรรทัดเดียว ปุ่มกะทัดรัด */
+body.rf-tp .rf-tp-head { gap: 8px; padding: 8px 12px; }
+body.rf-tp .rf-tp-title b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.rf-tp .rf-tp-title span { font-size: 14px; }
+body.rf-tp .rf-tp-lang, body.rf-tp .rf-tp-bill { min-height: 40px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+body.rf-tp .rf-tp-logo { width: 40px; height: 40px; }
+
+/* หมวด: ปุ่มใหญ่พอดีนิ้ว */
+body.rf-tp .is-bar .rf-op-cat { min-height: 44px; padding: 0 18px; font-size: 15px; }
+
+/* การ์ดเมนู: สูงเท่ากันทั้งแถว อ่านชื่อชัด */
+body.rf-tp .rf-op-item.is-rich { align-self: stretch; }
+body.rf-tp .rf-op-item.is-rich .rf-op-item-name { font-size: 16px; }
+body.rf-tp .rf-op-item.is-rich .rf-op-item-sub { margin-top: auto; font-size: 17px; }
+body.rf-tp .rf-op-item.is-rich:not(.is-out) .rf-op-item-pic::after { width: 40px; height: 40px; font-size: 26px; }
+
+/* แผ่นเลือกตัวเลือก: ชิดขอบล่างเต็มกว้าง · ตัวเลือกเป็นช่องเท่ากันสองคอลัมน์ */
+body.rf-tp .rf-op-sheet:not(.is-cart) { display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+body.rf-tp .rf-op-sheet:not(.is-cart) .rf-op-sheet-card { width: min(560px, 100%); max-height: 92dvh; border-radius: 20px 20px 0 0; border-width: 0; }
+body.rf-tp .rf-op-sheet-body { overscroll-behavior: contain; gap: 20px; }
+body.rf-tp .rf-op-group-name { font-size: 16px; }
+body.rf-tp .rf-op-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+body.rf-tp .rf-op-opt { min-height: 50px; font-size: 15px; }
+body.rf-tp .rf-op-opt.is-on::before { content: '✓ '; }
+body.rf-tp .rf-op-sheet-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+body.rf-tp .rf-op-foot-row .rf-op-submit { min-height: 52px; font-size: 17px; }
+body.rf-tp .rf-op-qty button { width: 46px; height: 46px; }
+
+body.rf-tp .rf-op-sheet.is-cart .rf-op-sheet-card { animation: none; }
+body.rf-tp .rf-op-sheet.is-entering .rf-op-sheet-card { animation: rfSheetUp .18s ease-out; }
+body.rf-tp .rf-op-cartbar { bottom: calc(8px + env(safe-area-inset-bottom)); min-height: 56px; }
+@media (prefers-reduced-motion: reduce) { body.rf-tp .rf-op-sheet.is-entering .rf-op-sheet-card { animation: none; } }

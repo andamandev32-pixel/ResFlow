@@ -17,6 +17,35 @@ const TablesPage = {
     q: '',
     roundUuid: null,       // ผูกกับ "การกดส่ง" ครั้งนี้ — ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม
 
+    /* ── โต๊ะกะพริบเมื่อมีความเคลื่อนไหว (เปิดโต๊ะ สั่งเพิ่ม ครัวคืบหน้า ขอเช็คบิล ฯลฯ) ── */
+    FLASH_MS: 20000,
+    signs: new Map(),      // tableId → ลายเซ็นรอบก่อน · เห็นครั้งแรกไม่กะพริบ
+    flash: new Map(),      // tableId → กะพริบถึงเวลาไหน
+
+    signOf(t) {
+        if (!t.session) return 'free';
+        const o = CFStore.byId('orders', t.session.orderId);
+        if (!o) return null;                       // บิลยังโหลดไม่เสร็จ — รอรอบหน้า
+        return JSON.stringify([o.id, o.status, o.total,
+            CFOrders.items(o.id).map((i) => [i.roundNo, i.nameSnapshot, i.qty, i.itemStatus]).sort(),
+            (o.rounds || []).map((r) => [r.roundNo, r.status, Object.entries(r.stations || {}).sort()])]);
+    },
+    track(list) {
+        list.forEach((t) => {
+            const sig = this.signOf(t);
+            if (sig === null) return;
+            const before = this.signs.get(t.id);
+            this.signs.set(t.id, sig);
+            if (before === undefined || before === sig || this.openId === t.id) return;   // เปิดดูอยู่ = เห็นแล้ว
+            this.flash.set(t.id, Date.now() + this.FLASH_MS);
+            setTimeout(() => { if (!(this.flash.get(t.id) > Date.now())) this.stopFlash(t.id); }, this.FLASH_MS + 50);
+        });
+    },
+    stopFlash(id) {
+        this.flash.delete(id);
+        document.querySelectorAll('.rf-tile.is-changed').forEach((el) => { if (el.dataset.id === id) el.classList.remove('is-changed'); });
+    },
+
     tables() { return (CFStore.db && CFStore.db.diningTables) || []; },
     table(id) { return this.tables().find((t) => t.id === id) || null; },
 
@@ -37,6 +66,7 @@ const TablesPage = {
 
         const list = this.tables().filter((t) => t.active !== false);
         const open = list.filter((t) => t.session).length;
+        this.track(list);
 
         if (!list.length) {
             body.innerHTML = `<div class="ds-empty-state">
@@ -100,6 +130,7 @@ const TablesPage = {
     pick(id) {
         const t = this.table(id);
         if (!t) return;
+        this.stopFlash(id);
         if (this.selId !== id) this.guests = t.seats || 2;
         this.selId = id;
         this.render();
@@ -187,7 +218,8 @@ const TablesPage = {
         const seats = Math.min(8, Number(t.seats) || 0);
         const chairs = (n) => `<span class="rf-chairs" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
         const info = t.session ? `฿${CFApp.money(total)} · ${ago}` : (t.seats ? `${t.seats} ที่นั่ง` : '');
-        return `<button type="button" class="rf-tile is-${s.key}${sel ? ' is-sel' : ''}" aria-pressed="${sel}"
+        const changed = this.flash.get(t.id) > Date.now() ? ' is-changed' : '';
+        return `<button type="button" class="rf-tile is-${s.key}${sel ? ' is-sel' : ''}${changed}" data-id="${e(t.id)}" aria-pressed="${sel}"
                         aria-label="${e([this.nameOf(t), s.label, info].filter(Boolean).join(' '))}"
                         onclick="TablesPage.pick('${e(t.id)}')">
             ${chairs(Math.ceil(seats / 2))}
@@ -208,6 +240,7 @@ const TablesPage = {
        ══════════════════════════════════════════════════════ */
     open(id) {
         CFApp.closeDrawers();
+        this.stopFlash(id);
         this.openId = id;
         this.view = 'detail';
         this.qr = null;

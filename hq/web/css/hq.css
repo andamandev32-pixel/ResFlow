@@ -187,3 +187,26 @@ body.hq-app { margin: 0; background: #F7F6F6; }
 .hq-switch[aria-checked="true"] i { transform: translateX(18px); }
 .hq-switch:disabled { opacity: .5; cursor: default; }
 .hq-choices { flex-wrap: wrap; white-space: normal; }
+
+/* ออเดอร์สด — กดแถวเปิด sidebar รายละเอียดบิล */
+.hq-row-link { cursor: pointer; }
+.hq-row-link:hover td, .hq-row-link:focus-visible td { background: #FFF1F0; }
+.hq-bill-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 14px; line-height: 1.55; }
+.hq-bill-head > div { display: flex; align-items: center; gap: 8px; }
+.hq-bill-head .hq-sub, .hq-round .hq-sub { font-size: 13px; color: var(--text-muted, #666); }
+.hq-round { padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; line-height: 1.55; }
+.hq-round-head b { font-size: 15px; font-weight: 700; }
+.hq-round.is-pending { background: #FFF6DB; border-color: #F2C23E; }
+.hq-round-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.hq-round-st { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.hq-round-line { display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; margin-top: 8px; border-top: 1px dashed var(--brand-border, #DFDFDF); font-size: 14px; font-variant-numeric: tabular-nums; }
+.hq-round-line small { display: block; font-size: 13px; color: #666; }
+.hq-round-line.is-void { text-decoration: line-through; color: #888; }
+.hq-bill-row { display: flex; justify-content: space-between; }
+.hq-bill-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--cf-line, #E6EAE7); font-size: 14px; font-weight: 600; }
+.hq-bill-total b { font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* บิลที่เพิ่งมีความเคลื่อนไหว (สั่งเพิ่ม เปลี่ยนสถานะ) */
+.hq-row-link.is-changed td { animation: hq-flash 1s ease-in-out infinite; }
+@keyframes hq-flash { 0%, 100% { background-color: transparent; } 50% { background-color: #FFE58A; } }
+@media (prefers-reduced-motion: reduce) { .hq-row-link.is-changed td { animation: none; background-color: #FFF0B8; } }

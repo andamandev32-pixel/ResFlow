@@ -14,7 +14,7 @@
 
     // แท็บ ลำดับแถว และชื่อตัวเลือกใช้ชุดเดียวกับหน้าตั้งค่าสาขา (shared/rf-settings-ui.js)
     // คีย์ใหม่ที่ยังไม่ได้จัดหมวดไปอยู่ "อื่น ๆ" เอง
-    const { GROUPS, CHOICES, DESCS, ADVANCED } = RFSettingsUI;
+    const { GROUPS, CHOICES, ADVANCED, DEPENDS } = RFSettingsUI;
     // ค่าเป็นโครงสร้างซ้อน แก้เป็นช่องข้อความไม่ได้ — ตั้งที่หน้าตั้งค่าเมนูของสาขา
     const HIDDEN = ['menuLayout'];
 
@@ -71,9 +71,17 @@
         return codes.length ? note('สาขาที่ใช้ค่าอื่นอยู่: ' + codes.join(', ')) : '';
     }
 
-    const nameCell = (d) => `<td>${e(d.label)}${DESCS[d.key] ? `<div class="hq-sub">${e(DESCS[d.key])}</div>` : ''}</td>`;
+    const nameCell = (d) => `<td class="${DEPENDS[d.key] ? 'rf-dep' : ''}">${e(d.label)}${RFSettingsUI.desc(d.key) ? `<div class="hq-sub">${e(RFSettingsUI.desc(d.key))}</div>` : ''}</td>`;
+    // ช่องทางรับเงินเปิดอยู่ไหม ในการ์ดที่กางอยู่ · การ์ดค่ากลาง: เปิดที่กลางหรือมีสาขาไหนเปิด ก็ต้องตั้งค่าได้
+    const channelOn = (key) => {
+        const def = (S.defs.find((d) => d.key === key) || {}).def;
+        const at = (bid) => ((S.effective[bid] || {})[key] || {}).value;
+        if (view) return !!(at(view) ?? def);
+        return !!((existing(key, null) || {}).value ?? def) || HQ.branches.some((b) => at(b.id));
+    };
     // รายการปกติก่อน แล้วจึงแถวปุ่มกาง/พับรายการขั้นสูง
-    function bodyRows(defs, row, span) {
+    function bodyRows(all, row, span) {
+        const defs = all.filter((d) => RFSettingsUI.needed(d.key, channelOn));
         const adv = defs.filter((d) => ADVANCED.includes(d.key));
         const more = !adv.length ? '' : `<tr><td colspan="${span}"><button type="button" class="btn btn-outline btn-sm" aria-expanded="${advOpen}" onclick="HQ.views.settings.advanced()">
                 <i data-lucide="${advOpen ? 'chevron-up' : 'chevron-down'}" class="icon-sm"></i> ตั้งค่าขั้นสูง (${adv.length})</button></td></tr>`;
@@ -183,6 +191,8 @@
         if (view && !HQ.branches.some((b) => b.id === view)) view = null;
         const list = groups();
         const g = list.find((x) => x.id === tab) || list[0];
+        const cats = RFSettingsUI.categoriesOf(list.map((x) => x.id));
+        const cat = cats.find((c) => c.subs.includes(g.id)) || cats[0];
         const val = (b, k) => ((S.effective[b.id] || {})[k] || {}).value;
         const subtitle = (b) => {
             if (g.id === 'pay') return val(b, 'promptpayId') ? 'พร้อมเพย์ ' + e(val(b, 'promptpayId')) : 'ยังไม่มีพร้อมเพย์';
@@ -194,10 +204,13 @@
             + HQ.branches.filter((b) => shownOn(g.defs, b.id).length).map((b) => card(b.id, `${e(b.code)} · ${e(b.name)}`, subtitle(b), g.defs)).join('');
         host.innerHTML = `
         ${HQ.header('settings', 'ค่าตั้งกลาง', 'ค่าที่ตั้งเป็น "สาขาแก้ไม่ได้" สาขาและเครื่องตั้งทับไม่ได้ · ค่าเฉพาะสาขาชนะค่าทุกสาขา')}
-        <div class="rf-tabs" role="tablist">${list.map((x) => `
-            <button type="button" role="tab" class="rf-tab ${x.id === g.id ? 'is-on' : ''}" aria-selected="${x.id === g.id}"
-                    onclick="HQ.views.settings.show('${x.id}')">
-                <i data-lucide="${x.icon}" class="icon-sm"></i> ${e(x.label)}</button>`).join('')}</div>
+        <div class="rf-tabs" role="tablist">${cats.map((c) => `
+            <button type="button" role="tab" class="rf-tab ${c === cat ? 'is-on' : ''}" aria-selected="${c === cat}"
+                    onclick="HQ.views.settings.show('${c === cat ? g.id : c.subs[0]}')">
+                <i data-lucide="${c.icon}" class="icon-sm"></i> ${e(c.label)}</button>`).join('')}</div>
+        <div class="rf-subtabs">${cat.subs.length < 2 ? '' : cat.subs.map((id) => `
+            <button type="button" class="rf-subtab ${id === g.id ? 'is-on' : ''}" aria-pressed="${id === g.id}"
+                    onclick="HQ.views.settings.show('${id}')">${e(list.find((x) => x.id === id).label)}</button>`).join('')}</div>
         ${body}`;
         opening = false;
         if (window.refreshIcons) refreshIcons();

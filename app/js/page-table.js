@@ -103,7 +103,7 @@ const TablePage = {
         el.innerHTML = `
             ${canPay ? `<button type="button" class="rf-tp-pay" onclick="TablePage.payNow()">${this.t('จ่ายด้วย QR พร้อมเพย์ · ฿{amt}', { amt: this.money(tab.total) })}</button>` : ''}
             ${billed ? `<div class="rf-tp-banner is-bill">${this.t('เรียกเก็บเงินแล้ว — พนักงานกำลังมาที่โต๊ะ หรือยื่นใบ QR ที่แคชเชียร์ได้เลย')}</div>`
-                     : `<div class="rf-tp-banner">${this.t('ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้')}</div>`}
+                     : !this.showTab ? '' : `<div class="rf-tp-banner">${this.t('ชำระเงิน: ยื่นใบ QR นี้ที่แคชเชียร์ หรือกด "เรียกเก็บเงิน" · ใบนี้ใช้ได้เฉพาะการมาครั้งนี้')}</div>`}
             <button type="button" class="rf-tp-tabbar" onclick="TablePage.toggleTab()" aria-expanded="${this.showTab}">
                 <span>${this.t('สั่งแล้ว {n} รายการ', { n })}${roundCount > 1 ? ' · ' + this.t('{r} รอบ', { r: roundCount }) : ''}</span><b>฿${this.money(tab.total)}</b>
                 <span class="rf-tp-caret">${this.showTab ? this.t('ซ่อน') : this.t('ดูรายการ')}</span>

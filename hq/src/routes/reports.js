@@ -96,12 +96,52 @@ function registerReports(app, { db }) {
               WHERE entity = 'cf_order' AND branch_id = $1 AND NOT deleted
                 AND (payload ->> 'created_at')::timestamptz > now() - ($2 || ' hours')::interval
               ORDER BY (payload ->> 'created_at')::timestamptz DESC LIMIT 150`, [b.branch_id, String(hours)])).rows : [];
+        // รายการในบิล + ตัวเลือก — ดึงรวดเดียวสำหรับทุกบิลที่แสดง
+        const items = rows.length ? (await db.query(
+            `SELECT i.entity_id AS id, i.payload AS item,
+                    (SELECT json_agg(COALESCE(NULLIF(m.payload ->> 'short_label', ''), m.payload ->> 'label') ORDER BY (m.payload ->> 'sort')::int)
+                       FROM mirror m
+                      WHERE m.entity = 'order_item_modifier' AND m.branch_id = i.branch_id AND NOT m.deleted
+                        AND m.payload ->> 'order_item_id' = i.entity_id) AS mods
+               FROM mirror i
+              WHERE i.entity = 'order_item' AND i.branch_id = $1 AND NOT i.deleted
+                AND i.payload ->> 'order_id' = ANY($2)
+              ORDER BY (i.payload ->> 'line_no')::int`, [b.branch_id, rows.map((r) => r.payload.id)])).rows : [];
+        const itemsOf = new Map();
+        for (const { item: i, mods } of items) {
+            if (!itemsOf.has(i.order_id)) itemsOf.set(i.order_id, []);
+            itemsOf.get(i.order_id).push({ name: i.name_snapshot, qty: Number(i.qty), unitPrice: Number(i.unit_price),
+                roundNo: Number(i.round_no) || 1, mods: mods || [], voided: i.item_status === 'VOID' });
+        }
+        // รอบสั่ง + สถานะครัวของแต่ละรอบ (แสดงใน sidebar รายละเอียดบิล)
+        const extra = rows.length ? (await db.query(
+            `SELECT entity, payload FROM mirror
+              WHERE entity IN ('order_round', 'order_station_status', 'table_session') AND branch_id = $1 AND NOT deleted
+                AND payload ->> 'order_id' = ANY($2)`, [b.branch_id, rows.map((r) => r.payload.id)])).rows : [];
+        const roundsOf = new Map();
+        const roundFor = (orderId, no) => {
+            if (!roundsOf.has(orderId)) roundsOf.set(orderId, new Map());
+            const m = roundsOf.get(orderId);
+            if (!m.has(no)) m.set(no, { roundNo: no, stations: {} });
+            return m.get(no);
+        };
+        const sessionOf = new Map();   // เวลาเปิดโต๊ะ + จำนวนคน
+        for (const { entity, payload: p } of extra) {
+            if (entity === 'table_session') { sessionOf.set(p.order_id, p); continue; }
+            const r = roundFor(p.order_id, Number(p.round_no) || 1);
+            if (entity === 'order_round') Object.assign(r, { channel: p.channel, status: p.status, createdAt: p.created_at });
+            else r.stations[p.station] = p.status;
+        }
         return {
             branch: { id: b.id, code: b.code, name: b.name, lastPushAt: b.last_push_at, lastSeenAt: b.last_seen_at },
             orders: rows.map(({ payload: o }) => ({
                 id: o.id, orderNo: o.order_no, status: o.status, total: Number(o.total), channel: o.channel,
                 serviceMode: o.service_mode, tableLabel: o.table_label, paymentMethod: o.payment_method,
                 diningOption: o.dining_option, createdAt: o.created_at, paidAt: o.paid_at, readyAt: o.ready_at,
+                items: itemsOf.get(o.id) || [],
+                rounds: [...(roundsOf.get(o.id) || new Map()).values()].sort((x, y) => x.roundNo - y.roundNo),
+                discount: Number(o.discount) || 0,
+                guests: (sessionOf.get(o.id) || {}).guests || null, openedAt: (sessionOf.get(o.id) || {}).opened_at || null,
             })),
         };
     }));

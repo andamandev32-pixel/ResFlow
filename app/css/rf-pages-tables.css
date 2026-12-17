@@ -394,3 +394,8 @@ body[data-page="tables"] .rf-round.is-pending { background: #FFF6DB; border-colo
 body[data-page="tables"] .rf-round-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
 body[data-page="tables"] .rf-round-act .rf-muted { margin-right: auto; }
 body[data-page="tables"] .rf-tile-wait.is-new { background: var(--primary); color: #fff; border-radius: 6px; }
+
+/* โต๊ะที่เพิ่งมีความเคลื่อนไหว — กะพริบสีเหลือง */
+body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: rf-tile-flash 1s ease-in-out infinite; }
+@keyframes rf-tile-flash { 50% { background-color: #FFE58A; } }
+@media (prefers-reduced-motion: reduce) { body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: none; background-color: #FFF0B8; } }

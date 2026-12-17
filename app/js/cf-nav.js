@@ -61,6 +61,7 @@ const CF_MENU = [
             // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
             { href: 'cashier.html', label: 'รับเงิน', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
             { href: 'kds.html',     label: 'จอครัว',        icon: 'chefHat',    roles: 'ADMIN MANAGER KITCHEN' },
+            { section: 'ย้อนหลังและปิดรอบ' },
             { href: 'orders.html',  label: 'ประวัติออเดอร์', icon: 'receipt' },
             // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
             { href: 'closing.html', label: 'ปิดรอบ / ปิดวัน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },

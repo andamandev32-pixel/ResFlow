@@ -14,3 +14,12 @@
 .rf-tabs-arrow.is-next { right: 0; text-align: right; background: linear-gradient(to left, var(--brand-bg, #F6F5F5) 60%, transparent); }
 .rf-tabs-arrow:hover { color: var(--primary-dark); }
 .rf-tabs-arrow[hidden] { display: none; }
+
+/* แท็บย่อยในหมวด — ปุ่มเม็ดแถวรอง */
+.rf-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rf-subtabs:empty { display: none; }
+.rf-subtab { min-height: 40px; padding: 0 16px; border: 1px solid var(--brand-border, #E8E4E3); border-radius: 999px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: #555; cursor: pointer; }
+.rf-subtab.is-on { border-color: var(--primary); background: #FFF1F0; color: var(--primary-dark); }
+.rf-subtab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* ค่าที่ขึ้นกับช่องทางรับเงินด้านบน — เยื้องเข้าไปให้เห็นว่าเป็นลูก */
+table tr.rf-dep > td:first-child, table td.rf-dep { padding-left: 32px !important; }

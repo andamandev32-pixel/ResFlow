@@ -9,7 +9,7 @@
  */
 (function () {
     'use strict';
-    const { GROUPS, CHOICES, HINTS, DESCS, ADVANCED, show } = RFSettingsUI;
+    const { GROUPS, CHOICES, HINTS, ADVANCED, DEPENDS, show } = RFSettingsUI;
     const $ = (id) => document.getElementById(id);
     const e = (s) => CFApp.esc(s);
 
@@ -95,14 +95,15 @@
             ? `<button class="btn btn-outline btn-sm" onclick="RFSettingsPage.send('${key}', null, 'เลิกตั้งแล้ว')">เลิกตั้ง</button>` : '';
     }
 
-    const row = (k) => `<tr>
-                    <td>${e(def(k).label)}${DESCS[k] ? `<div class="rf-set-sub">${e(DESCS[k])}</div>` : ''}</td>
+    const row = (k) => `<tr class="${DEPENDS[k] ? 'rf-dep' : ''}">
+                    <td>${e(def(k).label)}${RFSettingsUI.desc(k) ? `<div class="rf-set-sub">${e(RFSettingsUI.desc(k))}</div>` : ''}</td>
                     <td class="rf-set-sub">${e(show(k, def(k).def))}</td>
                     <td>${isPick(k) ? picker(k) : `<b>${e(show(k, current(k)))}</b>`}</td>
                     <td>${origin(k)}</td>
                     <td style="text-align:right">${actions(k)}</td></tr>`;
     // รายการปกติก่อน แล้วจึงแถวปุ่มกาง/พับรายการขั้นสูง
-    function bodyRows(keys) {
+    function bodyRows(all) {
+        const keys = all.filter((k) => RFSettingsUI.needed(k, (p) => !!current(p)));
         const adv = keys.filter((k) => ADVANCED.includes(k));
         const more = !adv.length ? '' : `<tr><td colspan="5"><button type="button" class="btn btn-outline btn-sm" aria-expanded="${advOpen}" onclick="RFSettingsPage.advanced()">
                 <i data-lucide="${advOpen ? 'chevron-up' : 'chevron-down'}" class="icon-sm"></i> ตั้งค่าขั้นสูง (${adv.length})</button></td></tr>`;
@@ -160,9 +161,17 @@
     }
 
     function paintTabs() {
-        $('rfSetTabs').innerHTML = tabs().map(([id, icon, label]) => `
-            <button type="button" role="tab" class="rf-tab ${id === tab ? 'is-on' : ''}" aria-selected="${id === tab}"
-                    onclick="RFSettingsPage.go('${id}')"><i data-lucide="${icon}" class="icon-sm"></i> ${label}</button>`).join('');
+        const list = tabs();
+        const cats = RFSettingsUI.categoriesOf(list.map((t) => t[0]));
+        const cat = cats.find((c) => c.subs.includes(tab)) || cats[0];
+        $('rfSetTabs').innerHTML = cats.map((c) => `
+            <button type="button" role="tab" class="rf-tab ${c === cat ? 'is-on' : ''}" aria-selected="${c === cat}"
+                    onclick="RFSettingsPage.go('${c === cat ? tab : c.subs[0]}')"><i data-lucide="${c.icon}" class="icon-sm"></i> ${c.label}</button>`).join('');
+        $('rfSetSubs').innerHTML = cat.subs.length < 2 ? '' : cat.subs.map((id) => {
+            const t = list.find((x) => x[0] === id);
+            return `<button type="button" class="rf-subtab ${id === tab ? 'is-on' : ''}" aria-pressed="${id === tab}"
+                    onclick="RFSettingsPage.go('${id}')">${t[2]}</button>`;
+        }).join('');
         refreshIcons();
         RFTabs.mount($('rfSetTabs'));   // หลังใส่ไอคอน ความกว้างจึงจะจริง
     }

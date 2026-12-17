@@ -336,7 +336,7 @@ const RFAlerts = {
         if (!CFStore.hasMenu() && !open && (selling || !CFStore.all('orders').length)) {
             const fromHq = !!CFStore.settings().menuFromHqOnly;
             if (!fromHq && page === 'menu') return null;                 // ร้านจัดการเมนูเอง — เพิ่มที่หน้านี้
-            if (['pos', 'cashier', 'tables', 'kds', 'orders', 'closing', 'reports', 'dashboard', 'menu', 'settings'].includes(page)) {
+            if (['pos', 'cashier', 'tables', 'kds', 'orders', 'closing', 'reports', 'dashboard', 'menu'].includes(page)) {
                 return fromHq ? 'hq' : 'menu';
             }
             return null;
@@ -380,8 +380,7 @@ const RFAlerts = {
             <div class="cf-open-note">เมนูจะขึ้นเองภายในครึ่งนาที ถ้าไม่ขึ้น แปลว่าที่ส่วนกลางยังไม่มีสินค้า — เพิ่มหมวดและสินค้าที่หน้าเมนูกลางของ HQ</div>
             <div class="cf-open-note">ส่วนกลาง: ${CFApp.esc(st.hqUrl || '')} · สาขา ${CFApp.esc(st.branchCode || '')}</div>
             ${st.lastError ? `<div class="ds-block">${CFApp.esc(st.lastError)}</div>` : ''}
-            ${page === 'dashboard' ? '<button class="btn btn-outline" onclick="DashPage.openHqLink()">ดูการเชื่อมต่อ</button>'
-                : '<a class="btn btn-outline" href="settings.html#hq">ดูการเชื่อมต่อ</a>'}`;
+            <a class="btn btn-outline" href="settings.html#hq">ดูการเชื่อมต่อ</a>`;
         const card = el.firstElementChild;
         if (card.dataset.html === html) return;
         card.dataset.html = html;
@@ -395,7 +394,6 @@ const RFAlerts = {
         if (need === 'hq') {
             return head('link', 'เชื่อมต่อส่วนกลางก่อน', 'ยังไม่มีเมนู · จับคู่สาขากับส่วนกลาง รอเมนูลงมา แล้วจึงเริ่มขายได้')
                 + (!manager ? '<div class="ds-block">ให้ผู้จัดการหรือเจ้าของร้านเชื่อมต่อ</div>'
-                    : page === 'dashboard' ? '<button class="btn btn-primary" onclick="DashPage.openHqLink()">เชื่อมต่อส่วนกลาง</button>'
                     : '<a class="btn btn-primary" href="settings.html#hq">เชื่อมต่อส่วนกลาง</a>');
         }
         if (need === 'menu') {

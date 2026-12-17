@@ -183,7 +183,7 @@ const DashPage = {
         /* ── รอบการขาย ── */
         const shift = CFStore.openShift();
         if (!CFStore.hasMenu()) {
-            add('danger', 'link', 'ยังไม่มีเมนู', 'เชื่อมต่อส่วนกลางด้านล่างก่อน แล้วค่อยเปิดรอบ', '');
+            add('danger', 'link', 'ยังไม่มีเมนู', 'เชื่อมต่อส่วนกลางก่อน แล้วค่อยเปิดรอบ', go('เชื่อมต่อ', 'settings.html#hq'));
         } else if (!shift) {
             add('danger', 'lock', 'ยังไม่เปิดรอบการขาย', 'คีออสก์ยังไม่รับออเดอร์ · นับเงินทอนในลิ้นชักแล้วเปิดรอบ',
                 canShift ? go('ไปเปิดรอบ', 'closing.html') : '');
@@ -257,12 +257,12 @@ const DashPage = {
             const pushAge = s.lastPushAt ? (Date.now() - new Date(s.lastPushAt).getTime()) / 60000 : Infinity;
             if (!s.paired) {
                 add('info', 'cloud-off', 'ยังไม่ได้เชื่อมกับส่วนกลาง (HQ)', 'ขายได้ตามปกติ · เชื่อมแล้วเมนูกลางและยอดขายจะซิงก์เอง',
-                    act('เชื่อมต่อ', 'DashPage.openHqLink()'));
+                    go('เชื่อมต่อ', 'settings.html#hq'));
             } else if (s.lastError || pushAge >= 30 || s.pending > 200) {
                 add('warn', 'cloud-off', 'ส่วนกลางยังไม่ได้รับข้อมูลล่าสุด',
                     (s.lastError ? 'ปัญหาล่าสุด: ' + s.lastError : 'ส่งล่าสุด ' + (s.lastPushAt ? Math.floor(pushAge) + ' นาทีก่อน' : 'ยังไม่เคย')) +
                     ` · ค้างส่ง ${CFApp.int(s.pending)} แถว · เน็ตหลุดข้อมูลจะกองไว้แล้วส่งตามเอง`,
-                    act('ส่วนกลาง', 'DashPage.openHqLink()'));
+                    go('ส่วนกลาง', 'settings.html#hq'));
             }
         }
 

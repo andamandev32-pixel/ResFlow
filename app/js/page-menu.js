@@ -143,7 +143,7 @@ const MenuPage = {
         CFTable.mount('prodTable', {
             small: false,
             language: Object.assign({}, CFTable.TH, { emptyTable: viewOnly && !products.length
-                ? 'ยังไม่มีเมนู — เชื่อมต่อส่วนกลางที่หน้าภาพรวมเพื่อรับเมนู' : 'ไม่พบสินค้าที่ตรงเงื่อนไข', searchPlaceholder: 'ค้นหาชื่อสินค้า…' }),
+                ? 'ยังไม่มีเมนู — เชื่อมต่อส่วนกลางที่ ตั้งค่า › ส่วนกลาง เพื่อรับเมนู' : 'ไม่พบสินค้าที่ตรงเงื่อนไข', searchPlaceholder: 'ค้นหาชื่อสินค้า…' }),
             onDraw: (dt) => this.syncDrag(dt),
         });
         CFApp.applyRoleGate();

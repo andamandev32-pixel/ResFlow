@@ -239,6 +239,7 @@ const TablesPage = {
        DRAWER ของโต๊ะ
        ══════════════════════════════════════════════════════ */
     open(id) {
+        this.stopSlip();
         CFApp.closeDrawers();
         this.stopFlash(id);
         this.openId = id;
@@ -251,7 +252,7 @@ const TablesPage = {
             contentHtml: this.detailHtml(),
             footerHtml: this.footerHtml(),
             onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); if (t && t.session) this.markSeen(t.session.orderId); },
-            onClose: () => { this.openId = null; this.panel = null; },
+            onClose: () => { this.stopSlip(); this.openId = null; this.panel = null; this.width = null; },
         });
     },
 
@@ -414,7 +415,7 @@ const TablesPage = {
             const pm = (this.pm && this.pm.methods) || {};
             if (pm.beamQr) out.push(B('btn-outline', "payBeam('QR')", 'qr-code', 'QR (Beam)'));
             if (pm.boltCard && RFPay.boltDevices().length) out.push(B('btn-outline', "payBeam('TERMINAL')", 'credit-card', 'บัตร (Bolt)'));
-            out.push(B('btn-primary', 'showCash()', 'banknote', 'รับเงินสด'));
+            out.push(B('btn-primary', 'showCash()', 'banknote', 'รับเงิน / สแกนสลิป'));
         } else {
             out.push('<div class="ds-note" style="margin:0">บิลนี้อยู่ระหว่างชำระที่แคชเชียร์</div>');
         }
@@ -467,17 +468,66 @@ const TablesPage = {
             return;
         }
         this.view = 'cash';
+        this.stopSlip();
+        this.widen('900px');
         Drawer.setContent(`
+          <div class="rf-cash-cols">
+           <div>
             <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(o.total)}</b></div>
             <div class="sip-field">
                 <label class="sip-label" for="tRecv">รับเงินมา (บาท)</label>
                 <input class="sip-input" id="tRecv" type="number" min="${o.total}" step="1" value="${Math.ceil(o.total / 100) * 100}"
                        oninput="TablesPage.updateChange(${o.total})">
             </div>
-            <div class="rf-tab-total"><span>เงินทอน</span><b id="tChange">฿${CFApp.money(Math.ceil(o.total / 100) * 100 - o.total)}</b></div>`);
+            <div class="rf-tab-total"><span>เงินทอน</span><b id="tChange">฿${CFApp.money(Math.ceil(o.total / 100) * 100 - o.total)}</b></div>
+           </div>
+           <div class="rf-cash-qr-col">
+            <div class="sip-label">หรือให้ลูกค้าโอนผ่าน QR ร้าน</div>
+            <div id="tCashQr"><div class="ds-note">กำลังออก QR…</div></div>
+           </div>
+          </div>`);
         Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>
             <button class="btn btn-primary" onclick="TablesPage.payCash()"><i data-lucide="check" class="icon-sm"></i> รับเงินและปิดบิล</button>`);
         refreshIcons();
+        this.loadCashQr(o.id);
+    },
+    /** QR ร้าน + สแกนสลิป (แบบเดียวกับหน้ารับเงิน) — ผ่านครบกฎเซิร์ฟเวอร์ปิดบิลเอง · ไม่ผ่านบิลยังรอเงินสด */
+    async loadCashQr(orderId) {
+        const host = document.getElementById('tCashQr');
+        if (!host) return;
+        // ปิดหน้าต่าง/เปลี่ยนมุมมองระหว่างรอ → กล่องเดิมหลุดจากหน้าไปแล้ว ไม่ต้องทำต่อ
+        const live = () => host.isConnected && this.view === 'cash';
+        try {
+            if (!await this.toWaitingCash(orderId)) throw new Error('บิลนี้ยังออก QR ไม่ได้');
+            if (!live()) return;
+            const qr = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/qr', {});
+            if (!live()) return;
+            host.innerHTML = `<div style="text-align:center">
+                <div class="rf-cash-qr">${qr.svg}</div>
+                <div class="ds-note" style="margin:8px 0">ยอด ฿${CFApp.money(qr.amount)} · โอนแล้วสแกนสลิปด้านล่าง</div>
+                <div id="tCashSlip"></div></div>`;
+            this.slip = RFSlipScan.mount(host.querySelector('#tCashSlip'), {
+                orderId, ownPayload: qr.payload,
+                onPaid: () => { showToast('ชำระด้วย QR ร้านแล้ว (สลิปผ่าน) — ปิดโต๊ะแล้ว', 'success', 5000); Drawer.close(); },
+            });
+        } catch (err) {
+            if (live()) host.innerHTML = `<div class="ds-note">${CFApp.esc(err.message || 'ออก QR ไม่สำเร็จ')}</div>`;
+        }
+    },
+    stopSlip() { if (this.slip) { this.slip.stop(); this.slip = null; } },
+    /** พาบิลไปขั้นรอเงินสด — ผังสถานะต้องผ่าน "เรียกเก็บเงิน" ก่อน */
+    async toWaitingCash(orderId) {
+        const status = () => (CFStore.byId('orders', orderId) || {}).status;
+        if (status() === 'OPEN_TAB' && await CFOrders.transition(orderId, 'BILL_REQUESTED', {}) === false) return false;
+        if (status() === 'BILL_REQUESTED' && await CFOrders.transition(orderId, 'WAITING_CASH', {}) === false) return false;
+        return status() === 'WAITING_CASH';
+    },
+    /** ขยายลิ้นชักชั่วคราว (หน้ารับเงินสองคอลัมน์) — back() คืนความกว้างเดิม */
+    widen(width) {
+        const el = document.querySelector('.drawer-panel');
+        if (!el) return;
+        if (this.width == null) this.width = el.style.width;
+        el.style.width = 'min(' + width + ', 100vw)';
     },
     updateChange(total) {
         const v = Number(document.getElementById('tRecv').value) || 0;
@@ -489,20 +539,18 @@ const TablesPage = {
         const recv = Number(document.getElementById('tRecv').value);
         if (!(recv >= o.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
         // สแกนใบ QR ตอนบิลยังเปิดอยู่ = ลูกค้ามาจ่ายเลย → เรียกเก็บเงินให้ในขั้นเดียว
-        if (o.status === 'OPEN_TAB') {
-            if (await CFOrders.transition(o.id, 'BILL_REQUESTED', {}) === false) return;
-        }
-        if (o.status === 'OPEN_TAB' || o.status === 'BILL_REQUESTED') {
-            const ok = await CFOrders.transition(o.id, 'WAITING_CASH', {});
-            if (ok === false) return;
-        }
+        if (!await this.toWaitingCash(o.id)) return;
         const ok = await CFOrders.transition(o.id, 'PAID', { received: recv, method: 'CASH' });
         if (ok === false) return;
         showToast(`รับเงินแล้ว ทอน ฿${CFApp.money(recv - o.total)} — ปิดโต๊ะแล้ว`, 'success', 5000);
         Drawer.close();
     },
 
-    back() { this.view = 'detail'; this.panel = null; Drawer.setTitle('โต๊ะ ' + CFApp.esc(this.table(this.openId).label)); this.refreshDrawer(); },
+    back() {
+        this.stopSlip();
+        if (this.width != null) { document.querySelector('.drawer-panel').style.width = this.width; this.width = null; }
+        this.view = 'detail'; this.panel = null; Drawer.setTitle('โต๊ะ ' + CFApp.esc(this.table(this.openId).label)); this.refreshDrawer();
+    },
 
     /* ── สั่งเพิ่มแทนลูกค้า ── */
     showOrder() {

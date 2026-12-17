@@ -4,6 +4,9 @@ const CashierPage = {
     REVIEW: ['WAITING_PAYMENT', 'PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'],
 
 
+    // บิลที่รอเก็บเงินที่เคาน์เตอร์ — รวมโต๊ะที่กด "เรียกเก็บเงิน" แล้วแต่ยังไม่ได้เลือกวิธีจ่าย
+    TO_COLLECT: ['BILL_REQUESTED', 'WAITING_CASH'],
+
     // view state เท่านั้น — ไม่เก็บข้อมูล เพื่อให้ remote change re-render ได้โดยไม่เสีย tab/คำค้น
     state: { tab: 'cash', q: '', status: '' },
 
@@ -18,7 +21,7 @@ const CashierPage = {
         document.getElementById('cashierSub').textContent =
             (me ? me.full_name + ' · ' : '') + (shift ? 'รอบ ' + shift.id : 'ยังไม่เปิดรอบ');
 
-        document.getElementById('cntCash').textContent   = k.waitingCash;
+        document.getElementById('cntCash').textContent   = CFStore.all('orders').filter((o) => this.TO_COLLECT.includes(o.status)).length;
         document.getElementById('cntReview').textContent = CFStore.all('orders').filter((o) => this.REVIEW.includes(o.status)).length;
         document.getElementById('cntReady').textContent  = k.ready;
         // ไม่มีงานค้าง = ไม่ต้องมีวงแดง "0" ให้สะดุดตา
@@ -43,7 +46,7 @@ const CashierPage = {
 
     currentOrders() {
         const all = CFStore.all('orders');
-        if (this.state.tab === 'cash')   return all.filter((o) => o.status === 'WAITING_CASH');
+        if (this.state.tab === 'cash')   return all.filter((o) => this.TO_COLLECT.includes(o.status));
         if (this.state.tab === 'review') return all.filter((o) => this.REVIEW.includes(o.status));
         if (this.state.tab === 'ready')  return all.filter((o) => o.status === 'READY');
 
@@ -113,7 +116,7 @@ const CashierPage = {
     _cardAction(o) {
         const btn = (label, onclick) => `<button class="btn cf-oc-act"
             onclick="event.stopPropagation();${onclick}">${label}</button>`;
-        if (o.status === 'WAITING_CASH') return btn('รับเงิน', `CashierPage.open('${o.id}')`);
+        if (this.TO_COLLECT.includes(o.status)) return btn('รับเงิน', `CashierPage.open('${o.id}')`);
         if (o.status === 'WAITING_PAYMENT') return btn('ยืนยันชำระ', `CashierPage.open('${o.id}')`);
         if (['PAYMENT_REVIEW', 'PAYMENT_TIMEOUT'].includes(o.status)) return btn('ตรวจสลิป', `CashierPage.open('${o.id}')`);
         if (o.status === 'READY') {
@@ -184,12 +187,23 @@ const CashierPage = {
     /* ══════════════════════════════════════════════════════
        เปิดออเดอร์ — เลือก drawer ตามสถานะ
        ══════════════════════════════════════════════════════ */
-    open(orderId) {
+    async open(orderId) {
         const o = CFStore.byId('orders', orderId);
         if (!o) return;
+        // โต๊ะเรียกเก็บเงิน → เข้าขั้นรอเงินสดก่อน จึงออก QR ร้านและสแกนสลิปได้
+        if (o.status === 'BILL_REQUESTED') {
+            if (await CFOrders.transition(orderId, 'WAITING_CASH', {}) === false) return;
+            return this.openReceiveCash(orderId);
+        }
         if (o.status === 'WAITING_CASH') return this.openReceiveCash(orderId);
         if (this.REVIEW.includes(o.status)) return this.openReview(orderId);
         return this.openDetail(orderId);
+    },
+
+    /** หัวหน้าต่าง — บิลเปิดโต๊ะบอกโต๊ะด้วย แคชเชียร์จะได้รู้ว่าเก็บเงินใคร */
+    _billName(o) {
+        const table = o.tableLabel ? 'โต๊ะ ' + String(o.tableLabel).replace(/^โต๊ะ\s*/, '') : '';
+        return CFApp.esc([table, o.serviceMode === 'OPEN_TABLE' ? 'เปิดโต๊ะ' : '', o.orderNo].filter(Boolean).join(' · '));
     },
 
     _itemsHtml(orderId) {
@@ -215,7 +229,7 @@ const CashierPage = {
         this._cash = { orderId, received: null };
 
         Drawer.open({
-            title: 'รับชำระเงินสด — ' + CFApp.esc(o.orderNo),
+            title: 'รับชำระเงินสด — ' + this._billName(o),
             width: '900px',
             contentHtml: `
               <div class="cf-pay-cols">
@@ -361,7 +375,7 @@ const CashierPage = {
         const waiting = o.status === 'WAITING_PAYMENT';
 
         Drawer.open({
-            title: 'ตรวจสอบการชำระ — ' + e(o.orderNo),
+            title: 'ตรวจสอบการชำระ — ' + this._billName(o),
             width: '560px',
             contentHtml: `
                 <div class="sip-banner sip-banner-warning" style="margin-bottom:12px">
@@ -556,7 +570,7 @@ const CashierPage = {
         const next = CFOrders.nextStates(o);
 
         Drawer.open({
-            title: 'ออเดอร์ ' + e(o.orderNo),
+            title: 'ออเดอร์ ' + this._billName(o),
             width: '480px',
             contentHtml: `
                 <div class="flex flex-between gap-md" style="margin-bottom:12px">

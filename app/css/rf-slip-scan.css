@@ -1,0 +1,56 @@
+/* สแกนสลิปฝั่งพนักงาน (rf-slip-scan.js) — หน้าตาเดียวกับกล้องของคีออสก์ (cf-kiosk.css) แต่ใช้หน่วย px */
+.rf-slipcard {
+    display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center;
+    padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; background: #1f242b; color: #fff; text-align: left;
+}
+.rf-slipcard > span { grid-row: span 2; }
+.rf-slipcard svg { display: block; height: 68px; width: auto; }
+.rf-slipcard b { align-self: end; font-size: 16px; line-height: 1.35; }
+.rf-slipcard small { align-self: start; font-size: 12.5px; opacity: .8; }
+
+/* สถานะอยู่ที่ data-state: starting · scan · checking · fail */
+.rf-cam {
+    position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 320px; overflow: hidden;
+    border-radius: 12px; background: #111; border: 3px solid transparent; transition: border-color .15s;
+}
+.rf-cam video, .rf-cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* กล้องหน้า/เว็บแคม: กลับซ้าย-ขวาเฉพาะที่แสดง ให้เล็งเหมือนส่องกระจก · ภาพที่ส่งตรวจไม่กลับ */
+.rf-cam.is-mirror video, .rf-cam.is-mirror img { transform: scaleX(-1); }
+.rf-cam img { display: none; }
+.rf-cam[data-state="checking"] img, .rf-cam[data-state="fail"] img { display: block; }
+.rf-cam[data-state="checking"] img { filter: brightness(.55); }
+.rf-cam[data-state="fail"] img { filter: brightness(.4) saturate(.5); }
+
+.rf-cam-aim { position: absolute; inset: 12% 24%; pointer-events: none; }
+.rf-cam-aim i { position: absolute; width: 18%; height: 18%; border: 4px solid rgba(255, 255, 255, .85); }
+.rf-cam-aim i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.rf-cam-aim i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.rf-cam-aim i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.rf-cam-aim i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+.rf-cam.is-found { border-color: var(--status-success); }
+.rf-cam.is-found .rf-cam-aim i { border-color: var(--status-success); }
+.rf-cam:not([data-state="scan"]) .rf-cam-aim { display: none; }
+
+.rf-cam-msg {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 14px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .72)); color: #fff; font-size: 14px; font-weight: 600; text-align: center;
+}
+.rf-cam-msg .cfk-ic { width: 20px; height: 20px; flex-shrink: 0; }
+.rf-cam:not([data-state="scan"]) .rf-cam-msg { top: 0; flex-direction: column; background: none; font-size: 15px; }
+.rf-cam:not([data-state="scan"]) .rf-cam-msg .cfk-ic { width: 34px; height: 34px; }
+.rf-cam[data-state="fail"] .rf-cam-msg .cfk-ic { color: #FCD34D; }
+
+/* ม่านรอระหว่างตรวจสลิป (เหมือน .cfk-checking ของคีออสก์) — คลุมทั้ง drawer กันกดปุ่มซ้อน */
+.rf-checking {
+    position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; padding: 24px; background: rgba(255, 255, 255, .92); text-align: center;
+}
+.rf-checking i {
+    width: 56px; height: 56px; border-radius: 50%; border: 6px solid var(--border-light, #e5e5e5);
+    border-top-color: var(--primary); animation: rf-slip-spin .9s linear infinite;
+}
+.rf-checking b { font-size: 20px; }
+.rf-checking span { font-size: 14px; color: var(--text-muted); }
+@keyframes rf-slip-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rf-checking i { animation-duration: 3s; } }

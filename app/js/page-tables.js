@@ -471,6 +471,7 @@ const TablesPage = {
         this.stopSlip();
         this.widen('900px');
         Drawer.setContent(`
+          ${RFBill.cookingBanner(o)}
           <div class="rf-cash-cols">
            <div>
             <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(o.total)}</b></div>
@@ -538,6 +539,7 @@ const TablesPage = {
         const o = CFStore.byId('orders', t.session.orderId);
         const recv = Number(document.getElementById('tRecv').value);
         if (!(recv >= o.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
+        if (!await RFBill.confirmCooking(o)) return;
         // สแกนใบ QR ตอนบิลยังเปิดอยู่ = ลูกค้ามาจ่ายเลย → เรียกเก็บเงินให้ในขั้นเดียว
         if (!await this.toWaitingCash(o.id)) return;
         const ok = await CFOrders.transition(o.id, 'PAID', { received: recv, method: 'CASH' });
@@ -586,6 +588,7 @@ const TablesPage = {
     /* ── รับเงินผ่าน Beam (QR ให้ลูกค้าสแกนบนจอ / ส่งยอดไปเครื่อง Bolt) ── */
     async payBeam(channel) {
         const t = this.table(this.openId);
+        if (!await RFBill.confirmCooking(CFStore.byId('orders', t.session.orderId))) return;
         this.view = 'pay';
         await RFPay.run(t.session.orderId, channel, {
             boltDeviceId: channel === 'TERMINAL' ? (RFPay.boltDevices()[0] || {}).id : null,

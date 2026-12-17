@@ -12,6 +12,35 @@ const RFBill = {
         return !!o && o.subtotal > 0 && this.STATUSES.includes(o.status);
     },
 
+    /** อาหารของบิลเปิดโต๊ะที่ครัวยังไม่กดเสร็จ → ['รอบ 2 · ครัวร้อน', …] · บิลจ่ายก่อนคืนว่าง (จ่ายก่อนเข้าครัวอยู่แล้ว) */
+    cooking(o) {
+        if (!o || o.serviceMode !== 'OPEN_TABLE') return [];
+        const out = [];
+        (o.rounds || []).forEach((r) => Object.entries(r.stations || {}).forEach(([station, v]) => {
+            if (v !== 'READY') out.push('รอบ ' + r.roundNo + ' · ' + CFApp.stationLabel(station));
+        }));
+        return out;
+    },
+
+    cookingBanner(o) {
+        const list = this.cooking(o);
+        return list.length ? `<div class="sip-banner sip-banner-warning" style="margin-bottom:12px">
+            <i data-lucide="alert-triangle" class="icon-sm"></i>
+            ยังมีอาหารค้างในครัว (${CFApp.esc(list.join(', '))}) — ปิดบิลแล้วรายการจะหายจากจอครัว</div>` : '';
+    },
+
+    /** ถามยืนยันถ้ายังมีอาหารค้าง · ไม่มีค้างคืน true ทันที */
+    async confirmCooking(o) {
+        const list = this.cooking(o);
+        if (!list.length) return true;
+        if (document.activeElement) document.activeElement.blur();   // Drawer.confirm ตอบ true เมื่อกด Enter
+        return !!await Drawer.confirm({
+            title: 'ยังมีอาหารค้างในครัว',
+            message: 'ปิดบิลแล้วรายการจะหายจากจอครัว',
+            lines: list, confirmText: 'ปิดบิลเลย', danger: true,
+        });
+    },
+
     /** บรรทัด "รวมก่อนลด / ส่วนลด" — ไม่มีส่วนลดคืนค่าว่าง */
     rows(o) {
         if (!o || !(o.discount > 0)) return '';

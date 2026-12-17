@@ -232,6 +232,7 @@ const CashierPage = {
             title: 'รับชำระเงินสด — ' + this._billName(o),
             width: '900px',
             contentHtml: `
+              ${RFBill.cookingBanner(o)}
               <div class="cf-pay-cols">
                <div class="cf-pay-col">
                 <div class="ds-section-label">รายการ</div>
@@ -343,6 +344,7 @@ const CashierPage = {
         const o = CFStore.byId('orders', orderId);
         if (received == null || received < o.total) return;
 
+        if (!await RFBill.confirmCooking(o)) return;
         // blur ก่อน เพราะ Drawer.confirm resolve true เมื่อกด Enter
         if (document.activeElement) document.activeElement.blur();
 
@@ -378,6 +380,7 @@ const CashierPage = {
             title: 'ตรวจสอบการชำระ — ' + this._billName(o),
             width: '560px',
             contentHtml: `
+                ${RFBill.cookingBanner(o)}
                 <div class="sip-banner sip-banner-warning" style="margin-bottom:12px">
                     <i data-lucide="alert-triangle" class="icon-sm"></i>
                     ${waiting ? 'รอลูกค้าโอน — เช็กยอดเข้าบัญชีหรือสลิปบนมือถือลูกค้าก่อนยืนยัน'
@@ -527,6 +530,7 @@ const CashierPage = {
         if (document.activeElement) document.activeElement.blur();
 
         const o = CFStore.byId('orders', orderId);
+        if (!await RFBill.confirmCooking(o)) return;
         const ok = await Drawer.confirm({
             title: 'ยืนยันการชำระแทนระบบ?',
             message: 'ออเดอร์ ' + o.orderNo + ' · ' + CFApp.baht(o.total),

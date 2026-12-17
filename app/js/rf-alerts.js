@@ -130,6 +130,7 @@ const RFAlerts = {
         this.mountToggle();
         if (page === 'kds') { this.watchKitchen(); return; }
         if (['cashier', 'tables', 'pos', 'orders'].includes(page)) { this.watchCashier(page); this.watchQrOrders(); }
+        if (['cashier', 'tables'].includes(page)) this.watchServe();
         this.watchHelp();
         this.watchShift();
         this.watchNoShift(page);
@@ -198,6 +199,36 @@ const RFAlerts = {
         }).catch(() => {});
         jobs();
         setInterval(jobs, 20000);
+    },
+
+    /* ── บิลเปิดโต๊ะ: ครัวกดพร้อมเสิร์ฟ → บอกหน้าร้าน (แยกตามรอบและสถานี) ──
+       บิลจ่ายก่อนไม่เตือน — มีจอคิวเรียกลูกค้าอยู่แล้ว */
+    watchServe() {
+        const DONE = ['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED'];
+        const ready = () => {
+            const m = new Map();
+            CFStore.all('orders').forEach((o) => {
+                if (o.serviceMode !== 'OPEN_TABLE' || DONE.includes(o.status)) return;
+                (o.rounds || []).forEach((r) => Object.entries(r.stations || {}).forEach(([station, v]) => {
+                    if (v === 'READY') m.set(o.id + '#' + r.roundNo + '@' + station, { o, r, station });
+                }));
+            });
+            return m;
+        };
+        let seen = null;
+        const run = () => {
+            const now = ready();
+            if (seen) {
+                const fresh = [...now.keys()].filter((k) => !seen.has(k)).map((k) => now.get(k));
+                fresh.forEach((x) => {
+                    const table = String(x.o.tableLabel || x.o.orderNo).replace(/^โต๊ะ\s*/, '');
+                    this.notify('bell', 'โต๊ะ ' + table + ' อาหารพร้อมเสิร์ฟ · รอบ ' + x.r.roundNo + ' · ' + CFApp.stationLabel(x.station));
+                });
+            }
+            seen = new Set(now.keys());
+        };
+        run();
+        CFStore.subscribe(run);
     },
 
     /* ── ครัว: ตั๋วใหม่ (บิล × รอบ) ─────────────────────── */

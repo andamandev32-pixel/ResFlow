@@ -117,12 +117,14 @@
             const when = p.avail_from ? `<span class="cf-when"><i data-lucide="clock" class="icon-sm"></i> ${e(String(p.avail_from).slice(0, 5))}–${e(String(p.avail_to).slice(0, 5))}</span>` : '';
             const special = Object.keys(p.branchPrices).map((b) => brCode[b] || '?').join(', ');
             const excluded = p.excludeBranches.map((b) => brCode[b] || '?').join(', ');
-            const sub = [p.group_th, p.name_en].filter(Boolean).map(e)
+            // กลุ่มที่ซ้ำกับชื่อหมวดไม่ต้องบอกซ้ำ
+            const sub = [p.group_th === catName[p.category_id] ? '' : p.group_th, p.name_en].filter(Boolean).map(e)
                 .concat(when || [], special ? 'ราคาพิเศษ: ' + e(special) : [], excluded ? 'ไม่ขายที่: ' + e(excluded) : []).join(' · ');
             const cost = Object.values(p.prices).map(Number);
             return `<tr>
                 <td data-order="${e(p.name_th)}"><div class="cf-prod-cell">
-                    <span class="cf-art-preview cf-art-thumb">${artTile(p, serves.find((k) => k !== 'STD') || serves[0])}</span>
+                    ${p.image_url ? `<img class="cf-art-thumb hq-photo" src="${e(assetUrl(p.image_url))}" alt="" loading="lazy">`
+                        : `<span class="cf-art-preview cf-art-thumb">${artTile(p, serves.find((k) => k !== 'STD') || serves[0])}</span>`}
                     <div><div class="td-name">${e(p.name_th)}</div><div class="td-sub">${sub}</div></div></div></td>
                 <td>${e(catName[p.category_id] || '—')}</td>
                 <td><div class="ds-chips cf-chips-tight">${serves.filter((k) => k !== 'STD')
@@ -164,7 +166,7 @@
             </div>
             <div class="table-responsive"><table class="data-table compact" id="hqProdTable">
                 <thead><tr><th>ชื่อสินค้า</th><th>หมวด</th><th class="no-sort">แบบเสิร์ฟ</th><th>สถานี</th>
-                    <th class="cf-right cf-nowrap">ราคา ร้อน / เย็น / ปั่น</th><th>การขาย</th><th>หมดที่สาขา</th><th class="no-sort"></th></tr></thead>
+                    <th class="cf-right cf-nowrap">ราคา (บาท)</th><th>การขาย</th><th>หมดที่สาขา</th><th class="no-sort"></th></tr></thead>
                 <tbody>${rows}</tbody></table></div>
         </div>`;
         CFTable.mount('hqProdTable', { small: false, language: Object.assign({}, CFTable.TH, {

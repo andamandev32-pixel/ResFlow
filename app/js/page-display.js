@@ -334,7 +334,7 @@ const DisplayPage = {
 
     showPair(msg) {
         this.showBoot('จอนี้ยังไม่ได้จับคู่',
-            'ขอรหัสจับคู่ 6 หลักจากผู้จัดการ (หน้าภาพรวม › อุปกรณ์ในเครือข่าย)',
+            'ขอรหัสจับคู่ 6 หลักจากผู้จัดการ (ตั้งค่า › พิมพ์และอุปกรณ์ › อุปกรณ์)',
             `<div class="cfd-pair">
                 <input id="cfdCode" maxlength="6" autocomplete="off" placeholder="ABC123"
                        oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"

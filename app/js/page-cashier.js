@@ -21,6 +21,8 @@ const CashierPage = {
         document.getElementById('cntCash').textContent   = k.waitingCash;
         document.getElementById('cntReview').textContent = CFStore.all('orders').filter((o) => this.REVIEW.includes(o.status)).length;
         document.getElementById('cntReady').textContent  = k.ready;
+        // ไม่มีงานค้าง = ไม่ต้องมีวงแดง "0" ให้สะดุดตา
+        ['cntCash', 'cntReview', 'cntReady'].forEach((id) => { const el = document.getElementById(id); el.hidden = !Number(el.textContent); });
 
         // แท็บ
         document.querySelectorAll('#tabs .ds-tab').forEach((b, i) => {

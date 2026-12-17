@@ -1318,12 +1318,15 @@ body.cfk-noart .cfk-card-body { min-height: calc(var(--u) * 13); }
 .cfk-cartpage-list { overflow-y: auto; min-height: 0; padding: 0 var(--pad); }
 .cfk-cartrow { border-bottom: 0.8px solid var(--brand-border); }
 .cfk-cartrow-main {
-    display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * .4) var(--gap); width: 100%;
+    display: grid; grid-template-columns: auto 1fr auto; align-content: center; gap: calc(var(--u) * .4) var(--gap); width: 100%;
     padding: calc(var(--u) * 2) 0; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left;
 }
 .cfk-cartrow-name, .cfk-cartrow-main b { font-size: calc(var(--u) * 2.8); font-weight: 800; color: #111;
                                         font-variant-numeric: tabular-nums; }
-.cfk-cartrow-main small { grid-column: 1 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+.cfk-cartrow-main .cfk-media { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: calc(var(--u) * 10); aspect-ratio: 1; }
+.cfk-cartrow-name { grid-column: 2; }
+.cfk-cartrow-main b { grid-column: 3; }
+.cfk-cartrow-main small { grid-column: 2 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
 .cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.6); flex-wrap: wrap; }
 .cfk-cartclear { margin: calc(var(--u) * 1.6) 0; }
 .cfk-cartpage-total { display: flex; align-items: baseline; justify-content: space-between;
@@ -1503,7 +1506,7 @@ body.cfk-landscape .cfk-item-banner { display: none; }
 /* ══════════════════════════════════════════════════════════
    6. UPSELL — ครั้งเดียวต่อออเดอร์
    ══════════════════════════════════════════════════════════ */
-.cfk-upsell { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+.cfk-upsell { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
 .cfk-upsell-head { padding: var(--pad) var(--pad) 0; }
 .cfk-upsell-head b { display: block; font-size: calc(var(--u) * 3); font-weight: 700; color: #111; }
 .cfk-upsell-head span { font-size: calc(var(--u) * 2.05); color: var(--text-muted); }
@@ -2523,6 +2526,8 @@ window.showToast = function (m) { if (window.CFKiosk) CFKiosk.toast(m, 2400); };
         'ดูตะกร้า': 'View order',
         'ชำระเงิน': 'Pay',
         'ตะกร้าของคุณ': 'Your order',
+        'รับอะไรเพิ่มไหม': 'Anything else?',
+        'ไม่รับก็กดชำระเงินได้เลย': 'No thanks? Just tap Pay',
         'ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม': 'Your order is empty<br>Choose a dish to start',
         'ล้างตะกร้า': 'Clear order',
 
@@ -5447,7 +5452,7 @@ const CFKiosk = {
             <div class="cfk-cartpanel-foot">
                 <div class="cfk-total" style="padding:0"><span>${this.t('ยอดรวม')}</span><strong>฿${CFApp.money(this.cartTotal())}</strong></div>
                 <button class="cfk-btn cfk-btn-primary" ${n ? '' : 'disabled'} onclick="CFKiosk.toCheckout()">
-                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
+                    ${this.t('ชำระเงิน')} ${this.bahtShort(this.cartTotal())}
                 </button>
                 ${n ? `<button class="cfk-mini" onclick="CFKiosk.askClear()">${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้า')}</button>` : ''}
             </div>
@@ -5537,7 +5542,7 @@ const CFKiosk = {
                             <div class="cfk-item-name">${e(this.nm(p))}</div>
                             ${alt ? `<div class="cfk-item-en">${e(alt)}</div>` : ''}
                         </div>
-                        <div class="cfk-item-price">฿${CFApp.money(CFApp.priceOf(p, L.serveType) || 0)}</div>
+                        <div class="cfk-item-price">${this.bahtShort(CFApp.priceOf(p, L.serveType) || 0)}</div>
                     </div>
                     ${serveBlock}
                     ${optBlock}
@@ -5555,7 +5560,7 @@ const CFKiosk = {
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.addToCart()">
-                    ${CFKioskArt.icon('check')} ${L.lineId ? this.t('บันทึก') : this.t('เพิ่มลงตะกร้า')} · ฿${CFApp.money(this.lineTotal(L))}
+                    ${CFKioskArt.icon('check')} ${L.lineId ? this.t('บันทึก') : this.t('เพิ่มลงตะกร้า')} · ${this.bahtShort(this.lineTotal(L))}
                 </button>
             </div>
         </div>`;
@@ -5688,6 +5693,7 @@ const CFKiosk = {
         const on = this.state.openLine === l.lineId;
         return `<div class="cfk-cartrow ${on ? 'is-open' : ''}">
             <button class="cfk-cartrow-main" aria-expanded="${on}" onclick="CFKiosk.toggleLine('${l.lineId}')">
+                ${CFKioskArt.tile(p, l.serveType)}
                 <span class="cfk-cartrow-name">${l.qty}× ${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
                 <b>${this.bahtShort(this.lineTotal(l))}</b>
                 ${mods ? `<small>${mods}</small>` : ''}
@@ -5800,6 +5806,10 @@ const CFKiosk = {
         return `
         ${this.brandTopHtml()}
         <div class="cfk-upsell">
+            <div class="cfk-upsell-head">
+                <b>${this.t('รับอะไรเพิ่มไหม')}</b>
+                <span>${this.t('ไม่รับก็กดชำระเงินได้เลย')}</span>
+            </div>
             <div class="cfk-upgrid">
                 ${picks.map((p) => {
                     const added = inCart.has(p.id);
@@ -5810,7 +5820,7 @@ const CFKiosk = {
                             <span class="cfk-card-name">${e(this.nm(p))}</span>
                             <span class="cfk-card-foot">
                                 <span class="cfk-serve-pill">${added ? this.t('เพิ่มแล้ว') : this.t('แตะเพื่อเพิ่ม')}</span>
-                                <span class="cfk-price">+฿${CFApp.money(CFApp.minPriceOf(p))}</span>
+                                <span class="cfk-price">+${this.bahtShort(CFApp.minPriceOf(p))}</span>
                             </span>
                         </span>
                     </button>`;
@@ -5819,7 +5829,7 @@ const CFKiosk = {
             <div class="cfk-actionbar">
                 <button class="cfk-btn cfk-btn-ghost" onclick="CFKiosk.back()">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <button class="cfk-btn cfk-btn-primary cfk-btn-grow" onclick="CFKiosk.toPay()">
-                    ${this.t('ชำระเงิน')} ฿${CFApp.money(this.cartTotal())}
+                    ${this.t('ชำระเงิน')} ${this.bahtShort(this.cartTotal())}
                 </button>
             </div>
         </div>`;

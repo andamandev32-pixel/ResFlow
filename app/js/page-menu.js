@@ -87,7 +87,8 @@ const MenuPage = {
                 : p.soldOut
                     ? '<span class="status-badge danger">สินค้าหมด</span>'
                     : `<span class="status-badge ${p.stockQty != null && p.stockQty <= 5 ? 'waiting' : 'active'}">เปิดขาย${stock}</span>`;
-            const sub = [p.groupTh, p.nameEn].filter(Boolean).map(e).join(' · ');
+            // กลุ่มที่ซ้ำกับชื่อหมวดไม่ต้องบอกซ้ำ (มีคอลัมน์หมวดอยู่แล้ว)
+            const sub = [cat && p.groupTh === cat.nameTh ? '' : p.groupTh, p.nameEn].filter(Boolean).map(e).join(' · ');
             const hq = p.source === 'HQ';
             const lock = hq ? '<span class="sip-chip sip-chip-muted cf-hq-chip" title="เมนูกลาง — จัดการจากส่วนกลาง สาขาตั้งได้แค่สถานะหมด"><i data-lucide="lock"></i> ส่วนกลาง</span>' : '';
             const when = p.availFrom ? `<span class="cf-when"><i data-lucide="clock" class="icon-sm"></i> ${e(p.availFrom)}–${e(p.availTo)}</span>` : '';
@@ -98,7 +99,8 @@ const MenuPage = {
                     <div class="cf-prod-cell">
                         ${canMove ? '<span class="cf-grip" title="กดค้างแล้วลากเพื่อเรียงลำดับ"><i data-lucide="grip-vertical"></i></span>' : ''}
                         <!-- รูปเล็กแบบเดียวกับคีออสก์/ฟอร์มแก้ไข — หาสินค้าในตารางด้วยตาได้เร็วกว่าอ่านชื่อ (16/10/2569) -->
-                        <span class="cf-art-preview cf-art-thumb">${CFKioskArt.tile(p, serves.find((k) => k !== 'STD') || serves[0] || 'STD')}</span>
+                        ${p.imageUrl ? `<img class="cf-art-thumb rf-photo" src="${e(p.imageUrl)}" alt="" loading="lazy">`
+                            : `<span class="cf-art-preview cf-art-thumb">${CFKioskArt.tile(p, serves.find((k) => k !== 'STD') || serves[0] || 'STD')}</span>`}
                         <div>
                             <div class="td-name">${e(p.nameTh)} ${lock}</div>
                             <div class="td-sub">${sub}${sub && when ? ' · ' : ''}${when}</div>
@@ -134,7 +136,7 @@ const MenuPage = {
             <table class="data-table compact ${canMove ? 'cf-can-move' : ''}" id="prodTable">
                 <thead><tr>
                     <th>ชื่อสินค้า</th><th>หมวด</th><th class="no-sort">แบบเสิร์ฟ</th><th>สถานี</th>
-                    ${showPrice ? '<th class="cf-right cf-nowrap">ราคา ร้อน / เย็น / ปั่น</th>' : ''}
+                    ${showPrice ? '<th class="cf-right cf-nowrap">ราคา (บาท)</th>' : ''}
                     <th>สถานะ</th><th class="no-sort"></th>
                 </tr></thead>
                 <tbody>${rows}</tbody>

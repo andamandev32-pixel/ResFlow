@@ -138,3 +138,6 @@ body[data-page="kds"].cf-kitchen-mode .cf-kds-timer { font-size: 19px; }
     body[data-page="kds"] .cf-kds-info { margin-left: auto; width: auto; }
     body[data-page="kds"] .cf-kds-page .cf-kds-board, body[data-page="kds"].cf-kitchen-mode .cf-kds-page .cf-kds-board { grid-template-columns: 1fr; }
 }
+
+/* สถานีที่ไม่มีงานค้าง จางลง — ตาไปอยู่ที่สถานีที่ต้องทำ */
+.cf-kds-tab.is-none:not(.active) { opacity: .45; }

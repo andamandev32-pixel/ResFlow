@@ -210,3 +210,8 @@ body.hq-app { margin: 0; background: #F7F6F6; }
 .hq-row-link.is-changed td { animation: hq-flash 1s ease-in-out infinite; }
 @keyframes hq-flash { 0%, 100% { background-color: transparent; } 50% { background-color: #FFE58A; } }
 @media (prefers-reduced-motion: reduce) { .hq-row-link.is-changed td { animation: none; background-color: #FFF0B8; } }
+
+/* เมนูกลาง: รูปจริงในตาราง · การ์ดตัวเลขเตี้ยลง (เหมือนหน้าเมนูของสาขา) */
+img.hq-photo { object-fit: cover; flex-shrink: 0; width: 52px; height: 52px; }
+.sip-kpi { padding-top: 10px; padding-bottom: 10px; min-height: 0; }
+.sip-kpi .sip-kpi-value { font-size: 22px; line-height: 1.2; }

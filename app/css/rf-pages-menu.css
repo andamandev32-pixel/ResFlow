@@ -1,0 +1,4 @@
+/* ResFlow — หน้าเมนูและสินค้า: รูปจริงในตาราง · การ์ดตัวเลขเตี้ยลงให้รายการขึ้นมาก่อน */
+img.rf-photo { object-fit: cover; flex-shrink: 0; width: 52px; height: 52px; }
+body[data-page="menu"] #kpiStrip .sip-kpi { padding-top: 10px; padding-bottom: 10px; min-height: 0; }
+body[data-page="menu"] #kpiStrip .sip-kpi-value { font-size: 22px; line-height: 1.2; }

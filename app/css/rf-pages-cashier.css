@@ -363,3 +363,5 @@ body[data-page="orders"] .btn.cf-btn-danger:hover { background: var(--status-dan
 /* รับชำระ: เงินสดซ้าย · QR ร้านขวา เห็นพร้อมกัน — จอแคบพับเป็นแนวตั้งเอง */
 .cf-pay-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; align-items: start; }
 .cf-pay-col-qr { border-left: 1px solid var(--border-light, #e5e5e5); padding-left: 24px; }
+
+.tab-notif[hidden] { display: none !important; }

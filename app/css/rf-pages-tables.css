@@ -399,3 +399,12 @@ body[data-page="tables"] .rf-tile-wait.is-new { background: var(--primary); colo
 body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: rf-tile-flash 1s ease-in-out infinite; }
 @keyframes rf-tile-flash { 50% { background-color: #FFE58A; } }
 @media (prefers-reduced-motion: reduce) { body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: none; background-color: #FFF0B8; } }
+
+/* อ่านจากระยะยืนได้: ชื่อโต๊ะ สถานะ ยอด และป้ายครัวใหญ่ขึ้น · แถบคำแนะนำล่างเตี้ยลง */
+body[data-page="tables"] .rf-tile-name { font-size: 28px; }
+body[data-page="tables"] .rf-tile-state { font-size: 15px; }
+body[data-page="tables"] .rf-tile-sub { font-size: 14px; }
+body[data-page="tables"] .rf-tile-wait { font-size: 13px; padding: 2px 10px; }
+body[data-page="tables"] .rf-floor-bar:has(.rf-floor-msg.is-hint) { padding-top: 12px; padding-bottom: 12px; min-height: 0; }
+
+@media (max-width: 760px) { body[data-page="tables"] .rf-tile-name { font-size: 22px; } body[data-page="tables"] .rf-tile-sub { font-size: 12.5px; } }

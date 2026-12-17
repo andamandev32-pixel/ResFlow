@@ -424,12 +424,15 @@ body.cfk-noart .cfk-card-body { min-height: calc(var(--u) * 13); }
 .cfk-cartpage-list { overflow-y: auto; min-height: 0; padding: 0 var(--pad); }
 .cfk-cartrow { border-bottom: 0.8px solid var(--brand-border); }
 .cfk-cartrow-main {
-    display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * .4) var(--gap); width: 100%;
+    display: grid; grid-template-columns: auto 1fr auto; align-content: center; gap: calc(var(--u) * .4) var(--gap); width: 100%;
     padding: calc(var(--u) * 2) 0; background: none; border: 0; cursor: pointer; font-family: inherit; text-align: left;
 }
 .cfk-cartrow-name, .cfk-cartrow-main b { font-size: calc(var(--u) * 2.8); font-weight: 800; color: #111;
                                         font-variant-numeric: tabular-nums; }
-.cfk-cartrow-main small { grid-column: 1 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
+.cfk-cartrow-main .cfk-media { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: calc(var(--u) * 10); aspect-ratio: 1; }
+.cfk-cartrow-name { grid-column: 2; }
+.cfk-cartrow-main b { grid-column: 3; }
+.cfk-cartrow-main small { grid-column: 2 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
 .cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.6); flex-wrap: wrap; }
 .cfk-cartclear { margin: calc(var(--u) * 1.6) 0; }
 .cfk-cartpage-total { display: flex; align-items: baseline; justify-content: space-between;
@@ -609,7 +612,7 @@ body.cfk-landscape .cfk-item-banner { display: none; }
 /* ══════════════════════════════════════════════════════════
    6. UPSELL — ครั้งเดียวต่อออเดอร์
    ══════════════════════════════════════════════════════════ */
-.cfk-upsell { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+.cfk-upsell { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
 .cfk-upsell-head { padding: var(--pad) var(--pad) 0; }
 .cfk-upsell-head b { display: block; font-size: calc(var(--u) * 3); font-weight: 700; color: #111; }
 .cfk-upsell-head span { font-size: calc(var(--u) * 2.05); color: var(--text-muted); }

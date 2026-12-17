@@ -17,7 +17,7 @@ const KdsPage = {
         /* ── แท็บสถานี — "ทั้งหมด" + ทุกสถานี · ตัวเลข = ตั๋วค้าง ── */
         const st = this.state.station;
         const total = Object.keys(counts).reduce((n, k) => n + counts[k], 0);
-        const pill = (k, label, n) => `<button type="button" class="cf-kds-tab ${k === st ? 'active' : ''}" onclick="KdsPage.setStation('${k}')">
+        const pill = (k, label, n) => `<button type="button" class="cf-kds-tab ${k === st ? 'active' : ''} ${n ? '' : 'is-none'}" onclick="KdsPage.setStation('${k}')">
                 ${e(label)} <span class="cf-kds-tab-n">${n}</span></button>`;
         document.getElementById('stationTabs').innerHTML = pill('ALL', 'ทั้งหมด', total) +
             Object.keys(CF_STATIONS).map((k) => pill(k, CF_STATIONS[k].label, counts[k])).join('');

@@ -51,7 +51,7 @@ const KioskBoot = {
         const gate = document.getElementById('deviceGate');
         gate.querySelector('h2').textContent = 'เครื่องนี้ยังไม่ได้จับคู่';
         gate.querySelector('p').textContent =
-            'ขอรหัสจับคู่ 6 หลักจากผู้จัดการ (หน้าภาพรวม › อุปกรณ์ในเครือข่าย) แล้วกรอกที่นี่';
+            'ขอรหัสจับคู่ 6 หลักจากผู้จัดการ (ตั้งค่า › พิมพ์และอุปกรณ์ › อุปกรณ์) แล้วกรอกที่นี่';
         document.getElementById('deviceList').innerHTML = `
             <div class="cf-pair-box">
                 <input id="pairCode" class="cf-pair-input" maxlength="6" autocomplete="off"

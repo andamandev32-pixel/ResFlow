@@ -64,6 +64,8 @@
         'ดูตะกร้า': 'View order',
         'ชำระเงิน': 'Pay',
         'ตะกร้าของคุณ': 'Your order',
+        'รับอะไรเพิ่มไหม': 'Anything else?',
+        'ไม่รับก็กดชำระเงินได้เลย': 'No thanks? Just tap Pay',
         'ตะกร้าว่าง<br>เลือกเมนูเพื่อเริ่ม': 'Your order is empty<br>Choose a dish to start',
         'ล้างตะกร้า': 'Clear order',
 

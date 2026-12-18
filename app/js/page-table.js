@@ -114,10 +114,10 @@ const TablePage = {
                 : `<div class="rf-tp-line">${this.t('ยังไม่มีรายการ')}</div>`}</div>` : ''}`;
     },
     /** รายการที่สั่งแล้ว จัดเป็นรอบ — ลูกค้าเห็นว่าอะไรสั่งตอนไหน และเสร็จหรือยัง */
-    /** เวลาที่กดสั่ง — ชั่วโมง:นาที ตามเวลาของมือถือ */
+    /** เวลาที่กดสั่ง — ชั่วโมง:นาที ตามเวลาไทย (ไม่อิงเขตเวลาของมือถือ) */
     timeOf(iso) {
         const d = new Date(iso);
-        return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
     },
     /** รายการที่สั่งแล้ว แยกเป็นรอบ — แต่ละรอบมีเวลาที่กดสั่ง · รายการของรอบนั้น · "ได้แล้ว x/y" ให้ลูกค้าเช็คว่าครบไหม */
     roundsHtml(items, rounds) {

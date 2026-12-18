@@ -38,7 +38,7 @@
 
     /** วันนี้แสดงแค่เวลา วันอื่นใส่วันที่ด้วย */
     const clock = (t) => (new Date(t).toDateString() === new Date().toDateString()
-        ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) : HQ.when(t));
+        ? new Date(t).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) : HQ.when(t));
 
     /** เนื้อหา sidebar — จัดตามรอบสั่ง แบบเดียวกับรายละเอียดโต๊ะที่สาขา (ดูอย่างเดียว) */
     function detail(o) {

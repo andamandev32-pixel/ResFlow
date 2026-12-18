@@ -10,6 +10,9 @@
  * ⚠️ ห้ามเปิดพอร์ตนี้ออกอินเทอร์เน็ต — ระบบออกแบบให้อยู่หลัง LAN เท่านั้น
  */
 'use strict';
+
+// เวลาที่พิมพ์ลงสลิป/ใบเสร็จ/รายงานเป็นเวลาไทยเสมอ แม้ Windows ของเครื่องจะตั้งเขตเวลาอื่น
+process.env.TZ = 'Asia/Bangkok';
 const path = require('path');
 const fastify = require('fastify');
 const { loadEnv, ROOT } = require('./env');

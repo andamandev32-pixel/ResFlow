@@ -149,7 +149,7 @@ const CFExport = {
     /** ส่งออกทั้งชุด 4 ไฟล์ */
     async all(shiftId) {
         const shift = shiftId ? CFStore.byId('shifts', shiftId) : CFStore.openShift();
-        const tag = shift ? shift.id : new Date().toISOString().slice(0, 10);
+        const tag = shift ? shift.id : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 
         /**
          * ★ ดึงข้อมูลทั้งรอบมาก่อนทำไฟล์

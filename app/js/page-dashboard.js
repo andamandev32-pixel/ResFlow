@@ -17,6 +17,9 @@ const DashPage = {
         return local.toISOString().slice(0, 10);
     },
 
+    /** ชั่วโมงตามเวลาไทย — ไม่อิงเขตเวลาของเครื่อง */
+    hourOf(t) { return new Date(new Date(t || Date.now()).getTime() + 7 * 3600 * 1000).getUTCHours(); },
+
     canReport() { return ['ADMIN', 'MANAGER'].includes(CFAuth.getRole()); },
 
     render() {
@@ -291,10 +294,10 @@ const DashPage = {
         const el = document.getElementById('hourChart');
         if (!sold.length) { el.innerHTML = '<div class="ds-empty-sm">ยังไม่มียอดขายวันนี้</div>'; return; }
         const hrs = Array.from({ length: 24 }, (_, h) => ({ hour: h, orders: 0, sales: 0 }));
-        sold.forEach((o) => { const h = new Date(o.createdAt).getHours(); hrs[h].orders++; hrs[h].sales += o.total; });
+        sold.forEach((o) => { const h = this.hourOf(o.createdAt); hrs[h].orders++; hrs[h].sales += o.total; });
         let a = hrs.findIndex((h) => h.orders), b = 23 - [...hrs].reverse().findIndex((h) => h.orders);
         a = Math.min(a, 8);                                           // เห็นตั้งแต่ช่วงเปิดร้านถึงตอนนี้
-        b = Math.max(b, Math.min(23, new Date().getHours()));
+        b = Math.max(b, Math.min(23, this.hourOf()));
         const shown = hrs.slice(a, b + 1);
         const max = Math.max(1, ...shown.map((h) => h.sales));
         const hh = (h) => String(h).padStart(2, '0');
@@ -410,7 +413,7 @@ const DashPage = {
         try { s = await CFApi.get('/api/sync/status'); }
         catch (err) { showToast(err.message || 'อ่านสถานะไม่สำเร็จ', 'error'); return; }
         const e = CFApp.esc;
-        const ago = (t) => (t ? new Date(t).toLocaleString('th-TH') : 'ยังไม่เคย');
+        const ago = (t) => (t ? new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : 'ยังไม่เคย');
         const status = s.paired
             ? CFApp.row('เชื่อมกับส่วนกลางแล้ว', `ส่วนกลาง: ${e(s.hqUrl || '')}`, `รหัสสาขา <b>${e(s.branchCode || '')}</b>`) +
               CFApp.row('ส่งข้อมูลล่าสุด', `ค้างส่ง ${CFApp.int(s.pending)} แถว`, e(ago(s.lastPushAt))) +

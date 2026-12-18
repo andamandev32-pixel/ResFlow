@@ -483,7 +483,7 @@ const RFAlerts = {
         const check = () => {
             const s = CFStore.openShift();
             if (!s || !s.openedAt) return;
-            const day = (d) => new Date(d).toLocaleDateString('en-CA');
+            const day = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
             if (day(s.openedAt) === day(Date.now())) return;
             let said = null;
             try { said = sessionStorage.getItem('resflow.shiftWarn'); } catch (e) { /* ไม่เป็นไร */ }

@@ -50,7 +50,7 @@
         int(n) { return Number(n || 0).toLocaleString('th-TH'); },
         when(t) {
             if (!t) return '—';
-            return new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            return new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         },
         ago(t) {
             if (!t) return 'ยังไม่เคย';

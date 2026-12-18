@@ -63,10 +63,10 @@ const CFApp = {
     baht(n)      { return '฿' + this.money(n); },
     int(n)       { return (Number(n) || 0).toLocaleString('th-TH'); },
 
-    time(iso)    { return iso ? new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—'; },
-    timeSec(iso) { return iso ? new Date(iso).toLocaleTimeString('th-TH', { hour12: false }) : '—'; },
-    date(iso)    { return iso ? new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '—'; },
-    dateFull(iso){ return iso ? new Date(iso).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—'; },
+    time(iso)    { return iso ? new Date(iso).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) : '—'; },
+    timeSec(iso) { return iso ? new Date(iso).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false }) : '—'; },
+    date(iso)    { return iso ? new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }) : '—'; },
+    dateFull(iso){ return iso ? new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—'; },
     dateTime(iso){ return iso ? this.date(iso) + ' ' + this.time(iso) : '—'; },
 
     /** ระยะเวลาแบบ mm:ss (ใช้กับตัวจับเวลา KDS) */

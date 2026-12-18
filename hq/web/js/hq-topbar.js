@@ -8,8 +8,8 @@
     const time = document.getElementById('hqTime');
     const tick = () => {
         const now = new Date();
-        date.textContent = now.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
-        time.textContent = now.toLocaleTimeString('th-TH', { hour12: false });
+        date.textContent = now.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+        time.textContent = now.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false });
     };
     tick();
     setInterval(tick, 1000);

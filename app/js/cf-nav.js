@@ -227,10 +227,20 @@ const RFSidebar = {
         // วันที่ข้างเวลา (ตัวนาฬิกาของ DS เขียนแค่เวลา) — แสดงผ่าน CSS ::before จาก data-date
         const paintDate = () => {
             const c = document.getElementById('dsNavClock');
-            if (c) c.dataset.date = new Date().toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+            if (c) c.dataset.date = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
         };
         paintDate();
         setInterval(paintDate, 30000);
+        // นาฬิกาของ DS อ่านเขตเวลาของเครื่อง (design-system-2 ห้ามแก้) — เขียนทับด้วยเวลาไทยทุกครั้งที่มันเดิน
+        const clockEl = document.getElementById('dsNavClock');
+        if (clockEl) {
+            const thai = () => {
+                const t = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false });
+                if (clockEl.textContent !== t) clockEl.textContent = t;   // เท่ากันแล้วไม่เขียน — ไม่วนซ้ำ
+            };
+            new MutationObserver(thai).observe(clockEl, { childList: true });
+            thai();
+        }
         // วันเวลา/กระดิ่ง/เต็มจอ มุมขวาบนเลื่อนขึ้นไปพร้อมหน้า — ไม่ลอยทับเนื้อหา (อยู่ใน navbar ที่ fixed จึงต้องขยับเอง)
         const follow = () => document.body.style.setProperty('--rf-scroll', window.scrollY + 'px');
         window.addEventListener('scroll', follow, { passive: true });

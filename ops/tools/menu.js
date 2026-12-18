@@ -37,6 +37,7 @@ const runNode = (f, args = []) => spawnSync(process.execPath, [f, ...args], { st
 const SETUP = [
     { label: 'ดู log ล่าสุด', desc: 'บรรทัดท้าย ๆ ของ log ระบบ · สำรองข้อมูล · การเปิดระบบ — ส่งให้ช่างดูได้', run: showLogs },
     { only: 'hq', label: 'ปิดระบบส่วนกลาง (HQ)', desc: 'สาขายังขายได้ตามปกติ ข้อมูลส่งตามเมื่อเปิด HQ ใหม่ (เปิด = "รีสตาร์ทระบบ")', run: () => startHq(['--stop']) },
+    { only: 'hq', label: 'ส่งออก / นำเข้าเมนูกลาง', desc: 'ยกเมนูกลางไปเครื่องใหม่ด้วยไฟล์ backup/hq-menu.json', run: () => runNode(path.join(ROOT, 'hq', 'src', 'tools', 'menu-file.js')) },
     { only: 'hq', label: 'ล้างข้อมูลส่วนกลาง (HQ)', desc: 'ลบบิลเก่าหรือลบสาขาออกจาก HQ — ถามก่อนว่าจะสำรองไหม แล้วต้องพิมพ์ YES', run: () => runNode(path.join(ROOT, 'hq', 'src', 'tools', 'clear-data.js')) },
     { only: 'branch', label: 'ล้างข้อมูลขาย (ก่อนเปิดร้านจริง)', desc: 'ลบออเดอร์/การชำระ/รอบขาย — เก็บเมนู ผู้ใช้ อุปกรณ์ · ถามก่อนว่าจะสำรองไหม', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-transactions.js')) },
     { only: 'branch', label: 'ล้างเมนูในเครื่อง (ก่อนจับคู่ส่วนกลาง)', desc: 'ลบหมวด/สินค้า/ตัวเลือก เช่นเมนูตัวอย่าง — เก็บผู้ใช้ อุปกรณ์ ค่าตั้ง · สำรองให้ก่อน', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-menu.js')) },

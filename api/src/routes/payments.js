@@ -165,7 +165,7 @@ const SLIP_MAX_TRIES = 3;
 const SLIP_STATUSES = ['WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT'];
 
 function slipDir() {
-    const d = new Date().toISOString().slice(0, 10);
+    const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
     const dir = path.join(ROOT, 'data', 'slips', d);
     fs.mkdirSync(dir, { recursive: true });
     return dir;

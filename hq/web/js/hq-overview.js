@@ -8,7 +8,7 @@
     const st = { from: null, to: null };
     const METHOD = { CASH: 'เงินสด', QR: 'QR พร้อมเพย์', CARD: 'บัตร', EWALLET: 'e-wallet' };
     const DONE = ['COMPLETED', 'CANCELLED', 'VOIDED', 'REFUNDED', 'SERVED'];
-    const clock = (t) => (t ? new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+    const clock = (t) => (t ? new Date(t).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
 
     const kpi = (label, value, note, alert) =>
         `<div class="hq-kpi ${alert ? 'is-alert' : ''}"><small>${label}</small><b>${value}</b>${note ? `<em>${note}</em>` : ''}</div>`;

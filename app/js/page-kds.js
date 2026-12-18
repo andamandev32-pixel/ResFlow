@@ -25,7 +25,7 @@ const KdsPage = {
         const keys = st === 'ALL' ? Object.keys(CF_STATIONS) : [st];
         const queue = keys.flatMap((k) => CFKpi.queueFor(k).map((t) => Object.assign({ st: k }, t)))
             .sort((a, b) => new Date(a.since) - new Date(b.since));
-        document.getElementById('stClock').textContent = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('stClock').textContent = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
         this.paintFocusBtn();
 
         /* ── บอร์ดตั๋ว ── */
@@ -271,7 +271,7 @@ const KdsPage = {
         // นาฬิกาบนแถบ — นาทีละครั้งพอ (ตัวจับเวลาตั๋วเดินแยกอยู่แล้ว)
         setInterval(() => {
             const c = document.getElementById('stClock');
-            if (c) c.textContent = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+            if (c) c.textContent = new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
         }, 20000);
         CFStore.subscribe(() => { this.pruneDone(); this.render(); });
 

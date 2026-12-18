@@ -289,8 +289,8 @@ const DisplayPage = {
         const el = document.getElementById('cfdClock');
         if (!el) return;
         const now = new Date();
-        el.textContent = now.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' +
-            now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
+        el.textContent = now.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' }) + ' ' +
+            now.toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }) + ' น.';
     },
 
     renderHighlight() {

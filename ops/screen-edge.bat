@@ -6,6 +6,7 @@ rem
 rem    screen-edge.bat                 menu: pick kiosk / cashier / kitchen / queue display
 rem    screen-edge.bat display         open the queue display straight away
 rem    screen-edge.bat kds             kitchen screen        (also: kiosk, cashier, tables, pos)
+rem    screen-edge.bat hq              head office (HQ) page - only on the PC that runs HQ
 rem    screen-edge.bat ip              change the server address
 rem    screen-edge.bat monitor         forget which monitor each screen opens on (asks again)
 rem    screen-edge.bat display autostart   also open this screen every time Windows starts
@@ -74,6 +75,9 @@ if /i "%ROLE%"=="ip" ( call :ask_ip & exit /b 0 )
 if /i "%ROLE%"=="monitor" ( call :forget_monitor & exit /b 0 )
 if /i "%ROLE%"=="noautostart" ( call :no_autostart & exit /b 0 )
 
+rem  HQ runs on this PC: no shop server address needed (an HQ-only PC has none)
+if /i "%ROLE%"=="hq" ( call :open_hq & exit /b 0 )
+
 rem ---- server address -----------------------------------------------
 rem  The address typed on this machine always wins. Nothing saved: this machine IS the server
 rem  if ResFlow answers on localhost. Ask for a ResFlow-only file, not /api/health - another
@@ -98,15 +102,17 @@ if "%ROLE%"=="" (
   echo    4  Queue display   ^(TV^)
   echo    5  Tables          ^(staff phone / tablet^)
   echo    6  POS             ^(cashier keys a pay-first bill^)
+  if exist "%~dp0..\hq\node_modules" echo    7  Head office       ^(HQ on this PC^)
   echo    8  Change which monitor each screen opens on
   echo    9  Change server address
-  set /p PICK=  Choose 1-6:
+  set /p PICK=  Choose a number:
   if "!PICK!"=="1" set "ROLE=kiosk"
   if "!PICK!"=="2" set "ROLE=cashier"
   if "!PICK!"=="3" set "ROLE=kds"
   if "!PICK!"=="4" set "ROLE=display"
   if "!PICK!"=="5" set "ROLE=tables"
   if "!PICK!"=="6" set "ROLE=pos"
+  if "!PICK!"=="7" ( call :open_hq & exit /b 0 )
   if "!PICK!"=="8" ( call :forget_monitor & exit /b 0 )
   if "!PICK!"=="9" ( call :ask_ip & exit /b 0 )
 )
@@ -200,6 +206,29 @@ if /i "%ROLE%"=="kiosk" (
 ) else (
   start "" "%BROWSER%" --kiosk "%SERVER%/app/%PAGE%" %KTYPE% %COMMON%
 )
+exit /b 0
+
+rem ================================================================
+:open_hq
+rem  Port and page address come from the project's .env (HQ_PORT, HQ_WEB_PATH)
+if not exist "%~dp0..\hq\node_modules" ( echo  [x] HQ is not installed on this PC & timeout /t 6 >nul & exit /b 0 )
+set "HQ_PORT=8090"
+set "HQ_PATH=hq"
+for /f "usebackq tokens=1,* delims==" %%a in ("%~dp0..\.env") do (
+  if "%%a"=="HQ_PORT" if not "%%b"=="" set "HQ_PORT=%%b"
+  if "%%a"=="HQ_WEB_PATH" if not "%%b"=="" set "HQ_PATH=%%b"
+)
+curl -s -f -m 4 -o nul "http://localhost:!HQ_PORT!/health" >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo  [x] HQ is not running - choose "restart" in the ResFlow menu, then try again.
+  timeout /t 8 >nul
+  exit /b 0
+)
+set "BROWSER=%CHROME%"
+set "UDD=ResFlowChrome-hq"
+if not defined BROWSER set "BROWSER=%EDGE%" & set "UDD=ResFlow-hq"
+start "" "!BROWSER!" --app="http://localhost:!HQ_PORT!/!HQ_PATH!/" --start-maximized --no-first-run --user-data-dir="%LOCALAPPDATA%\!UDD!"
 exit /b 0
 
 rem ================================================================

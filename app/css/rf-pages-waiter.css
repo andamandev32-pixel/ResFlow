@@ -97,18 +97,18 @@ body[data-page="waiter"] .rf-tbar { margin-bottom: 12px; }
 
 /* หน้าสั่งอาหารบนมือถือ: การ์ดเมนู 2 คอลัมน์ รูปเตี้ย ไม่กินทั้งจอ */
 @media (max-width: 560px) {
-    body[data-page="waiter"] .rf-op-grid:has(.is-rich), body[data-page="waiter"] .rf-op-menu .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 10px 12px; }
-    body[data-page="waiter"] .rf-op-item.is-rich { border-radius: 12px; }
-    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-pic { aspect-ratio: 16 / 10; }
-    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-name { font-size: 13.5px; line-height: 1.25; }
-    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-sub { font-size: 13px; }
-    body[data-page="waiter"] .rf-op-item.is-rich > :not(.rf-op-item-pic) { padding-left: 9px; padding-right: 9px; }
-    body[data-page="waiter"] .rf-op-searchbox { padding: 8px 10px 0; }
-    body[data-page="waiter"] .rf-op-searchbox .rf-op-search { min-height: 40px; font-size: 15px; }
-    body[data-page="waiter"] .rf-op-cat { padding: 8px 12px; font-size: 14px; }
-    body[data-page="waiter"] .rf-op-sheet-head.is-rich { padding: 12px 14px; gap: 10px; }
-    body[data-page="waiter"] .rf-op-sheet-body { padding: 0 14px; }
-    body[data-page="waiter"] #wOrderHost { margin: 0 -2px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-grid:has(.is-rich), body[data-page="waiter"]:not(.rf-tp) .rf-op-menu .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 10px 12px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-item.is-rich { border-radius: 12px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-item.is-rich .rf-op-item-pic { aspect-ratio: 16 / 10; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-item.is-rich .rf-op-item-name { font-size: 13.5px; line-height: 1.25; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-item.is-rich .rf-op-item-sub { font-size: 13px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-item.is-rich > :not(.rf-op-item-pic) { padding-left: 9px; padding-right: 9px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-searchbox { padding: 8px 10px 0; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-searchbox .rf-op-search { min-height: 40px; font-size: 15px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-cat { padding: 8px 12px; font-size: 14px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-sheet-head.is-rich { padding: 12px 14px; gap: 10px; }
+    body[data-page="waiter"]:not(.rf-tp) .rf-op-sheet-body { padding: 0 14px; }
+    body[data-page="waiter"]:not(.rf-tp) #wOrderHost { margin: 0 -2px; }
 }
 
 /* แถบเปิดโต๊ะ/จำนวนคน: ตรึงชิดขอบล่างของจอเสมอ แม้เลื่อนผังไปมา (มือถือ/แท็บเล็ตแคบ) */
@@ -139,3 +139,6 @@ body[data-page="waiter"] .rf-w-q { flex: none; display: inline-grid; place-items
     background: #F2C23E; color: #3D2B00; font-size: 17px; font-weight: 800; }
 body[data-page="waiter"] .rf-w-card.is-queue { border-color: #F2C23E; }
 body[data-page="waiter"] .rf-w-seat { align-self: stretch; margin-top: 6px; min-height: 40px; justify-content: center; }
+
+/* หน้าสั่งเพิ่ม: เต็มจอแบบหน้าลูกค้า (สไตล์มาจาก rf-table.css / rf-pages-customer.css ที่ body.rf-tp) */
+.rf-tp-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column; background: var(--brand-bg, #F5F5F5); }

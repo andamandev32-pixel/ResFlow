@@ -57,7 +57,7 @@ const CF_MENU = [
         items: [
             { section: 'งานขายวันนี้' },
             { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks', roles: 'ADMIN MANAGER CASHIER' },
-            { href: 'waiter.html',  label: 'รับออเดอร์',    icon: 'receipt',    roles: 'ADMIN MANAGER CASHIER WAITER' },
+            { href: 'waiter.html',  label: 'รับออเดอร์',    icon: 'receipt',    roles: 'ADMIN MANAGER WAITER' },
             { href: 'pos.html',     label: 'ขายหน้าร้าน',  icon: 'monitor',    roles: 'ADMIN MANAGER CASHIER' },
             // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
             { href: 'cashier.html', label: 'รับเงิน', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },

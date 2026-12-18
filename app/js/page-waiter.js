@@ -74,6 +74,9 @@ const WaiterPage = {
             if (d) d.cart = this.panel.cart.slice();
         }
         this.panel = null;
+        const ov = document.getElementById('wTp');
+        if (ov) ov.remove();
+        document.body.classList.remove('rf-tp');
     },
 
     main() { return document.getElementById('wMain'); },
@@ -519,11 +522,20 @@ const WaiterPage = {
         const o = this.bill(this.id);
         if (!o) { this.set('<div class="rf-loading" role="status"><i></i>กำลังโหลดบิล…</div>'); return; }
         const orderId = o.id;
-        this.set(`
-            <div class="rf-w-bar"><div><h1>สั่งเพิ่ม · <span id="wOrderName">${CFApp.esc(this.labelOf(o))}</span></h1>
-                <div class="rf-muted">บิล ${CFApp.esc(o.orderNo)}</div></div>
-                <button type="button" class="btn btn-outline" onclick="WaiterPage.back()"><i data-lucide="arrow-left" class="icon-sm"></i> กลับ</button></div>
-            <div id="wOrderHost" class="rf-pos-host"></div>`);
+        // หน้าตาเหมือนหน้าที่ลูกค้าสแกน QR สั่ง (table.html): หัวสีร้าน + ทุกหมวดต่อกัน + แถบตะกร้าล่าง — เต็มจอทับผัง
+        const s = CFStore.settings() || {};
+        this.set('');
+        document.body.classList.add('rf-tp');
+        const ov = document.createElement('div');
+        ov.id = 'wTp'; ov.className = 'rf-tp-overlay';
+        ov.innerHTML = `<header class="rf-tp-head">
+                <img class="rf-tp-logo" src="${CFApp.esc(s.brandLogo || 'img/brand/logo.png')}" alt="" onerror="this.style.display='none'">
+                <div class="rf-tp-title"><b>สั่งเพิ่ม · <span id="wOrderName">${CFApp.esc(this.labelOf(o))}</span></b>
+                    <span>บิล ${CFApp.esc(o.orderNo)}</span></div>
+                <button type="button" class="rf-tp-bill" onclick="WaiterPage.back()">กลับ</button>
+            </header>
+            <div class="rf-tp-main" id="wOrderHost"></div>`;
+        document.body.appendChild(ov);
         const host = document.getElementById('wOrderHost');
         const draft = this.drafts.get(orderId) || { cart: [], uuid: null };
         this.drafts.set(orderId, draft);
@@ -533,6 +545,7 @@ const WaiterPage = {
             submitLabel: 'ส่งเข้าครัว',
             rich: true,
             cartMode: 'bar',
+            allTab: true,
             onSubmit: async (cart, total) => {
                 draft.uuid = draft.uuid || crypto.randomUUID();
                 const out = await CFStore.cmd('post', '/api/orders/' + encodeURIComponent(orderId) + '/rounds', {

@@ -78,6 +78,7 @@
         'สินค้านี้เพิ่งหมด': 'This item has just sold out',
         'กรุณาเลือก {groups}': 'Please choose {groups}',
         'เพิ่ม {name} แล้ว': 'Added {name}',
+        'บันทึก {name} แล้ว': 'Saved {name}',
 
         /* ── ตะกร้า ── */
         'ล้างตะกร้าทั้งหมด': 'Clear whole order',

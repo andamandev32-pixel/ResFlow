@@ -295,3 +295,8 @@ body.rf-tp .rf-op-sheet.is-cart .rf-op-sheet-card { animation: none; }
 body.rf-tp .rf-op-sheet.is-entering .rf-op-sheet-card { animation: rfSheetUp .18s ease-out; }
 body.rf-tp .rf-op-cartbar { bottom: calc(8px + env(safe-area-inset-bottom)); min-height: 56px; }
 @media (prefers-reduced-motion: reduce) { body.rf-tp .rf-op-sheet.is-entering .rf-op-sheet-card { animation: none; } }
+/* ตะกร้าของลูกค้า — เปิดเต็มจอ รายการยาวแค่ไหนก็เลื่อนดูในจอเดียว ปิดด้วยปุ่ม × */
+body.rf-tp .rf-op-sheet.is-cart { padding: 0; background: #fff; place-items: stretch; }
+body.rf-tp .rf-op-sheet.is-cart .rf-op-sheet-card { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column; }
+body.rf-tp .is-cart .rf-op-cart { flex: 1 1 auto; min-height: 0; max-height: none; }
+body.rf-tp .is-cart .rf-op-cart-head { padding-top: calc(var(--u) * 1.6 + env(safe-area-inset-top)); }

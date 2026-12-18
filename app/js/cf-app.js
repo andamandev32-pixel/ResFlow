@@ -24,9 +24,46 @@ const CFApp = {
         if (q.get('reset') === '1') {
             setTimeout(() => this.confirmReset(), 200);
         }
+        this.trapBack(opts.page);
         if (!CFStore.isPersistent()) {
             setTimeout(() => showToast('เบราว์เซอร์นี้เก็บข้อมูลถาวรไม่ได้ — ข้อมูลจะหายเมื่อปิดหน้า', 'warning', 6000), 500);
         }
+    },
+
+    /**
+     * ปุ่มย้อนกลับของเว็บ/มือถือ → กลับมาหน้าผังโต๊ะ (หรือหน้า waiter) เสมอ ไม่ย้อนตามประวัติ
+     * ใช้กับบทบาทที่รับเงินได้ · หน้าที่จัดการประวัติเอง (login/reports/waiter) ข้าม
+     */
+    /** ปิด dialog/แผ่น/ลิ้นชักที่ค้างอยู่ชั้นบนสุด 1 อัน · คืน true ถ้ามีอะไรให้ปิด (ใช้กับปุ่มย้อนกลับของเว็บ: ปิดก่อน ไม่เปลี่ยนหน้า) */
+    closeTopDialog() {
+        const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        const pop = document.querySelector('.rf-w-pop-root');
+        if (pop) { const b = pop.querySelector('[data-v="0"]'); if (b) b.click(); else pop.remove(); return true; }
+        if (document.querySelector('.mc-confirm-root:not(.hidden)')) { esc(); return true; }
+        if (document.querySelector('.rf-dlg-root')) { esc(); return true; }
+        const more = document.getElementById('wMore');
+        if (more) { more.remove(); return true; }
+        const qr = document.getElementById('wQr');
+        if (qr) { qr.remove(); return true; }
+        if (window.Drawer && Drawer.isOpen && Drawer.isOpen()) { Drawer.close(); return true; }
+        return false;
+    },
+
+    trapBack(page) {
+        if (!page || ['login', 'reports', 'waiter'].includes(page)) return;
+        let role = null, can = false;
+        try { role = CFAuth.getRole(); can = CFAuth.can('PAY_RECEIVE') === true; } catch (e) { return; }
+        if (!role || !can) return;
+        const home = role === 'WAITER' ? 'waiter.html' : 'tables.html';
+        const atHome = page === 'tables' && role !== 'WAITER';
+        history.replaceState(Object.assign({}, history.state, { rfBase: 1 }), '');
+        history.pushState(Object.assign({}, history.state, { rfBase: 0, rfPage: 1 }), '');
+        window.addEventListener('popstate', (ev) => {
+            if (!ev.state || !ev.state.rfBase) return;
+            if (this.closeTopDialog()) { history.pushState({ rfPage: 1 }, ''); return; }   // มี dialog เปิดอยู่ → ปิดก่อน ยังอยู่หน้าเดิม
+            if (atHome) history.pushState({ rfPage: 1 }, '');     // อยู่ผังอยู่แล้ว — ไม่ไปไหน
+            else location.replace(home);
+        });
     },
 
     async confirmReset() {

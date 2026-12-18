@@ -33,13 +33,16 @@ test('ส่งอาหาร: ครัวและแคชเชียร์
     }
 });
 
-test('พนักงานเสิร์ฟ: รับออเดอร์ได้ แต่ไม่แตะเงิน ไม่ลดราคา ไม่ดูรายงาน ไม่ตั้งค่า', () => {
+test('พนักงานเสิร์ฟ: รับออเดอร์และรับเงินได้ (เหมือนแคชเชียร์) แต่ไม่ดูรายงาน ไม่ปิดรอบ ไม่ตั้งค่า', () => {
     const { CFPerms: P } = require(path.resolve(__dirname, '..', '..', 'shared', 'cf-perms.js'));
     assert.ok(P.can('WAITER', 'ORDER_TAKE'));
-    for (const k of ['PAY_RECEIVE', 'PAY_OVERRIDE', 'REPORT', 'SHIFT_CLOSE', 'MENU_EDIT', 'PRICE_EDIT', 'USER_MANAGE', 'KITCHEN']) {
+    assert.ok(P.can('WAITER', 'PAY_RECEIVE'));
+    assert.equal(require(path.resolve(__dirname, '..', '..', 'shared', 'cf-perms.js')).CF_PERMS.WAITER.PAY_OVERRIDE, 'LIMITED');
+    for (const k of ['REPORT', 'SHIFT_CLOSE', 'MENU_EDIT', 'PRICE_EDIT', 'USER_MANAGE', 'KITCHEN']) {
         assert.equal(P.can('WAITER', k), false, k);
     }
-    for (const to of ['PAID', 'CANCELLED', 'BILL_REQUESTED', 'VOIDED', 'REFUNDED', 'READY']) assert.equal(can('WAITER', to), false, to);
+    assert.ok(can('WAITER', 'PAID'));
+    assert.equal(can('WAITER', 'REFUNDED'), false);
 });
 
 test('ORDER_TAKE: ผู้จัดการ/แคชเชียร์ทำได้ ครัวและผู้ชมทำไม่ได้', () => {
@@ -52,4 +55,15 @@ test('ORDER_VOID: เสิร์ฟ/แคชเชียร์/ผู้จั
     const { CFPerms: P } = require(path.resolve(__dirname, '..', '..', 'shared', 'cf-perms.js'));
     for (const r of ['ADMIN', 'MANAGER', 'CASHIER', 'WAITER']) assert.ok(P.can(r, 'ORDER_VOID'), r);
     for (const r of ['KITCHEN', 'VIEWER']) assert.equal(P.can(r, 'ORDER_VOID'), false, r);
+});
+
+test('เสิร์ฟเรียกเก็บเงิน (BILL_REQUESTED) และย้อนกลับ (OPEN_TAB) ได้ แต่รับเงิน/ยกเลิกบิลไม่ได้', () => {
+    const c = CFPerms.canTransition;
+    assert.ok(c('WAITER', 'BILL_REQUESTED'));
+    assert.ok(c('WAITER', 'OPEN_TAB'));
+    assert.ok(c('WAITER', 'CANCELLED'));
+    assert.ok(c('WAITER', 'VOIDED'));
+    assert.equal(c('CASHIER', 'VOIDED'), false);
+    assert.equal(c('WAITER', 'REFUNDED'), false);
+    assert.equal(c('KITCHEN', 'BILL_REQUESTED'), false);
 });

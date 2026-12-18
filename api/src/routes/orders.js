@@ -17,7 +17,7 @@ const SHARED = path.resolve(__dirname, '..', '..', '..', 'shared');
 const { CFFlow } = require(path.join(SHARED, 'cf-flow.js'));
 const { CFPricing } = require(path.join(SHARED, 'cf-pricing.js'));
 const { CFRulesCore } = require(path.join(SHARED, 'cf-rules.js'));
-const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
+const { CFPerms, CF_PERMS } = require(path.join(SHARED, 'cf-perms.js'));
 const { CF_STATIONS } = require(path.join(SHARED, 'cf-consts.js'));
 const { effectiveSettings } = require('../settings');
 
@@ -394,6 +394,14 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
             "SELECT count(*)::int AS n FROM order_item WHERE order_id = $1 AND item_status <> 'VOID'",
             [orderId])).rows[0].n);
         if (n > 0) throw new ApiError(409, 'บิลนี้มีรายการแล้ว — ใช้ "ยกเลิกบิล" พร้อมเหตุผลแทน');
+    }
+
+    // เสิร์ฟยกเลิกทั้งบิลได้ต่อเมื่อครัวยังไม่เริ่มทำสักรายการ (ผู้จัดการ/แอดมินยกเลิกได้เสมอ)
+    if (openTable && newStatus === 'VOIDED' && ctx.user && (CF_PERMS[ctx.user.role] || {}).PAY_OVERRIDE !== true) {
+        const started = Number((await c.query(
+            "SELECT count(*)::int AS n FROM order_station_status WHERE order_id = $1 AND status <> 'QUEUED'",
+            [orderId])).rows[0].n);
+        if (started > 0) throw new ApiError(403, 'ครัวเริ่มทำแล้ว — ให้ผู้จัดการยกเลิกบิลนี้');
     }
 
     const stampCol = {

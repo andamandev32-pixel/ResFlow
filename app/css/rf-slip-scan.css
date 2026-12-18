@@ -54,3 +54,4 @@
 .rf-checking span { font-size: 14px; color: var(--text-muted); }
 @keyframes rf-slip-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rf-checking i { animation-duration: 3s; } }
+.rf-shutter { width: 100%; min-height: 52px; margin-top: 10px; font-size: 16px; font-weight: 700; }

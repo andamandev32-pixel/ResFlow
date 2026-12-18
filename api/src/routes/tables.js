@@ -487,7 +487,7 @@ function registerTables(app, deps) {
     /** ใบ QR ของการเข้าร้านครั้งนี้ — แสดงบนจอ (ใช้ตอนเครื่องพิมพ์เสีย) */
     app.get('/api/tables/:id/qr', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        requirePerm(ctx, 'ORDER_TAKE');   // เสิร์ฟโชว์ QR บนจอให้ลูกค้าสแกนสั่งเองได้
         const v = await openVisitOf({ query }, req.params.id);
         const url = await visitUrlFor({ query }, await settingsOf({ query }, branchId()), originOf(req), v.qr_token);
         const svg = await require('qrcode').toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 });
@@ -497,7 +497,7 @@ function registerTables(app, deps) {
     /** พิมพ์ใบ QR ซ้ำ (ใบหาย / เครื่องพิมพ์กระดาษหมดตอนเปิดโต๊ะ) — token เดิม ใบเก่ายังใช้ได้ */
     app.post('/api/tables/:id/qr/print', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        requirePerm(ctx, 'ORDER_TAKE');
         return tx(async (c) => {
             const v = await openVisitOf(c, req.params.id);
             const settings = await settingsOf(c, branchId());

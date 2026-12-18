@@ -34,7 +34,7 @@
         },
         WAITER: {
             // เดินรับออเดอร์ด้วยมือถือ: จดรายการ/สั่งเพิ่ม/ใส่โต๊ะได้ · ไม่แตะเงิน ไม่ลดราคา ไม่ดูยอดขาย
-            MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: false, PAY_OVERRIDE: false,
+            MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: true, PAY_OVERRIDE: 'LIMITED',
             KITCHEN: false, REPORT: false, SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: true, ORDER_VOID: true,
         },
         KITCHEN: {
@@ -86,10 +86,15 @@
      * ยกเลิกบิลที่จ่ายแล้ว/คืนเงิน = ผู้จัดการขึ้นไป (ตรงกับปุ่มที่หน้าจอซ่อนไว้)
      */
     function canTransition(role, to) {
+        // เสิร์ฟ (รับออเดอร์ได้ ไม่รับเงิน) ยกเลิกบิลเปิดโต๊ะได้ — เซิร์ฟเวอร์ตรวจว่าครัวยังไม่เริ่มทำรายการไหนเลย
+        if (to === 'VOIDED' && role === 'WAITER') return true;
         if (to === 'VOIDED' || to === 'REFUNDED') {
             return !!CF_PERMS[role] && CF_PERMS[role].PAY_OVERRIDE === true;
         }
         if (FOOD_STATES.indexOf(to) !== -1 && can(role, 'KITCHEN')) return true;
+        // พนักงานเสิร์ฟแจ้ง "ลูกค้าขอเช็คบิล" ได้ (และกดย้อนกลับถ้ากดผิด) — แต่ไม่รับเงิน
+        // ยกเลิกโต๊ะ (CANCELLED) = บิลเปิดโต๊ะที่ยังไม่มีรายการ — เซิร์ฟเวอร์ตรวจว่าไม่มีรายการ
+        if ((to === 'BILL_REQUESTED' || to === 'OPEN_TAB' || to === 'CANCELLED') && can(role, 'ORDER_TAKE')) return true;
         return can(role, 'PAY_RECEIVE');
     }
 

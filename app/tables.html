@@ -25,6 +25,8 @@
     <link rel="stylesheet" href="css/rf-order.css">
     <link rel="stylesheet" href="css/rf-pages-tables.css">
 
+    <script>if (/[?&]pay=/.test(location.search)) document.documentElement.classList.add('rf-paying');</script>
+
     <script src="js/cf-config.js"></script>
     <script src="../shared/cf-consts.js"></script>
     <script src="../shared/rf-settings.js"></script>
@@ -57,7 +59,7 @@
                    placeholder="สแกนใบ QR ของลูกค้าเพื่อปิดบิล"
                    onkeydown="if(event.key==='Enter'){TablesPage.scan(this.value);this.value='';}">
             <button class="btn btn-primary" id="walkInBtn" style="display:none" onclick="TablesPage.startWalkIn()">
-                <i data-lucide="clipboard-list" class="icon-sm"></i> รับออเดอร์
+                <i data-lucide="plus" class="icon-sm"></i> บิลใหม่
             </button>
             <button class="btn btn-outline" data-role-gate="ADMIN MANAGER" onclick="TablesPage.editTable(null)">
                 <i data-lucide="plus" class="icon-sm"></i> เพิ่มโต๊ะ

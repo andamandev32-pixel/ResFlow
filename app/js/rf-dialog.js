@@ -27,7 +27,7 @@ const RFDialog = {
                     ${opts.single
                         ? `<input class="sip-input rf-dlg-line" id="rfDlgText" autocomplete="off" maxlength="${Number(opts.maxlength) || 200}"
                                   ${opts.inputmode ? `inputmode="${esc(opts.inputmode)}"` : ''}
-                                  placeholder="${esc(opts.placeholder || '')}">`
+                                  value="${esc(opts.value || '')}" placeholder="${esc(opts.placeholder || '')}">`
                         : `<textarea class="sip-input rf-dlg-text" id="rfDlgText" rows="3" maxlength="200"
                                   placeholder="${esc(opts.placeholder || 'พิมพ์เหตุผลสั้น ๆ')}"></textarea>`}
                 </div>
@@ -51,8 +51,9 @@ const RFDialog = {
                 if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) { /* ไม่เป็นไร */ }
                 resolve(val);
             };
-            const submit = () => { const v = text.value.trim(); if (v) finish(v); };
-            const sync = () => { ok.disabled = !text.value.trim(); };
+            // allowEmpty: ช่องว่างก็บันทึกได้ (เช่น ล้างชื่อลูกค้า) — คืน '' ส่วนยกเลิกยังคืน null
+            const submit = () => { const v = text.value.trim(); if (v || opts.allowEmpty) finish(v); };
+            const sync = () => { ok.disabled = !opts.allowEmpty && !text.value.trim(); };
             const onKey = (e) => {
                 if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
                 else if (e.key === 'Enter' && !e.shiftKey) { e.stopPropagation(); e.preventDefault(); submit(); }
@@ -67,6 +68,7 @@ const RFDialog = {
             });
             // capture: กัน Esc/Enter ไปถึง drawer ข้างล่าง
             document.addEventListener('keydown', onKey, true);
+            if (opts.allowEmpty) ok.disabled = false;
             setTimeout(() => text.focus(), 0);
         });
     },

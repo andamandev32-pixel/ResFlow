@@ -329,6 +329,8 @@ async function checkSlip(deps, orderId, buf, ctx) {
         parsed: { amount: parsed.amount, txAt: parsed.txAt, ref: parsed.ref, bank: parsed.bank,
                   receiverSeen: !!parsed.receiver },
         expected: Number(o.total),
+        // true = ตั้งใจให้ใช้ตัวอ่านหลัก (ocr-svc) แต่มันไม่ตอบ ระบบถอยไปตัวสำรองที่อ่านพลาดง่าย — หน้าพนักงานเตือนให้แจ้งผู้ดูแล
+        ocrWeak: !!ocr && /^tesseract/.test(String(ocr.engine)) && String(process.env.RF_OCR_URL ?? 'x') !== '',
         status: out.outcome === 'PAID' ? 'PAID'
             : out.outcome === 'REVIEW' ? 'PAYMENT_REVIEW' : o.status,
     };

@@ -16,17 +16,54 @@ const RFBill = {
     cooking(o) {
         if (!o || o.serviceMode !== 'OPEN_TABLE') return [];
         const out = [];
+        const items = (window.CFOrders && CFOrders.items) ? CFOrders.items(o.id) : [];
+        // บอกว่ารอบไหน รายการอะไรที่ยังค้าง (ไม่มีข้อมูลรายการ → บอกแค่สถานี)
         (o.rounds || []).forEach((r) => Object.entries(r.stations || {}).forEach(([station, v]) => {
-            if (v !== 'READY') out.push('รอบ ' + r.roundNo + ' · ' + CFApp.stationLabel(station));
+            if (v === 'READY') return;
+            const its = items.filter((i) => (i.roundNo || 1) === r.roundNo && i.station === station && i.itemStatus !== 'VOID');
+            if (!its.length) out.push('รอบ ' + r.roundNo + ' · ' + CFApp.stationLabel(station));
+            its.forEach((i) => out.push('รอบ ' + r.roundNo + ' · ' + i.nameSnapshot + ' ×' + i.qty));
         }));
         return out;
+    },
+
+    /**
+     * หัวการ์ดบิล (ใช้ทั้งหน้าโต๊ะของแคชเชียร์และหน้า waiter) — สถานะ · เลขบิล · เวลาที่นั่ง · คน · ชื่อ/ป้าย
+     * opts: { table (โต๊ะ ถ้ามี), openedAt, guests, inTitle: { table, name } — อะไรที่อยู่ในชื่อหน้าต่างแล้วไม่ซ้ำในหัวบิล }
+     */
+    hero(o, opts) {
+        const e = CFApp.esc, op = opts || {};
+        const it = op.inTitle || {};
+        const away = o.diningOption === 'TAKE_AWAY';
+        const mins = op.openedAt ? Math.max(0, Math.floor((Date.now() - new Date(op.openedAt).getTime()) / 60000)) : null;
+        // น้อยที่สุด: เลขบิล · เวลาเปิด · เฉพาะสิ่งที่ผิดปกติ/ต้องรู้ (กลับบ้าน · รอโต๊ะ · สถานะที่ไม่ใช่ปกติ)
+        const chip = (txt, cls) => `<span class="rf-bh-chip ${cls || ''}">${txt}</span>`;
+        const chips = [];
+        if (o.status !== 'OPEN_TAB') chips.push(`<span class="rf-bh-st">${CFApp.statusChip(o.status)}</span>`);
+        if (away) chips.push(chip('กลับบ้าน', 'is-amber'));
+        else if (!op.table) chips.push(chip('รอโต๊ะ', 'is-amber'));
+        if (!op.table && o.tableLabel && !it.table) chips.push(chip('ป้าย ' + e(o.tableLabel)));
+        if (o.customerName && !it.name) chips.push(chip('คุณ ' + e(o.customerName), 'is-name'));
+        const late = mins != null && mins >= 120;
+        return `<div class="rf-bill-hero">
+            <div class="rf-bh-top">
+                <span class="rf-bh-no">บิล ${e(o.orderNo)}</span>
+                <span class="rf-bh-time ${mins != null && mins >= 180 ? 'is-late' : (late ? 'is-long' : '')}">${CFApp.time(op.openedAt || o.createdAt)}${late ? ' · ' + Math.floor(mins / 60) + ' ชม.' : ''}</span>
+            </div>
+            ${chips.length ? `<div class="rf-bh-chips">${chips.join('')}</div>` : ''}
+        </div>`;
+    },
+
+    /** หัวข้อส่วน: ชื่อ + สรุปสั้น ๆ ทางขวา */
+    sec(title, note) {
+        return `<div class="rf-sec"><b>${title}</b>${note ? `<span>${note}</span>` : ''}</div>`;
     },
 
     cookingBanner(o) {
         const list = this.cooking(o);
         return list.length ? `<div class="sip-banner sip-banner-warning" style="margin-bottom:12px">
             <i data-lucide="alert-triangle" class="icon-sm"></i>
-            ยังมีอาหารค้างในครัว (${CFApp.esc(list.join(', '))}) — ปิดบิลแล้วรายการจะหายจากจอครัว</div>` : '';
+            ยังมีอาหารค้างในครัว (${CFApp.esc(list.join(', '))})</div>` : '';
     },
 
     /** ถามยืนยันถ้ายังมีอาหารค้าง · ไม่มีค้างคืน true ทันที */
@@ -36,7 +73,6 @@ const RFBill = {
         if (document.activeElement) document.activeElement.blur();   // Drawer.confirm ตอบ true เมื่อกด Enter
         return !!await Drawer.confirm({
             title: 'ยังมีอาหารค้างในครัว',
-            message: 'ปิดบิลแล้วรายการจะหายจากจอครัว',
             lines: list, confirmText: 'ปิดบิลเลย', danger: true,
         });
     },
@@ -181,4 +217,13 @@ const RFBill = {
         });
     },
 };
+/** ช่องในผัง (.rf-tile) ทั้งหน้าสูงเท่ากัน = เท่าช่องที่สูงที่สุด (ข้ามโซน/ข้ามกลุ่ม) — เรียกหลังวาดผังทุกครั้ง */
+RFBill.equalTiles = function () {
+    const root = document.documentElement;
+    root.style.removeProperty('--rf-tile-h');
+    let max = 0;
+    document.querySelectorAll('.rf-floor-grid > .rf-tile > .rf-top').forEach((t) => { max = Math.max(max, t.offsetHeight); });
+    if (max > 0) root.style.setProperty('--rf-tile-h', max + 'px');
+};
+window.addEventListener('resize', () => { clearTimeout(RFBill._eqT); RFBill._eqT = setTimeout(() => RFBill.equalTiles(), 120); });
 window.RFBill = RFBill;

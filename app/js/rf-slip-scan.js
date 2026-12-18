@@ -33,6 +33,8 @@
         // id ไม่ซ้ำต่อชุด — ในหน้าเดียวมีได้ชุดเดียวอยู่แล้ว แต่กันชนกับ element อื่น
         const vid = 'rfSlipV', boxId = 'rfSlipCam', msgId = 'rfSlipMsg', shotId = 'rfSlipShot';
         const art = root.CFKioskArt;
+        // ตั้งค่าสาขา slipScanMode: MANUAL = แคชเชียร์กดปุ่มถ่ายเอง · AUTO = ถ่ายให้เองเมื่อเห็น QR สลิป
+        const manual = () => !!(root.CFStore && CFStore.settings && (CFStore.settings() || {}).slipScanMode === 'MANUAL');
 
         /** สถานะกล้อง: starting · scan · checking · fail (เหมือนคีออสก์) */
         const camSet = (state, msg, icon) => {
@@ -43,7 +45,7 @@
             m.innerHTML = art.icon(icon || 'camera') + '<span></span>';
             m.lastElementChild.textContent = msg;
         };
-        const AIM = 'วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง';
+        const AIM = manual() ? 'วางหน้าจอสลิปในกรอบ แล้วกด "ถ่ายสลิป"' : 'วางหน้าจอสลิปในกรอบ — ระบบถ่ายให้เอง';
 
         /** ม่านรอตอนเซิร์ฟเวอร์กำลังอ่านสลิป */
         const loading = (on) => {
@@ -70,13 +72,38 @@
             else st.host.appendChild(b);
         };
 
-        const idle = (msg) => {
+        const idle = (msg, noLive) => {
             if (!st.host.isConnected) return;
             st.host.innerHTML = (msg ? `<div class="ds-note" style="margin-bottom:8px">${msg}</div>` : '') +
                 `<button class="btn btn-outline" data-rf-slip="start"><i data-lucide="camera" class="icon-sm"></i> สแกนสลิป</button>`;
-            st.host.querySelector('[data-rf-slip=start]').onclick = start;
+            const startBtn = st.host.querySelector('[data-rf-slip=start]');
+            startBtn.onclick = start;
+            if (noLive) startBtn.style.display = 'none';      // กล้องสดใช้ไม่ได้ — เหลือแต่ปุ่มถ่ายรูป
+            // กล้องสดเปิดไม่ได้ (เช่น หน้า http บนมือถือ) → ถ่ายด้วยแอปกล้องของเครื่องแทน แล้วส่งรูปไปตรวจ
+            const alt = document.createElement('label');
+            alt.className = noLive ? 'btn btn-primary' : 'btn btn-outline';
+            alt.style.cssText = (noLive ? 'width:100%;min-height:52px;justify-content:center;' : 'margin-left:8px;') + 'cursor:pointer';
+            alt.innerHTML = '<i data-lucide="image-up" class="icon-sm"></i> ถ่ายรูปสลิป<input type="file" accept="image/*" capture="environment" hidden>';
+            st.host.appendChild(alt);
+            alt.querySelector('input').onchange = (ev) => {
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = '';
+                if (f) fromFile(f);
+            };
             if (root.refreshIcons) root.refreshIcons();
         };
+
+        /** รูปจากแอปกล้อง → ย่อไม่เกิน 1600px แล้วส่งตรวจเหมือนภาพจากกล้องสด */
+        async function fromFile(file) {
+            await process(async () => {
+                const bmp = await (root.createImageBitmap ? createImageBitmap(file) : Promise.reject(new Error('อ่านรูปไม่ได้')));
+                const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+                return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+            });
+        }
 
         const stop = (back) => {
             clearInterval(st.timer);
@@ -90,7 +117,7 @@
 
         async function start() {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                idle('เครื่องนี้ใช้กล้องไม่ได้ (ต้องเปิดผ่าน HTTPS หรือ localhost)');
+                idle('สแกนอัตโนมัติไม่ได้บนเครื่องนี้ — กด "ถ่ายรูปสลิป" ด้วยกล้องของเครื่องแทน', true);
                 return;
             }
             try {
@@ -101,7 +128,7 @@
                 ]);
                 st.cam = stream;
             } catch (err) {
-                idle('เปิดกล้องไม่ได้ — อนุญาตการใช้กล้องแล้วลองใหม่');
+                idle('เปิดกล้องไม่ได้ — อนุญาตการใช้กล้องแล้วลองใหม่ หรือกด "ถ่ายรูปสลิป" แทน');
                 return;
             }
             // หน้าต่างถูกปิด/เปลี่ยนระหว่างรอสิทธิ์กล้อง → ไม่เปิดค้างไว้
@@ -119,7 +146,10 @@
                     <img id="${shotId}" alt="">
                     <div class="rf-cam-aim"><i></i><i></i><i></i><i></i></div>
                     <div class="rf-cam-msg" id="${msgId}"></div>
-                </div>`;
+                </div>
+                ${manual() ? `<button type="button" class="btn btn-primary rf-shutter" data-rf-slip="shot"><i data-lucide="camera" class="icon-sm"></i> ถ่ายสลิป</button>` : ''}`;
+            const sb = st.host.querySelector('[data-rf-slip=shot]');
+            if (sb) { sb.onclick = () => snap(); if (root.refreshIcons) root.refreshIcons(); }
             addClose();
             const v = document.getElementById(vid);
             v.srcObject = st.cam;
@@ -146,7 +176,7 @@
                 const slip = code && code !== opts.ownPayload && (!root.CFSlipRules || root.CFSlipRules.parseSlipQr(code));
                 const box = document.getElementById(boxId);
                 if (box) box.classList.toggle('is-found', !!slip);
-                if (slip) { lastSeen = Date.now(); if (armed) { armed = false; snap(); } return; }
+                if (slip) { lastSeen = Date.now(); if (armed && !manual()) { armed = false; snap(); } return; }
                 if (!armed && Date.now() - lastSeen > 1200) armed = true;
                 // ปรับโฟกัส/แสงตามภาพจริง (จอมือถือสว่างจ้า) — วัดทุก 4 รอบของเฟรมเต็ม
                 if (full && tick % 4 === 1 && st.exp) st.exp.update(frameStats(st.cv));
@@ -291,23 +321,33 @@
         async function snap() {
             const v = document.getElementById(vid);
             if (!v || !v.videoWidth || st.snapping) return;
+            await process(async () => {
+                const c = await captureBest(v);
+                const shot = document.getElementById(shotId);
+                if (shot) shot.src = c.toDataURL('image/jpeg', 0.6);
+                return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+            });
+        }
+
+        /** ส่งภาพสลิปไปตรวจที่เซิร์ฟเวอร์ — ใช้ร่วมกันทั้งกล้องสดและรูปที่ถ่ายจากแอปกล้อง (getBlob คืนไฟล์ภาพ) */
+        async function process(getBlob) {
+            if (st.snapping) return;
             st.snapping = true;
             clearTimeout(st.failT);
             /** ไม่ผ่าน: ค้างภาพพร้อมเหตุผลไว้ครู่หนึ่ง แล้วกลับมาเล็งต่อ */
             const fail = (why) => {
                 st.fails++;
-                camSet('fail', why, 'alert');
-                st.failT = setTimeout(() => camSet('scan', AIM), 6000);
+                if (document.getElementById(boxId)) {
+                    camSet('fail', why, 'alert');
+                    st.failT = setTimeout(() => camSet('scan', AIM), 6000);
+                } else if (root.showToast) root.showToast(why, 'error', 6000);      // โหมดถ่ายจากแอปกล้อง ไม่มีกรอบกล้องให้โชว์ข้อความ
                 if (opts.onFail) opts.onFail({ why, fails: st.fails, r: lastR });
             };
             let lastR = null;
             try {
                 camSet('checking', 'กำลังตรวจสอบการชำระเงิน…', 'timer');
                 loading(true);
-                const c = await captureBest(v);
-                const shot = document.getElementById(shotId);
-                if (shot) shot.src = c.toDataURL('image/jpeg', 0.6);
-                const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+                const blob = await getBlob();
                 const r = await root.CFApi.upload('/api/orders/' + encodeURIComponent(opts.orderId) + '/slip', blob, 'slip.jpg');
                 lastR = r;
                 if (r.outcome === 'PAID') {
@@ -327,7 +367,8 @@
                 const why = r.verdict === 'FAIL' && bad ? bad.msg
                     : got.amount == null ? 'อ่านยอดเงินไม่ออก ถือสลิปนิ่ง ๆ ให้เห็นยอด'
                     : 'อ่านสลิปไม่ชัด ลองถ่ายใหม่';
-                fail(why + (r.triesLeft ? ' · ลองได้อีก ' + r.triesLeft + ' ครั้ง' : ''));
+                fail(why + (r.triesLeft ? ' · ลองได้อีก ' + r.triesLeft + ' ครั้ง' : '')
+                    + (r.ocrWeak ? ' · ตัวอ่านสลิปหลักไม่ทำงาน อ่านพลาดได้ง่าย แจ้งผู้ดูแลเปิด ocr-svc' : ''));
                 // สลิปไม่ตรงจริง → 07 ติดต่อแคชเชียร์ · แค่อ่านไม่ครบ/ไม่ชัด → 06 ให้แสดงใหม่
                 cue(['04_slip_detected_nopass', r.verdict === 'FAIL' && bad ? '07_invalid_slip' : '06_retry']);
             } catch (err) {

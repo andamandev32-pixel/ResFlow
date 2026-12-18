@@ -205,7 +205,7 @@ function registerBill(app, deps) {
 
     app.post('/api/tables/:id/move', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        requirePerm(ctx, 'ORDER_TAKE');   // เสิร์ฟย้ายโต๊ะได้ (บทบาทที่รับเงินได้ล้วนมี ORDER_TAKE)
         const out = await tx((c) => moveTable(c, branchId(), req.params.id, (req.body || {}).toTableId, ctx));
         publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
         publish(branchId(), { entity: 'tables', op: 'update', id: out.tableId });

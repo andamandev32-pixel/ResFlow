@@ -152,5 +152,5 @@
 .rf-pay-state { margin-top: 10px; display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); }
 .rf-pos-qr svg { width: min(280px, 80vw); height: auto; }
 
-.rf-line-end { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rf-line-end { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 .rf-void-btn { min-width: 32px; min-height: 32px; padding: 0 6px; }

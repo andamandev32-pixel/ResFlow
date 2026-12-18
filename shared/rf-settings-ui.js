@@ -17,7 +17,7 @@
         ['shop', 'store', 'ข้อมูลร้าน', 'ชื่อ ที่อยู่ เบอร์โทร และโลโก้ที่ขึ้นบนใบเสร็จและหน้าจอ',
             ['shopName', 'address', 'shopPhone', 'taxId', 'vatRegistered', 'brandLogo']],
         ['pay', 'banknote', 'การรับเงิน', 'ช่องทางจ่าย บัญชีรับเงิน และการตรวจสลิป',
-            ['payCash', 'payStaticQr', 'promptpayId', 'shopAccountName', 'shopAccountNos', 'slipMode',
+            ['payCash', 'payStaticQr', 'promptpayId', 'shopAccountName', 'shopAccountNos', 'slipMode', 'slipScanMode',
              'payBeamQr', 'staticQrOnlyWhenOffline', 'qrTimeoutSec', 'payBoltCard', 'boltExpirySec']],
         ['staff', 'shield-check', 'สิทธิ์แคชเชียร์', 'เกินวงเงินนี้ต้องให้ผู้จัดการเป็นคนกด',
             ['cashierOverrideLimit', 'cashierDiscountLimit']],
@@ -52,13 +52,14 @@
 
     // ค่าที่ใช้เมื่อเปิดช่องทางรับเงินนั้นเท่านั้น — ปิดอยู่ไม่ต้องโชว์ · มีหลายตัว = เปิดตัวใดตัวหนึ่งก็โชว์
     const DEPENDS = {
-        promptpayId: ['payStaticQr'], shopAccountName: ['payStaticQr'], shopAccountNos: ['payStaticQr'], slipMode: ['payStaticQr'],
+        promptpayId: ['payStaticQr'], shopAccountName: ['payStaticQr'], shopAccountNos: ['payStaticQr'], slipMode: ['payStaticQr'], slipScanMode: ['payStaticQr'],
         staticQrOnlyWhenOffline: ['payBeamQr'], qrTimeoutSec: ['payStaticQr', 'payBeamQr'], boltExpirySec: ['payBoltCard'],
     };
     const needed = (key, isOn) => !DEPENDS[key] || DEPENDS[key].some(isOn);
 
     // ค่าที่เลือกได้ — ไม่มีในนี้ = กรอกเอง (ข้อความ/ตัวเลข) หรือ เปิด/ปิด
     const CHOICES = {
+        slipScanMode: [['AUTO', 'ถ่ายให้เองเมื่อเห็น QR สลิป'], ['MANUAL', 'กดปุ่มถ่ายเอง']],
         slipMode: [['review', 'ให้แคชเชียร์ยืนยัน'], ['auto', 'ผ่านแล้วส่งครัวเลย'], ['off', 'ปิดกล้อง']],
         qrOrderMode: [['AUTO', 'เข้าครัวทันที'], ['CONFIRM', 'รอพนักงานรับก่อน']],
         tableTagMode: [['OFF', 'ไม่ถาม (รับที่เคาน์เตอร์)'], ['TABLE_NO', 'เลขโต๊ะ'], ['TAG_NO', 'เลขป้ายตั้งโต๊ะ']],
@@ -109,6 +110,7 @@
         payCash: 'ลูกค้าจ่ายเงินสดที่เคาน์เตอร์ได้',
         payStaticQr: 'ลูกค้าสแกน QR ของร้าน แล้วให้ตรวจสลิป',
         slipMode: 'ลูกค้าโอนแล้ว ใครเป็นคนตรวจ',
+        slipScanMode: 'กล้องที่แคชเชียร์/พนักงานใช้อ่านสลิป — คีออสก์ลูกค้าถ่ายเองอัตโนมัติเสมอ',
         qrTimeoutSec: 'ให้เวลาลูกค้าสแกนจ่ายนานแค่ไหน',
         payBeamQr: 'QR ที่ระบบรู้เองว่าจ่ายแล้ว (ต้องมีบัญชี Beam)',
         staticQrOnlyWhenOffline: 'โชว์ QR ของร้านเฉพาะตอน Beam ใช้ไม่ได้',

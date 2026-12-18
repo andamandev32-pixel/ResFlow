@@ -96,7 +96,7 @@
         Drawer.open({
             title: 'เปลี่ยนรหัสผ่าน', width: HQ.DRAWER_W,
             contentHtml: HQ.card('ยืนยันรหัสผ่านเดิม', field('pwCur', 'รหัสผ่านที่ใช้อยู่ตอนนี้', 'current-password'))
-                + HQ.card('รหัสผ่านใหม่', field('pwNew', 'รหัสผ่านใหม่ (อย่างน้อย 10 ตัว)', 'new-password')
+                + HQ.card('รหัสผ่านใหม่', field('pwNew', 'รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)', 'new-password')
                     + field('pwNew2', 'พิมพ์อีกครั้ง', 'new-password'))
                 + '<div class="ds-note">เปลี่ยนแล้วเครื่องอื่นที่ล็อกอินบัญชีนี้อยู่จะถูกออกจากระบบ</div>',
             footerHtml: `<button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>

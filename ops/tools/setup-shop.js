@@ -122,7 +122,7 @@ function stepHq() {
     if (users.code !== 0) stop('อ่านฐาน HQ ไม่ได้ — ' + users.out);
     if (users.out !== '0') return skip('ผู้ใช้ส่วนกลาง');
     if (!process.stdin.isTTY) return log('  ⚠ ยังไม่มีผู้ใช้ส่วนกลาง — สร้างตาม docs\\HQ.md');
-    console.log('\n  สร้างบัญชีเข้าหน้า HQ · ชื่อผู้ใช้ owner · ตั้งรหัสผ่านอย่างน้อย 10 ตัว (ตัวอักษรจะแสดงบนจอ)');
+    console.log('\n  สร้างบัญชีเข้าหน้า HQ · ชื่อผู้ใช้ owner · ตั้งรหัสผ่านอย่างน้อย 4 ตัว (ตัวอักษรจะแสดงบนจอ)');
     for (let i = 0; i < 3; i++) {
         const r = spawnSync(process.execPath, ['src/tools/create-user.js', 'owner', 'เจ้าของร้าน', 'OWNER'],
             { cwd: path.join(ROOT, 'hq'), stdio: 'inherit' });

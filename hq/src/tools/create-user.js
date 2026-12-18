@@ -17,8 +17,8 @@ async function ask(q) {
 (async () => {
     const [username, name, role] = process.argv.slice(2);
     if (!username || !name) { console.log('ใช้: npm run create-user -- <username> <ชื่อ> [OWNER|ADMIN|VIEWER]'); process.exit(1); }
-    const pw = process.env.HQ_NEW_PASSWORD || await ask('รหัสผ่าน (อย่างน้อย 10 ตัว): ');
-    if (!pw || pw.length < 10) { console.log('รหัสผ่านสั้นเกินไป'); process.exit(1); }
+    const pw = process.env.HQ_NEW_PASSWORD || await ask('รหัสผ่าน (อย่างน้อย 4 ตัว): ');
+    if (!pw || pw.length < 4) { console.log('รหัสผ่านสั้นเกินไป'); process.exit(1); }
     const db = wrap(makePool());
     await migrate(db, { quiet: true });
     await db.query(

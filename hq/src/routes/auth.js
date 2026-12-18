@@ -9,7 +9,7 @@ const { ApiError, handle, sha256, randomToken, rateLimit } = require('../lib');
 
 const COOKIE = 'rf_hq';
 const TTL_H = 12;
-const MIN_PASSWORD = 10;          // เท่ากับ tools/create-user — HQ อยู่บนอินเทอร์เน็ต
+const MIN_PASSWORD = 4;           // เท่ากับ tools/create-user — ถ้าเปิด HQ ออกอินเทอร์เน็ต ควรตั้งรหัสยาวกว่านี้
 
 async function currentUser(db, req) {
     const t = req.cookies && req.cookies[COOKIE];

@@ -35,7 +35,7 @@ HQ คือบริการบนคลาวด์ที่รวมทุ�
 docker compose up -d db
 docker exec resflow-db psql -U resflow -d resflow -c "CREATE DATABASE resflow_hq"
 cd hq && npm install && npm run migrate
-HQ_NEW_PASSWORD='อย่างน้อย10ตัว' npm run create-user -- owner "เจ้าของร้าน" OWNER
+HQ_NEW_PASSWORD='อย่างน้อย4ตัว' npm run create-user -- owner "เจ้าของร้าน" OWNER
 npm start                                   # http://localhost:8090/hq/
 ```
 

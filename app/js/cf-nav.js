@@ -50,19 +50,20 @@ Object.assign(DS_ICONS, CF_ICONS);   // DS_ICONS เป็น object ธรร�
    เมนู — roles อิงตาราง §29
    ══════════════════════════════════════════════════════════ */
 const CF_MENU = [
-    { link: 'dashboard.html', label: 'ภาพรวม', icon: 'chart' },
+    { link: 'dashboard.html', label: 'ภาพรวม', icon: 'chart', roles: 'ADMIN MANAGER CASHIER KITCHEN VIEWER' },
 
     {
         group: 'ops', label: 'หน้าร้าน', icon: 'store',
         items: [
             { section: 'งานขายวันนี้' },
             { href: 'tables.html',  label: 'โต๊ะ',          icon: 'listChecks', roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'waiter.html',  label: 'รับออเดอร์',    icon: 'receipt',    roles: 'ADMIN MANAGER CASHIER WAITER' },
             { href: 'pos.html',     label: 'ขายหน้าร้าน',  icon: 'monitor',    roles: 'ADMIN MANAGER CASHIER' },
             // ไม่มีป้าย "Live" ภาษาอังกฤษ · "ครัว (KDS)" → "จอครัว" (ตามคำที่พนักงานใช้ใน cafeflow)
             { href: 'cashier.html', label: 'รับเงิน', icon: 'banknote',   roles: 'ADMIN MANAGER CASHIER' },
             { href: 'kds.html',     label: 'จอครัว',        icon: 'chefHat',    roles: 'ADMIN MANAGER KITCHEN' },
             { section: 'ย้อนหลังและปิดรอบ' },
-            { href: 'orders.html',  label: 'ประวัติออเดอร์', icon: 'receipt' },
+            { href: 'orders.html',  label: 'ประวัติออเดอร์', icon: 'receipt', roles: 'ADMIN MANAGER CASHIER KITCHEN VIEWER' },
             // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
             { href: 'closing.html', label: 'ปิดรอบ / ปิดวัน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },
         ],
@@ -111,7 +112,7 @@ const CF_REPORTS = [
 const CFMenuLayout = {
     LISTS: {
         nav: [['dashboard', 'ภาพรวม'], ['ops', 'หน้าร้าน'], ['reports', 'รายงาน'], ['menu', 'เมนูและสินค้า']],
-        ops: [['tables', 'โต๊ะ'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รับเงิน'], ['kds', 'จอครัว'],
+        ops: [['tables', 'โต๊ะ'], ['waiter', 'รับออเดอร์'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รับเงิน'], ['kds', 'จอครัว'],
               ['orders', 'ประวัติออเดอร์'], ['closing', 'ปิดรอบ / ปิดวัน']],
         reports: CF_REPORTS.map(([k, , l]) => [k, l]),
     },

@@ -362,10 +362,13 @@ function kitchenSlip({ order, items, station, stationLabel, width = '58mm', roun
     // โต๊ะ: บิลเปิดโต๊ะพิมพ์ "โต๊ะ A3 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขโต๊ะ/ป้าย พิมพ์ "ส่งที่ 12"
     const table = pick(order, 'tableLabel', 'table_label');
     const openTable = pick(order, 'serviceMode', 'service_mode') === 'OPEN_TABLE';
+    // บิลเปิดโต๊ะที่ยังไม่ผูกโต๊ะ (รับออเดอร์ล่วงหน้า): ไม่มีโต๊ะให้พิมพ์ → พิมพ์รอบ + ชื่อลูกค้า (เลขคิวพิมพ์ด้านล่างอยู่แล้ว)
+    const custName = pick(order, 'customerName', 'customer_name');
     if (table || openTable) {
-        const txt = openTable ? `โต๊ะ ${table || '—'} · รอบ ${roundNo || 1}` : `ส่งที่ ${table}`;
+        const txt = openTable ? (table ? `โต๊ะ ${table} · รอบ ${roundNo || 1}` : `รอบ ${roundNo || 1}`) : `ส่งที่ ${table}`;
         s.line(txt, { size: big + 4, bold: true, align: 'center' });
     }
+    if (custName) s.wrap('คุณ ' + custName, { size: big, bold: true, align: 'center', lh: 1.35 });
     s.rule();
     queueNumber(s, pick(order, 'orderNo', 'order_no') || '—', 88);
 

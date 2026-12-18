@@ -44,7 +44,7 @@
 
 <nav id="appNavbar"></nav>
 
-<div class="page-container">
+<div class="page-container" id="tFloorPage">
     <div class="page-header">
         <div>
             <div class="page-title">
@@ -56,6 +56,9 @@
             <input class="sip-input rf-scan" id="scanVisit" autocomplete="off" aria-label="สแกนใบ QR ของลูกค้า"
                    placeholder="สแกนใบ QR ของลูกค้าเพื่อปิดบิล"
                    onkeydown="if(event.key==='Enter'){TablesPage.scan(this.value);this.value='';}">
+            <button class="btn btn-primary" id="walkInBtn" style="display:none" onclick="TablesPage.startWalkIn()">
+                <i data-lucide="clipboard-list" class="icon-sm"></i> รับออเดอร์
+            </button>
             <button class="btn btn-outline" data-role-gate="ADMIN MANAGER" onclick="TablesPage.editTable(null)">
                 <i data-lucide="plus" class="icon-sm"></i> เพิ่มโต๊ะ
             </button>
@@ -72,7 +75,27 @@
                aria-label="ค้นหาชื่อโต๊ะ" oninput="TablesPage.setQuery(this.value)">
     </div>
 
+    <div id="walkInBox"></div>
     <div id="tablesBody"></div>
+</div>
+
+<!-- สั่งเพิ่มแบบเต็มหน้า (เหมือน POS) — สลับกับผังโต๊ะด้านบน -->
+<div class="page-container" id="tOrderPage" hidden>
+    <div class="page-header">
+        <div>
+            <div class="page-title">
+                <i data-lucide="plus" class="mi"></i>
+                <span id="tOrderTitle">สั่งเพิ่ม</span>
+            </div>
+            <div class="page-subtitle" id="tOrderSub"></div>
+        </div>
+        <div class="section-actions">
+            <button type="button" class="btn btn-outline" onclick="TablesPage.leaveOrder()">
+                <i data-lucide="arrow-left" class="icon-sm"></i> กลับผังโต๊ะ
+            </button>
+        </div>
+    </div>
+    <div id="tOrderHost" class="rf-pos-host"></div>
 </div>
 
 <div id="toastContainer" class="toast-container"></div>

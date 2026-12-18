@@ -530,7 +530,7 @@ function registerTables(app, deps) {
         const ctx = await context(req);
         let channel;
         if (ctx.user) {
-            requirePerm(ctx, 'PAY_RECEIVE');
+            requirePerm(ctx, 'ORDER_TAKE');
             channel = (req.body || {}).channel === 'STAFF' ? 'STAFF' : 'POS';
         } else if (ctx.device && ctx.device.kind === 'TABLE') {
             const ok = await query(
@@ -619,5 +619,5 @@ function registerTables(app, deps) {
     }));
 }
 
-module.exports = { registerTables, listTables, saveTable, openTable, addRound, acceptRound, rejectRound, tabSummary, publicMenu,
+module.exports = { registerTables, listTables, saveTable, openTable, addRound, queueVisitSlip, visitUrlFor, acceptRound, rejectRound, tabSummary, publicMenu,
                    visitByToken, tokenFrom, visitUrl };

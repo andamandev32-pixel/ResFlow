@@ -136,7 +136,6 @@
 .rf-round-line small { display: block; color: var(--text-secondary, #444); font-size: 13px; }
 .rf-tab-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 0.8px solid var(--brand-border, #DFDFDF); }
 .rf-tab-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.rf-drawer-order { height: calc(100vh - 170px); min-height: 420px; }
 
 /* ============================================================
    POS (pos.html)

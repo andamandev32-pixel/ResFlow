@@ -32,3 +32,18 @@
 .rf-switch[aria-checked="true"] i { transform: translateX(18px); }
 .rf-switch:disabled { opacity: .5; cursor: default; }
 .rf-set-choices { display: inline-flex; flex-wrap: wrap; gap: 6px; white-space: normal; }
+
+/* มือถือ: ตารางค่าตั้ง 5 คอลัมน์ → การ์ดต่อแถว (ชื่อ · ค่าเริ่มต้น · ค่าของสาขา · ที่มา · ปุ่ม) */
+@media (max-width: 720px) {
+    .rf-set-group > .card-body { padding: 14px 14px; }
+    .rf-set-table, .rf-set-table tbody { display: block; width: 100%; }
+    .rf-set-table thead { display: none; }
+    .rf-set-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0;
+        border-top: var(--hairline) solid var(--brand-border); }
+    .rf-set-table tbody td { display: block; padding: 0; border: 0; width: auto; }
+    .rf-set-table td:first-child { flex: 0 0 100%; width: 100%; font-weight: 700; }
+    .rf-set-table td:nth-child(2) { flex: 0 0 100%; font-size: 12px; color: var(--text-light, #666); }
+    .rf-set-table td:nth-child(2)::before { content: 'ค่าเริ่มต้น: '; }
+    .rf-set-table td:nth-child(3) { flex: 1 1 140px; min-width: 0; }
+    .rf-set-table td:last-child { margin-left: auto; }
+}

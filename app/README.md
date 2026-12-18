@@ -56,6 +56,7 @@ python -m http.server 8777
 | `orders.html` | §7 §8 §19 | `.ds-shell.cols-3` |
 | `menu.html` | §10 §11 §18 | `.page-container` |
 | `cashier.html` | §12 §16 §24 | `.page-container` |
+| `waiter.html` | — | `.page-container` (มือถือพนักงานรับออเดอร์ · ไม่มีรับเงิน) |
 | `kds.html` | §20 §21 | `.ds-shell.cols-2` |
 | `closing.html` | §27 §28 | `.page-container` |
 | `kiosk.html` | §9 §35 | เวทีของตัวเอง `#cfkStage` (ลูกค้า ไม่ต้องล็อกอิน) |

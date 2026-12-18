@@ -6,10 +6,10 @@
    ============================================================ */
 
 /* ── หัวหน้า: ช่องสแกน + ปุ่ม อยู่แถวเดียว สูงเท่าปุ่มมาตรฐาน (47px) ── */
-:is(body[data-page="tables"], body[data-page="pos"]) .page-header { margin-bottom: 18px; align-items: center; }
-:is(body[data-page="tables"], body[data-page="pos"]) .section-actions { flex-wrap: nowrap; align-items: center; gap: 8px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .section-actions .btn { line-height: 1.55; white-space: nowrap; }
-:is(body[data-page="tables"], body[data-page="pos"]) .section-actions .rf-scan {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .page-header { margin-bottom: 18px; align-items: center; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .section-actions { flex-wrap: nowrap; align-items: center; gap: 8px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .section-actions .btn { line-height: 1.55; white-space: nowrap; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .section-actions .rf-scan {
     flex: 0 1 280px; width: 280px; min-width: 0; min-height: 47px; padding: 0 14px; font-size: 14px; border-radius: 10px;
 }
 
@@ -20,144 +20,144 @@ body[data-page="tables"] .drawer-body { line-height: 1.55; }
 body[data-page="tables"] .drawer-body .ds-note { margin-bottom: 12px; }
 body[data-page="tables"] .rf-tab-head { margin-bottom: 14px; gap: 8px 12px; }
 body[data-page="tables"] .rf-tab-head > div { display: flex; align-items: center; gap: 8px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-muted { font-size: 13px; color: var(--text-muted); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-muted { font-size: 13px; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round {
     padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round-head { gap: 8px; margin-bottom: 8px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round-head b { font-size: 15px; font-weight: 700; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round-st { gap: 6px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round-line {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round-head { gap: 8px; margin-bottom: 8px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round-head b { font-size: 15px; font-weight: 700; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round-st { gap: 6px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round-line {
     padding: 8px 0 0; margin-top: 8px; border-top: 1px dashed var(--brand-border); font-size: 14px;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-round-line small { font-size: 13px; color: var(--text-muted); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-tab-total {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round-line small { font-size: 13px; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-tab-total {
     margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--cf-line, #E6EAE7); font-size: 14px; font-weight: 600;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-tab-total b { font-size: 28px; font-weight: 800; line-height: 1.1; }
-:is(body[data-page="tables"], body[data-page="pos"]) .drawer-body > .rf-tab-total:first-child { margin-bottom: 16px; padding-top: 0; border-top: 0; }
-:is(body[data-page="tables"], body[data-page="pos"]) .drawer-body > .rf-tab-total:first-child b { font-size: 34px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .drawer-body .sip-field { margin-bottom: 16px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-pay-state { font-size: 14px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-tab-total b { font-size: 28px; font-weight: 800; line-height: 1.1; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .drawer-body > .rf-tab-total:first-child { margin-bottom: 16px; padding-top: 0; border-top: 0; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .drawer-body > .rf-tab-total:first-child b { font-size: 34px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .drawer-body .sip-field { margin-bottom: 16px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pay-state { font-size: 14px; }
 
 /* ── แผงสั่งอาหาร (เฉพาะหน้าพนักงาน) ── */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op { gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-menu,
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cart {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op { gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-menu,
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cart {
     border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; overflow: hidden;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-menu { padding: 0; gap: 0; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-menu { padding: 0; gap: 0; }
 
 /* หมวด = แท็บขีดเส้นใต้เหมือนแท็บของแคชเชียร์ */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cats {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cats {
     gap: 4px; padding: 6px 20px 0; border-bottom: 1px solid var(--cf-line, #E6EAE7); flex-shrink: 0; overflow-y: hidden; scrollbar-width: none;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cat {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cat {
     min-height: 0; padding: 12px 18px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -1px;
     background: none; color: var(--text-muted); font: 700 16px/1.5 var(--font-main); white-space: nowrap;
     transition: color .15s, border-color .15s;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cat:hover { background: none; color: var(--text); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cat.is-on {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cat:hover { background: none; color: var(--text); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cat.is-on {
     background: none; border-color: transparent; border-bottom-color: var(--primary); color: var(--primary-dark);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-search {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-search {
     margin: 14px 18px 0; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px;
     border: 1px solid var(--brand-border); flex-shrink: 0;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-search:focus { outline: none; border-color: var(--primary); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-grid {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-search:focus { outline: none; border-color: var(--primary); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-grid {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 14px 18px 18px;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-item {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-item {
     min-height: 76px; padding: 12px 14px; gap: 4px; border-radius: 12px; border: 1px solid var(--cf-line, #E6EAE7);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-item:hover:not(:disabled) { border-color: #D5DBD7; background: #F7FAF8; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-item-name { font-size: 15px; font-weight: 600; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-item-sub { font-size: 14px; font-weight: 700; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-empty { padding: 28px 16px; font-size: 14px; color: var(--text-muted); grid-column: 1 / -1; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-item:hover:not(:disabled) { border-color: #D5DBD7; background: #F7FAF8; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-item-name { font-size: 15px; font-weight: 600; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-item-sub { font-size: 14px; font-weight: 700; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-empty { padding: 28px 16px; font-size: 14px; color: var(--text-muted); grid-column: 1 / -1; }
 
 /* ตะกร้า: หัวการ์ดแบบ section-header */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cart-head {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cart-head {
     align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--cf-line, #E6EAE7);
     font-size: 16px; font-weight: 700; color: var(--brand-navy, #111);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-cart-head span {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-cart-head span {
     padding: 3px 10px; border-radius: 999px; background: var(--brand-bg); border: 1px solid var(--brand-border);
     font-size: 12px; font-weight: 600; color: var(--text-secondary);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-line { padding: 12px 18px; gap: 8px 12px; border-bottom: 1px solid #EEF1EF; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-line-main b { font-size: 14px; font-weight: 600; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-line-main small { font-size: 13px; color: var(--text-muted); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-line-price { font-size: 15px; font-weight: 700; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-qty button {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-line { padding: 12px 18px; gap: 8px 12px; border-bottom: 1px solid #EEF1EF; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-line-main b { font-size: 14px; font-weight: 600; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-line-main small { font-size: 13px; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-line-price { font-size: 15px; font-weight: 700; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-qty button {
     width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--brand-border); font-size: 18px; font-weight: 600;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-qty button:hover { background: var(--brand-bg); border-color: #D5DBD7; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-qty span { font-size: 15px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-qty.is-big button { width: 44px; height: 44px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-lines > .rf-op-empty { padding: 40px 16px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-extra { padding: 14px 18px; border-top: 1px solid var(--cf-line, #E6EAE7); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-msg {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-qty button:hover { background: var(--brand-bg); border-color: #D5DBD7; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-qty span { font-size: 15px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-qty.is-big button { width: 44px; height: 44px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-lines > .rf-op-empty { padding: 40px 16px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-extra { padding: 14px 18px; border-top: 1px solid var(--cf-line, #E6EAE7); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-msg {
     margin: 10px 18px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1.4;
     background: var(--status-danger-soft, #FDEEEC); color: var(--status-danger-strong, #A8190A); border: 0;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-foot { padding: 14px 18px 16px; gap: 12px; border-top: 1px solid var(--cf-line, #E6EAE7); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-total { align-items: center; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-total span { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-total b { font-size: 28px; font-weight: 800; line-height: 1.1; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-foot { padding: 14px 18px 16px; gap: 12px; border-top: 1px solid var(--cf-line, #E6EAE7); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-total { align-items: center; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-total span { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-total b { font-size: 28px; font-weight: 800; line-height: 1.1; }
 /* ปุ่มส่ง = .btn.btn-primary (47px · 15px/700 · มุม 10px) */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-submit {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-submit {
     min-height: 47px; padding: 11px 22px; border-radius: 10px; font: 700 15px/1.55 var(--font-main);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-submit:disabled { opacity: .5; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-pos-extra { gap: 10px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-submit:disabled { opacity: .5; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pos-extra { gap: 10px; }
 
 /* หน้าต่างตัวเลือก */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-card { border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; overflow: hidden; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-head { padding: 14px 18px; border-bottom: 1px solid var(--cf-line, #E6EAE7); align-items: center; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-head b { font-size: 17px; font-weight: 700; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-head small { font-size: 13px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-card { border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; overflow: hidden; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-head { padding: 14px 18px; border-bottom: 1px solid var(--cf-line, #E6EAE7); align-items: center; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-head b { font-size: 17px; font-weight: 700; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-head small { font-size: 13px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-x {
     min-height: 40px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--brand-border); font: 600 14px/1.4 var(--font-main);
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x:hover { background: var(--brand-bg); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-body { padding: 16px 18px; gap: 18px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-group-name { font-size: 14px; font-weight: 700; margin-bottom: 8px; gap: 8px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-req,
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-width: 1px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-req { color: var(--status-warning-strong, #8A6400); background: var(--status-warning-soft, #FFF8E1); border-color: #F0D78A; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-opts { gap: 8px; padding-top: 6px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-x:hover { background: var(--brand-bg); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-body { padding: 16px 18px; gap: 18px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-group-name { font-size: 14px; font-weight: 700; margin-bottom: 8px; gap: 8px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-req,
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-width: 1px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-req { color: var(--status-warning-strong, #8A6400); background: var(--status-warning-soft, #FFF8E1); border-color: #F0D78A; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-opts { gap: 8px; padding-top: 6px; }
 /* ตัวเลือก = กล่องเลือกแบบ cf-boxsel */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-opt {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-opt {
     position: relative; min-width: 64px; min-height: 44px; padding: 8px 16px; border: 2px solid var(--brand-border); border-radius: 10px;
     font-size: 14px; font-weight: 600; color: var(--text-primary); transition: border-color .12s, background .12s;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-opt:hover { background: #fff; border-color: var(--primary); }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-opt.is-on { background: var(--primary-bg); border-color: var(--primary); color: var(--primary-dark); font-weight: 700; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-opt.is-on::after {
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-opt:hover { background: #fff; border-color: var(--primary); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-opt.is-on { background: var(--primary-bg); border-color: var(--primary); color: var(--primary-dark); font-weight: 700; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-opt.is-on::after {
     content: '✓'; position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%;
     display: grid; place-items: center; background: var(--primary); color: #fff; font-size: 11px; font-weight: 800; border: 2px solid #fff; box-sizing: content-box;
 }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-sheet-foot { padding: 14px 18px; gap: 10px; border-top: 1px solid var(--cf-line, #E6EAE7); }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-sheet-foot { padding: 14px 18px; gap: 10px; border-top: 1px solid var(--cf-line, #E6EAE7); }
 
 /* ── POS: ความสูงของแผงตามหัวหน้าใหม่ (หัว 64 + ห่าง 18) ── */
-body[data-page="pos"] .rf-pos-host { height: calc(100vh - 176px); min-height: 520px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pos-host { height: calc(100vh - 176px); min-height: 520px; }
 
 /* ── มือถือ / แท็บเล็ตแนวตั้ง ── */
 @media (max-width: 900px) {
-    :is(body[data-page="tables"], body[data-page="pos"]) .page-header { align-items: flex-start; }
-    :is(body[data-page="tables"], body[data-page="pos"]) .section-actions { flex-wrap: wrap; width: 100%; }
-    :is(body[data-page="tables"], body[data-page="pos"]) .section-actions .rf-scan { flex: 1 1 100%; width: 100%; order: -1; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .page-header { align-items: flex-start; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .section-actions { flex-wrap: wrap; width: 100%; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .section-actions .rf-scan { flex: 1 1 100%; width: 100%; order: -1; }
     /* หัวหน้าสูงขึ้นเมื่อแถวปุ่มตัดบรรทัด — ปล่อยความสูงตามเนื้อหา แผงเมนูสูงพอใช้งาน */
-    body[data-page="pos"] .rf-pos-host { height: auto; min-height: 0; }
-    body[data-page="pos"] .rf-pos-host .rf-op { height: auto; }
-    body[data-page="pos"] .rf-pos-host .rf-op-menu { min-height: 480px; max-height: 70vh; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pos-host { height: auto; min-height: 0; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pos-host .rf-op { height: auto; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-pos-host .rf-op-menu { min-height: 480px; max-height: 70vh; }
 }
 @media (max-width: 760px) {
-    :is(body[data-page="tables"], body[data-page="pos"]) .rf-op { grid-template-columns: 1fr; gap: 12px; }
-    :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px 14px; }
-    :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-search { margin: 12px 14px 0; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op { grid-template-columns: 1fr; gap: 12px; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px 14px; }
+    :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-search { margin: 12px 14px 0; }
     body[data-page="tables"] .drawer-footer .btn { flex: 1 1 auto; justify-content: center; }
 }
 
@@ -294,10 +294,10 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 .rf-op-item.is-rich .rf-op-item-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* ระยะห่างรอบเมนู: ค้นหา/กริดไม่ชิดขอบกรอบ */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-searchbox, :is(body[data-page="tables"], body[data-page="pos"]) .rf-op-menu > .rf-op-search { margin: 16px 20px 4px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-searchbox .rf-op-search { margin: 0; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-menu .rf-op-grid { padding: 16px 20px 20px; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-searchbox .rf-op-search { padding: 0 40px 0 40px; min-height: 44px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-searchbox, :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-menu > .rf-op-search { margin: 16px 20px 4px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-searchbox .rf-op-search { margin: 0; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-menu .rf-op-grid { padding: 16px 20px 20px; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-searchbox .rf-op-search { padding: 0 40px 0 40px; min-height: 44px; }
 
 /* ══ รูปในการ์ดเมนู: สัดส่วน 4:3 ไม่ตัดจานแปลก ๆ ══ */
 .rf-op-item.is-rich .rf-op-item-pic { height: auto; aspect-ratio: 4 / 3; }
@@ -376,9 +376,9 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 .rf-op-line-ctl .rf-op-del { margin-left: auto; }
 
 /* ปุ่มปิดของหน้าต่างเลือกตัวเลือก (rich): ไอคอนกากบาทแดง วงกลมเล็ก */
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x.is-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; flex: none;
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-x.is-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; flex: none;
     border-radius: 50%; border: 0; background: var(--primary-bg); color: var(--primary); cursor: pointer; transition: background .15s, color .15s; }
-:is(body[data-page="tables"], body[data-page="pos"]) .rf-op-x.is-icon:hover { background: var(--primary); color: #fff; }
+:is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-x.is-icon:hover { background: var(--primary); color: #fff; }
 
 /* ══ หน้าต่างโต๊ะที่เปิดอยู่: บิลซ้าย · QR ของมื้อนี้ขวา (จอแคบ QR ลงไปอยู่ล่าง) ══ */
 body[data-page="tables"] .rf-tab-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
@@ -418,3 +418,17 @@ body[data-page="tables"] .rf-cash-qr svg { width: min(240px, 70vw); height: auto
 /* เลขบิลบนหน้าโต๊ะ — จับคู่โต๊ะกับบิลได้จากผัง */
 body[data-page="tables"] .rf-tile-bill { font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
 @media (max-width: 760px) { body[data-page="tables"] .rf-tile-bill { font-size: 12.5px; } }
+
+/* ── บิลที่ยังไม่มีโต๊ะ (รับออเดอร์ล่วงหน้า) ── */
+body[data-page="tables"] .rf-walkin { margin-bottom: 18px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; padding: 14px 16px; }
+body[data-page="tables"] .rf-walkin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+body[data-page="tables"] .rf-walkin-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
+body[data-page="tables"] .rf-walk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+body[data-page="tables"] .rf-walk-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 14px; text-align: left; cursor: pointer;
+    border: 1px solid var(--cf-line, #E6EAE7); border-radius: 12px; background: #fff; font: inherit; color: inherit; }
+body[data-page="tables"] .rf-walk-card:hover { border-color: var(--primary); background: var(--primary-bg, #fff5f3); }
+body[data-page="tables"] .rf-walk-name { font-size: 17px; font-weight: 800; color: #111; overflow-wrap: anywhere; }
+body[data-page="tables"] .rf-walk-sub { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+body[data-page="tables"] .rf-walk-st { margin-top: 4px; }
+body[data-page="tables"] .rf-walk-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
+

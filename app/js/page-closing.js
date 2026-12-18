@@ -74,7 +74,7 @@ const ClosingPage = {
                         ? `<button class="btn btn-outline btn-sm" ${dis} onclick="ClosingPage.finishOne('${o.id}')">ปิดรายการ</button>`
                         : check;
             return `<tr>
-                <td class="td-name">${e(o.tableLabel ? 'โต๊ะ ' + o.tableLabel + ' · ' : '')}${e(o.orderNo)}</td>
+                <td class="td-name">${e(o.tableLabel ? 'โต๊ะ ' + o.tableLabel + ' · ' : '')}${e(o.orderNo)}${o.customerName ? ' · คุณ ' + e(o.customerName) : ''}</td>
                 <td class="cf-nowrap td-sub">${CFApp.dateTime(o.createdAt)}</td>
                 <td>${CFApp.statusChip(o.status)}</td>
                 <td class="cf-right cf-money">${CFApp.money(o.total)}</td>

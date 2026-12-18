@@ -201,6 +201,7 @@ const { registerTables } = require('./routes/tables');
 registerTables(app, { pool, tx, query, branchId: () => BRANCH_ID, helpers });
 const { registerBill } = require('./routes/rf-bill');
 registerBill(app, { tx, branchId: () => BRANCH_ID, helpers });
+require('./routes/rf-walkin').registerWalkIn(app, { tx, branchId: () => BRANCH_ID, helpers });
 const { registerCharges } = require('./routes/charges');
 const { registerVoice } = require('./routes/voice');
 registerVoice(app, { root: ROOT });

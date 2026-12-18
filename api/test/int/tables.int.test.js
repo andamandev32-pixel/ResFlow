@@ -429,3 +429,79 @@ test('ลูกค้าสั่งผ่าน QR โหมดรอรับ:
         await assert.rejects(rejectRound(c, br, tab.orderId, p1.roundNo, 'x', STAFF), (e) => e.status === 409);   // เข้าครัวแล้วปฏิเสธไม่ได้
     });
 });
+
+test('รับออเดอร์โดยยังไม่มีโต๊ะ: ปิดค่าตั้ง=ปฏิเสธ · เปิดบิล → สั่งหลายรอบเข้าครัว → ผูกโต๊ะทีหลัง → จ่ายเงินสดปิดบิล', async () => {
+    const { openWalkIn, assignTable, setTabInfo } = require('../../src/routes/rf-walkin');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        const cart = [{ productId: 'P-SK1', serveType: 'STD', qty: 1, mods: SUKI('SOUP', 'GLASS', 'MILD') }];
+
+        await assert.rejects(openWalkIn(c, br, { clientUuid: uuid() }, STAFF), (e) => e.status === 409);   // ค่าตั้งยังปิด
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'walkInOrder','BRANCH','true')`, [br]);
+
+        const u = uuid();
+        const w = await openWalkIn(c, br, { clientUuid: u, diningOption: 'DINE_IN', customerName: '  พี่สมชาย  ' }, STAFF);
+        assert.equal((await openWalkIn(c, br, { clientUuid: u, diningOption: 'DINE_IN' }, STAFF)).duplicate, true);   // กดซ้ำ = บิลเดิม
+        const row = async () => (await c.query('SELECT * FROM cf_order WHERE id = $1', [w.orderId])).rows[0];
+        let o = await row();
+        assert.deepEqual([o.service_mode, o.status, o.table_session_id, o.table_label, o.customer_name, o.dining_option],
+            ['OPEN_TABLE', 'OPEN_TAB', null, null, 'พี่สมชาย', 'DINE_IN']);
+
+        // สั่งสองรอบก่อนมีโต๊ะ — เข้าครัวทันที ทั้งที่ยังไม่จ่าย
+        const r1 = await addRound(c, br, w.orderId, { clientUuid: uuid(), cart }, STAFF, 'STAFF');
+        const r2 = await addRound(c, br, w.orderId, { clientUuid: uuid(), cart }, STAFF, 'STAFF');
+        assert.deepEqual([r1.roundNo, r2.roundNo], [1, 2]);
+        const kitchen = (await c.query(`SELECT count(*)::int n FROM order_station_status WHERE order_id = $1 AND status = 'QUEUED'`, [w.orderId])).rows[0].n;
+        assert.ok(kitchen >= 2, 'ทั้งสองรอบต้องเข้าครัว');
+        const total = Number((await row()).total);
+        assert.ok(total > 0);
+
+        // แก้ป้าย/ชื่อ · เปลี่ยนเป็นกลับบ้านแล้วป้ายหาย
+        await setTabInfo(c, br, w.orderId, { tableLabel: '7' }, STAFF);
+        assert.equal((await row()).table_label, '7');
+        await setTabInfo(c, br, w.orderId, { diningOption: 'TAKE_AWAY' }, STAFF);
+        assert.deepEqual([(await row()).dining_option, (await row()).table_label], ['TAKE_AWAY', null]);
+        await setTabInfo(c, br, w.orderId, { diningOption: 'DINE_IN' }, STAFF);
+
+        // ผูกโต๊ะ: โต๊ะไม่ว่างไม่ได้ · ได้แล้วบิลเดิมตามไป · ผูกซ้ำไม่ได้
+        const busyTable = await newTable(c, br, 'W1');
+        await openTable(c, br, busyTable, {}, STAFF);
+        await assert.rejects(assignTable(c, br, w.orderId, { tableId: busyTable }, STAFF), (e) => e.status === 409);
+        const tableId = await newTable(c, br, 'W2');
+        const a = await assignTable(c, br, w.orderId, { tableId }, STAFF);
+        o = await row();
+        assert.deepEqual([o.dining_option, o.table_label, o.table_session_id !== null], ['DINE_IN', a.tableLabel, true]);
+        assert.equal(Number(o.total), total, 'ผูกโต๊ะไม่เปลี่ยนยอด');
+        const sess = (await c.query('SELECT status, qr_token FROM table_session WHERE order_id = $1', [w.orderId])).rows[0];
+        assert.equal(sess.status, 'OPEN');
+        assert.ok(sess.qr_token && sess.qr_token.length >= 12);
+        assert.ok((await visitByToken(c, br, sess.qr_token)).t.order_id === w.orderId, 'ใบ QR ใช้ได้หลังผูกโต๊ะ');
+        await assert.rejects(assignTable(c, br, w.orderId, { tableId: await newTable(c, br, 'W3') }, STAFF), (e) => e.status === 409);
+        await assert.rejects(setTabInfo(c, br, w.orderId, { tableLabel: '9' }, STAFF), (e) => e.status === 409);   // มีโต๊ะแล้วต้องย้ายโต๊ะ
+        await setTabInfo(c, br, w.orderId, { customerName: 'พี่สมศรี' }, STAFF);                                     // แต่แก้ชื่อได้
+        assert.equal((await row()).customer_name, 'พี่สมศรี');
+
+        // เรียกเก็บเงิน → รับเงินสด → ปิดบิลและปิดโต๊ะ
+        await transition(c, br, w.orderId, 'BILL_REQUESTED', {}, STAFF);
+        await transition(c, br, w.orderId, 'WAITING_CASH', {}, STAFF);
+        await transition(c, br, w.orderId, 'PAID', { received: Math.ceil(total / 100) * 100, method: 'CASH' }, STAFF);
+        assert.equal((await row()).status, 'COMPLETED');
+        assert.equal((await c.query('SELECT status FROM table_session WHERE order_id = $1', [w.orderId])).rows[0].status, 'CLOSED');
+        await assert.rejects(addRound(c, br, w.orderId, { clientUuid: uuid(), cart }, STAFF, 'STAFF'), (e) => e.status === 409);
+    });
+});
+
+test('รับออเดอร์โดยยังไม่มีโต๊ะ: กลับบ้านไม่เก็บป้ายโต๊ะ · ยกเลิกบิลที่มีรายการต้องใช้ VOIDED', async () => {
+    const { openWalkIn } = require('../../src/routes/rf-walkin');
+    await inTx(async (c) => {
+        const br = await branchOf(c);
+        await c.query(`INSERT INTO app_setting (branch_id, key, layer, value) VALUES ($1,'walkInOrder','BRANCH','true')`, [br]);
+        const cart = [{ productId: 'P-SK1', serveType: 'STD', qty: 1, mods: SUKI('SOUP', 'GLASS', 'MILD') }];
+        const w = await openWalkIn(c, br, { clientUuid: uuid(), diningOption: 'TAKE_AWAY', tableLabel: '5' }, STAFF);
+        assert.equal((await c.query('SELECT table_label FROM cf_order WHERE id = $1', [w.orderId])).rows[0].table_label, null, 'กลับบ้านไม่เก็บป้ายโต๊ะ');
+        await addRound(c, br, w.orderId, { clientUuid: uuid(), cart }, STAFF, 'STAFF');
+        await assert.rejects(transition(c, br, w.orderId, 'CANCELLED', { reason: 'x' }, STAFF), (e) => e.status === 409);
+        await transition(c, br, w.orderId, 'VOIDED', { reason: 'ลูกค้าไม่มารับ' }, STAFF);
+        assert.equal((await c.query('SELECT status FROM cf_order WHERE id = $1', [w.orderId])).rows[0].status, 'VOIDED');
+    });
+});

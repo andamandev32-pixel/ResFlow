@@ -104,6 +104,7 @@ const CashierPage = {
             bits.push(`<span class="sip-chip ${st.chip}">${CFApp.esc(st.label)}</span>`);
         }
         if (o.tableLabel) bits.push('<span class="sip-chip sip-chip-muted">โต๊ะ ' + CFApp.esc(o.tableLabel) + '</span>');
+        if (o.customerName) bits.push('<span class="sip-chip sip-chip-muted">คุณ ' + CFApp.esc(o.customerName) + '</span>');
         if (o.serviceMode === 'OPEN_TABLE') bits.push('<span class="sip-chip sip-chip-progress">เปิดโต๊ะ</span>');
         if (o.diningOption === 'TAKE_AWAY') bits.push('<span class="sip-chip sip-chip-amber">กลับบ้าน</span>');
         if (this.state.tab === 'search' && o.paymentMethod) bits.push(o.paymentMethod === 'CASH' ? 'จ่ายเงินสด' : 'จ่าย QR');
@@ -203,7 +204,7 @@ const CashierPage = {
     /** หัวหน้าต่าง — บิลเปิดโต๊ะบอกโต๊ะด้วย แคชเชียร์จะได้รู้ว่าเก็บเงินใคร */
     _billName(o) {
         const table = o.tableLabel ? 'โต๊ะ ' + String(o.tableLabel).replace(/^โต๊ะ\s*/, '') : '';
-        return CFApp.esc([table, o.serviceMode === 'OPEN_TABLE' ? 'เปิดโต๊ะ' : '', o.orderNo].filter(Boolean).join(' · '));
+        return CFApp.esc([table, o.customerName ? 'คุณ ' + o.customerName : '', o.serviceMode === 'OPEN_TABLE' ? 'เปิดโต๊ะ' : '', o.orderNo].filter(Boolean).join(' · '));
     },
 
     _itemsHtml(orderId) {

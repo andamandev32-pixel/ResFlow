@@ -1067,5 +1067,5 @@ function registerOrders(app, { pool, tx, query, branchId }) {
 module.exports = { registerOrders, createOrder, transition, setStationReady,
                    queueKitchenSlip, itemsForStation,
                    audit, touch, ApiError, businessDate, settingsOf, branchCode,
-                   priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, ruleData, settlePaid,
+                   priceCart, nextOrderNo, sendToKitchen, closeSession, cleanTableLabel, channelOf, ruleData, settlePaid,
                    reserveStock, restockOrder, requireOpenShift, assertReceiptable };

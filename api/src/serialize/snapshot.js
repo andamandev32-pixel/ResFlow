@@ -168,6 +168,7 @@ function toOrder(r) {
         channel: r.channel || 'KIOSK',
         serviceMode: r.service_mode || 'PAY_FIRST',
         tableLabel: r.table_label || null,
+        customerName: r.customer_name || null,
         tableSessionId: r.table_session_id || null,
         reprintCount: r.reprint_count,
         helpAt: iso(r.help_at), helpReason: r.help_reason || null,

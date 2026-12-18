@@ -8,14 +8,17 @@
  */
 const TablesPage = {
     openId: null,          // โต๊ะที่เปิด drawer อยู่
+    openBill: null,        // orderId ของบิลที่ยังไม่มีโต๊ะ ที่เปิด drawer อยู่ (รับออเดอร์ล่วงหน้า)
     selId: null,           // โต๊ะที่เลือกบนผัง (แถบล่าง)
     guests: 2,             // จำนวนคนของโต๊ะที่เลือก
     opening: false,        // กันกดเปิดโต๊ะซ้ำระหว่างรอเซิร์ฟเวอร์
-    view: 'detail',        // detail | order | cash | edit
+    view: 'detail',        // detail | cash | move | info | assign | pay
     panel: null,
     filter: 'all',         // all | free | busy
     q: '',
-    roundUuid: null,       // ผูกกับ "การกดส่ง" ครั้งนี้ — ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม
+    ordering: null,        // { tableId, orderId } ระหว่างอยู่หน้าสั่งเพิ่ม
+    leaving: false,        // กำลังถอยกลับผัง (รอ popstate)
+    drafts: new Map(),     // orderId → { cart, uuid } · uuid ผูกกับการส่งครั้งนั้น ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม
 
     /* ── โต๊ะกะพริบเมื่อมีความเคลื่อนไหว (เปิดโต๊ะ สั่งเพิ่ม ครัวคืบหน้า ขอเช็คบิล ฯลฯ) ── */
     FLASH_MS: 20000,
@@ -64,6 +67,7 @@ const TablesPage = {
             return;
         }
 
+        this.renderWalkIns();
         const list = this.tables().filter((t) => t.active !== false);
         const open = list.filter((t) => t.session).length;
         this.track(list);
@@ -117,7 +121,7 @@ const TablesPage = {
                 <footer class="rf-floor-bar" id="floorBar">${this.barHtml()}</footer>
             </section>`;
         refreshIcons();
-        if (this.openId && this.view === 'detail') this.refreshDrawer();
+        if ((this.openId || this.openBill) && this.view === 'detail') this.refreshDrawer();
     },
 
     /** "โต๊ะ 3" — ป้ายที่ตั้งว่า "โต๊ะ…" อยู่แล้วไม่เติมซ้ำ */
@@ -240,6 +244,196 @@ const TablesPage = {
     },
 
     /* ══════════════════════════════════════════════════════
+       บิลที่ยังไม่มีโต๊ะ (ค่าตั้ง walkInOrder) — รับออเดอร์ก่อนลูกค้าได้โต๊ะ / กลับบ้าน
+       ══════════════════════════════════════════════════════ */
+    WALK_OPEN: ['OPEN_TAB', 'BILL_REQUESTED', 'WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW', 'PAYMENT_FAILED'],
+    walkIns() {
+        return CFStore.all('orders').filter((o) => o.serviceMode === 'OPEN_TABLE' && !o.tableSessionId && this.WALK_OPEN.includes(o.status))
+            .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    },
+    /** บิลที่ drawer เปิดอยู่ — จากโต๊ะ (ผ่าน session) หรือจากรายการบิลที่ยังไม่มีโต๊ะ */
+    curOrderId() {
+        if (this.openBill) return this.openBill;
+        const t = this.openId ? this.table(this.openId) : null;
+        return t && t.session ? t.session.orderId : null;
+    },
+    /** ชื่อเรียกบิล: "โต๊ะ A1 · คุณสมชาย" · ไม่มีทั้งคู่ใช้เลขท้ายบิล (A001) เป็นคิว */
+    labelOf(o) {
+        const parts = [];
+        if (o.tableLabel) parts.push(String(o.tableLabel).startsWith('โต๊ะ') ? o.tableLabel : 'โต๊ะ ' + o.tableLabel);
+        if (o.customerName) parts.push('คุณ ' + o.customerName);
+        if (!parts.length) parts.push((o.diningOption === 'TAKE_AWAY' ? 'กลับบ้าน ' : 'บิล ') + String(o.orderNo).split('-').pop());
+        return parts.join(' · ');
+    },
+    titleOf() {
+        if (this.openId) { const t = this.table(this.openId); return 'โต๊ะ ' + CFApp.esc(t ? t.label : ''); }
+        const o = this.openBill && CFStore.byId('orders', this.openBill);
+        return CFApp.esc(o ? this.labelOf(o) : 'บิล');
+    },
+    endTxt() { return this.openId ? 'ปิดโต๊ะแล้ว' : 'ปิดบิลแล้ว'; },
+
+    renderWalkIns() {
+        const box = document.getElementById('walkInBox');
+        const btn = document.getElementById('walkInBtn');
+        if (!box) return;
+        const on = CFStore.mode === 'api' && !!(CFStore.settings() || {}).walkInOrder;
+        if (btn) btn.style.display = on ? '' : 'none';
+        const list = this.walkIns();
+        if (!list.length) { box.innerHTML = ''; return; }
+        const e = CFApp.esc;
+        box.innerHTML = `<section class="rf-walkin">
+            <header class="rf-walkin-head"><h2>บิลที่ยังไม่มีโต๊ะ</h2><span class="rf-muted">${list.length} บิล · แตะเพื่อสั่งเพิ่ม ใส่โต๊ะ หรือรับเงิน</span></header>
+            <div class="rf-walk-grid">${list.map((o) => {
+                const mins = Math.max(0, Math.floor((Date.now() - new Date(o.createdAt).getTime()) / 60000));
+                const waiting = (o.rounds || []).filter((r) => Object.values(r.stations || {}).some((v) => v !== 'READY')).length;
+                const away = o.diningOption === 'TAKE_AWAY';
+                return `<button type="button" class="rf-walk-card" onclick="TablesPage.openBillDrawer('${e(o.id)}')">
+                    <span class="rf-walk-name">${e(this.labelOf(o))}</span>
+                    <span class="rf-walk-sub">${away ? 'กลับบ้าน' : 'ทานที่ร้าน · ยังไม่มีโต๊ะ'} · ${e(String(o.orderNo).split('-').pop())}</span>
+                    <span class="rf-walk-sub">฿${CFApp.money(o.total)} · ${mins} นาที${waiting ? ' · รอครัว ' + waiting + ' รอบ' : ''}</span>
+                    ${o.status !== 'OPEN_TAB' ? `<span class="rf-walk-st">${CFApp.statusChip(o.status)}</span>` : ''}
+                </button>`;
+            }).join('')}</div></section>`;
+    },
+
+    /** กด "รับออเดอร์" → เลือกกลับบ้าน/ทานที่ร้าน ใส่ชื่อ/ป้ายหรือไม่ก็ได้ → ไปหน้าสั่งเลย */
+    startWalkIn() {
+        if (!CFStore.openShift()) { showToast('ยังไม่เปิดรอบการขาย — เปิดรอบก่อนรับออเดอร์', 'warning', 4000); return; }
+        this.wk = { dining: 'DINE_IN', uuid: crypto.randomUUID(), busy: false };
+        CFApp.closeDrawers();
+        Drawer.open({
+            title: 'รับออเดอร์',
+            width: '460px',
+            contentHtml: `
+                <div class="ds-note" style="margin-top:0">จดรายการให้ลูกค้าได้ก่อนมีโต๊ะ ครัวเริ่มทำทันที · ได้โต๊ะแล้วค่อยใส่ที่บิล · จ่ายที่แคชเชียร์<br>ลูกค้านั่งโต๊ะแล้ว ให้เปิดโต๊ะจากผังตามปกติ</div>
+                <div class="sip-field"><div class="ds-segbar" role="group" aria-label="รูปแบบการรับ">
+                    <button type="button" class="ds-seg active" id="wkDine" onclick="TablesPage.setWkDining('DINE_IN')">ทานที่ร้าน</button>
+                    <button type="button" class="ds-seg" id="wkAway" onclick="TablesPage.setWkDining('TAKE_AWAY')">กลับบ้าน</button></div></div>
+                <div class="sip-field"><label class="sip-label" for="wkName">ชื่อลูกค้า (ถ้ามี)</label>
+                    <input class="sip-input" id="wkName" maxlength="40" autocomplete="off" placeholder="เช่น พี่สมชาย"
+                           onkeydown="if(event.key==='Enter')TablesPage.submitWalkIn()"></div>
+                <div class="sip-field" id="wkLabelBox"><label class="sip-label" for="wkLabel">เลขโต๊ะ/ป้าย (ถ้ามี)</label>
+                    <input class="sip-input" id="wkLabel" maxlength="12" autocomplete="off" placeholder="เช่น 5"
+                           onkeydown="if(event.key==='Enter')TablesPage.submitWalkIn()"></div>`,
+            footerHtml: `<button class="btn btn-outline" onclick="Drawer.close()">ยกเลิก</button>
+                <button class="btn btn-primary" id="wkGo" onclick="TablesPage.submitWalkIn()"><i data-lucide="arrow-right" class="icon-sm"></i> เลือกเมนู</button>`,
+            onOpen: () => { refreshIcons(); const n = document.getElementById('wkName'); if (n) n.focus(); },
+            onClose: () => { this.wk = null; },
+        });
+    },
+    setWkDining(v) {
+        if (!this.wk) return;
+        this.wk.dining = v;
+        document.getElementById('wkDine').classList.toggle('active', v === 'DINE_IN');
+        document.getElementById('wkAway').classList.toggle('active', v === 'TAKE_AWAY');
+        document.getElementById('wkLabelBox').style.display = v === 'DINE_IN' ? '' : 'none';
+    },
+    async submitWalkIn() {
+        const w = this.wk;
+        if (!w || w.busy) return;
+        w.busy = true;
+        try {
+            const out = await CFStore.cmd('post', '/api/orders/walk-in', {
+                clientUuid: w.uuid, diningOption: w.dining,
+                customerName: document.getElementById('wkName').value.trim(),
+                tableLabel: w.dining === 'DINE_IN' ? document.getElementById('wkLabel').value.trim() : '',
+            });
+            this.openId = null;
+            this.openBill = out.orderId;
+            this.showOrder();
+        } catch (err) { showToast(err.message || 'เริ่มรับออเดอร์ไม่สำเร็จ', 'error', 5000); }
+        w.busy = false;
+    },
+
+    openBillDrawer(orderId) {
+        this.stopSlip();
+        CFApp.closeDrawers();
+        this.openId = null;
+        this.openBill = orderId;
+        this.view = 'detail';
+        this.qr = null;
+        Drawer.open({
+            title: this.titleOf(),
+            width: '720px',
+            contentHtml: this.detailHtml(),
+            footerHtml: this.footerHtml(),
+            onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); },
+            onClose: () => { this.stopSlip(); this.openBill = null; this.openId = null; this.panel = null; this.width = null; },
+        });
+    },
+
+    /** แก้ชื่อลูกค้า (ทุกบิลเปิดโต๊ะ) · กลับบ้าน/ทานที่ร้าน + ป้ายโต๊ะ (เฉพาะบิลที่ยังไม่มีโต๊ะ) */
+    showInfo() {
+        const o = CFStore.byId('orders', this.curOrderId());
+        if (!o) return;
+        const e = CFApp.esc;
+        const seated = !!o.tableSessionId;
+        this.view = 'info';
+        this.infoDine = o.diningOption;
+        Drawer.setContent(`
+            <div class="sip-field"><label class="sip-label" for="iName">ชื่อลูกค้า (ถ้ามี)</label>
+                <input class="sip-input" id="iName" maxlength="40" autocomplete="off" value="${e(o.customerName || '')}" placeholder="เช่น พี่สมชาย"></div>
+            ${seated ? '' : `
+            <div class="sip-field"><div class="ds-segbar" role="group" aria-label="รูปแบบการรับ">
+                <button type="button" class="ds-seg ${o.diningOption !== 'TAKE_AWAY' ? 'active' : ''}" id="iDine" onclick="TablesPage.setInfoDine('DINE_IN')">ทานที่ร้าน</button>
+                <button type="button" class="ds-seg ${o.diningOption === 'TAKE_AWAY' ? 'active' : ''}" id="iAway" onclick="TablesPage.setInfoDine('TAKE_AWAY')">กลับบ้าน</button></div></div>
+            <div class="sip-field" id="iLabelBox" ${o.diningOption === 'TAKE_AWAY' ? 'style="display:none"' : ''}><label class="sip-label" for="iLabel">เลขโต๊ะ/ป้าย (ถ้ามี)</label>
+                <input class="sip-input" id="iLabel" maxlength="12" autocomplete="off" value="${e(o.tableLabel || '')}"></div>`}`);
+        Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>
+            <button class="btn btn-primary" onclick="TablesPage.saveInfo()"><i data-lucide="save" class="icon-sm"></i> บันทึก</button>`);
+        refreshIcons();
+    },
+    setInfoDine(v) {
+        this.infoDine = v;
+        document.getElementById('iDine').classList.toggle('active', v === 'DINE_IN');
+        document.getElementById('iAway').classList.toggle('active', v === 'TAKE_AWAY');
+        document.getElementById('iLabelBox').style.display = v === 'DINE_IN' ? '' : 'none';
+    },
+    async saveInfo() {
+        const orderId = this.curOrderId();
+        const o = CFStore.byId('orders', orderId);
+        if (!o) return;
+        const body = { customerName: document.getElementById('iName').value.trim() };
+        if (!o.tableSessionId) {
+            body.diningOption = this.infoDine;
+            body.tableLabel = this.infoDine === 'DINE_IN' ? document.getElementById('iLabel').value.trim() : '';
+        }
+        try {
+            await CFStore.cmd('patch', '/api/orders/' + encodeURIComponent(orderId) + '/tab-info', body);
+            showToast('บันทึกแล้ว', 'success');
+            this.back();
+        } catch (err) { showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000); }
+    },
+
+    /** ลูกค้าได้โต๊ะแล้ว — ผูกบิลที่สั่งไปแล้วเข้ากับโต๊ะว่าง (รอบที่สั่งไปตามมาทั้งหมด) */
+    showAssign() {
+        const o = CFStore.byId('orders', this.curOrderId());
+        if (!o) return;
+        const free = this.tables().filter((x) => x.active !== false && !x.session);
+        const e = CFApp.esc;
+        this.view = 'assign';
+        Drawer.setContent(free.length
+            ? `<div class="ds-note" style="margin:0">${e(this.labelOf(o))} ได้นั่งโต๊ะไหน — รายการที่สั่งไปแล้วตามไปด้วย ใบ QR ของมื้อนี้จะพิมพ์ตอนนี้</div>
+               <div class="rf-move-grid">${free.map((x) => `<button type="button" class="btn btn-outline"
+                    data-id="${e(x.id)}" onclick="TablesPage.assignTo(this.dataset.id)">
+                    <b>${e(x.label)}</b><small>${e(x.zone || '')}</small></button>`).join('')}</div>`
+            : '<div class="ds-note">ไม่มีโต๊ะว่าง — รอลูกค้าสักครู่ แล้วค่อยใส่โต๊ะ</div>');
+        Drawer.setFooter('<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>');
+        refreshIcons();
+    },
+    async assignTo(tableId) {
+        const orderId = this.curOrderId();
+        if (!orderId || this.assigning) return;
+        this.assigning = true;
+        try {
+            const out = await CFStore.cmd('post', '/api/orders/' + encodeURIComponent(orderId) + '/assign-table', { tableId });
+            showToast(out.printed ? `ใส่โต๊ะ ${out.tableLabel} แล้ว · พิมพ์ใบ QR แล้ว` : `ใส่โต๊ะ ${out.tableLabel} แล้ว`, 'success', 5000);
+            this.open(tableId);
+        } catch (err) { showToast(err.message || 'ใส่โต๊ะไม่สำเร็จ', 'error', 5000); }
+        this.assigning = false;
+    },
+
+    /* ══════════════════════════════════════════════════════
        DRAWER ของโต๊ะ
        ══════════════════════════════════════════════════════ */
     open(id) {
@@ -247,6 +441,7 @@ const TablesPage = {
         CFApp.closeDrawers();
         this.stopFlash(id);
         this.openId = id;
+        this.openBill = null;
         this.view = 'detail';
         this.qr = null;
         const t = this.table(id);
@@ -256,14 +451,15 @@ const TablesPage = {
             contentHtml: this.detailHtml(),
             footerHtml: this.footerHtml(),
             onOpen: () => { refreshIcons(); CFApp.applyRoleGate(); if (t && t.session) this.markSeen(t.session.orderId); },
-            onClose: () => { this.stopSlip(); this.openId = null; this.panel = null; this.width = null; },
+            onClose: () => { this.stopSlip(); this.openId = null; this.openBill = null; this.panel = null; this.width = null; },
         });
     },
 
     refreshDrawer() {
-        if (!this.openId || this.view !== 'detail') return;
-        const cur = this.table(this.openId);
-        if (cur && cur.session) this.markSeen(cur.session.orderId);       // เปิดโต๊ะค้างอยู่แล้วลูกค้าสั่งเพิ่ม = เห็นแล้ว
+        if ((!this.openId && !this.openBill) || this.view !== 'detail') return;
+        const orderId = this.curOrderId();
+        if (this.openId && orderId) this.markSeen(orderId);       // เปิดโต๊ะค้างอยู่แล้วลูกค้าสั่งเพิ่ม = เห็นแล้ว
+        Drawer.setTitle(this.titleOf());
         Drawer.setContent(this.detailHtml());
         Drawer.setFooter(this.footerHtml());
         refreshIcons();
@@ -272,22 +468,36 @@ const TablesPage = {
 
     detailHtml() {
         const e = CFApp.esc;
-        const t = this.table(this.openId);
-        if (!t) return '<div class="ds-note">ไม่พบโต๊ะ</div>';
-        if (!t.session) return '<div class="ds-note">โต๊ะว่าง — ปิดหน้าต่างนี้แล้วกด "เปิดโต๊ะ" ที่แถบล่างของผัง</div>';
-        const o = CFStore.byId('orders', t.session.orderId);
+        const t = this.openId ? this.table(this.openId) : null;
+        if (this.openId && !t) return '<div class="ds-note">ไม่พบโต๊ะ</div>';
+        const orderId = this.curOrderId();
+        if (!orderId) return '<div class="ds-note">โต๊ะว่าง — ปิดหน้าต่างนี้แล้วกด "เปิดโต๊ะ" ที่แถบล่างของผัง</div>';
+        const o = CFStore.byId('orders', orderId);
         if (!o) return '<div class="rf-loading" role="status"><i></i>กำลังโหลดบิล…</div>';
+        // บิลที่ยังไม่มีโต๊ะ จ่าย/ยกเลิกจากเครื่องอื่นไปแล้ว — ไม่โชว์ปุ่มที่กดแล้วจะ 409
+        if (!t && !this.walkIns().some((x) => x.id === orderId)) return '<div class="ds-note">บิลนี้ปิดไปแล้ว — ปิดหน้าต่างนี้ได้เลย</div>';
         const items = CFOrders.items(o.id).filter((i) => i.itemStatus !== 'VOID');
         const rounds = (o.rounds || []);
         const stLabel = (v) => ({ QUEUED: 'รอทำ', PREPARING: 'กำลังทำ', READY: 'เสร็จ' }[v] || v);
-        this.loadQr(t.id, o.id);
+        if (t) this.loadQr(t.id, o.id);
+        const openedAt = t ? t.session.openedAt : o.createdAt;
+        const guests = t && t.session.guests ? ' · ' + t.session.guests + ' คน' : '';
+        const away = o.diningOption === 'TAKE_AWAY';
+        const who = t
+            ? (o.customerName ? `<div class="rf-muted" style="margin-bottom:8px">ลูกค้า: คุณ ${e(o.customerName)}</div>` : '')
+            : `<div class="rf-walk-info">
+                    <span class="sip-chip ${away ? 'sip-chip-amber' : 'sip-chip-muted'}">${away ? 'กลับบ้าน' : 'ทานที่ร้าน'}</span>
+                    ${o.tableLabel ? `<span class="sip-chip sip-chip-muted">ป้าย ${e(o.tableLabel)}</span>` : ''}
+                    ${o.customerName ? `<span class="sip-chip sip-chip-muted">คุณ ${e(o.customerName)}</span>` : ''}
+                    ${away ? '' : '<span class="rf-muted">ยังไม่มีโต๊ะ — ได้โต๊ะแล้วกด "ใส่โต๊ะ"</span>'}</div>`;
 
         return `
             <div class="rf-tab-cols"><div class="rf-tab-main">
             <div class="rf-tab-head">
                 <div>${CFApp.statusChip(o.status)} <span class="rf-muted">บิล ${e(o.orderNo)}</span></div>
-                <div class="rf-muted">เปิด ${CFApp.time(t.session.openedAt)}${t.session.guests ? ' · ' + t.session.guests + ' คน' : ''}</div>
+                <div class="rf-muted">เปิด ${CFApp.time(openedAt)}${guests}</div>
             </div>
+            ${who}
             ${rounds.length ? rounds.filter((r) => r.status !== 'REJECTED').map((r) => {
                 const its = items.filter((i) => (i.roundNo || 1) === r.roundNo);
                 const pend = r.status === 'PENDING';
@@ -309,47 +519,54 @@ const TablesPage = {
                         <button class="btn btn-outline btn-sm" onclick="TablesPage.rejectRound(${r.roundNo})"><i data-lucide="x" class="icon-sm"></i> ปฏิเสธ</button>
                         <button class="btn btn-primary btn-sm" onclick="TablesPage.acceptRound(${r.roundNo})"><i data-lucide="check" class="icon-sm"></i> รับ · ส่งเข้าครัว</button></div>` : ''}
                 </div>`;
-            }).join('') : '<div class="ds-note">ยังไม่มีรายการ — กด "สั่งเพิ่ม" หรือให้ลูกค้าสั่งจากแท็บเล็ต/QR บนโต๊ะ</div>'}
+            }).join('') : `<div class="ds-note">${t ? 'ยังไม่มีรายการ — กด "สั่งเพิ่ม" หรือให้ลูกค้าสั่งจากแท็บเล็ต/QR บนโต๊ะ' : 'ยังไม่มีรายการ — กด "สั่งเพิ่ม"'}</div>`}
             ${RFBill.rows(o)}
             <div class="rf-tab-total"><span>รวมทั้งบิล</span><b>฿${CFApp.money(o.total)}</b></div>
             ${this.billTools(o)}
             </div>
-            <aside class="rf-visit-qr">
+            ${t ? `<aside class="rf-visit-qr">
                 <div id="tQr" data-order="${e(o.id)}">${this.qr.html}</div>
                 <b>สแกนเพื่อสั่งอาหารและดูบิล</b>
                 <span class="rf-muted">โต๊ะ ${e(t.label)} · บิล ${e(o.orderNo)}</span>
-            </aside></div>`;
+            </aside>` : ''}</div>`;
     },
 
     /** รอบที่ลูกค้าสั่งเอง (โหมดรอรับ) */
     async acceptRound(n) {
-        const t = this.table(this.openId);
         try {
-            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(t.session.orderId)}/rounds/${n}/accept`, {});
+            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(this.curOrderId())}/rounds/${n}/accept`, {});
             showToast(`รับรอบ ${n} แล้ว — ส่งเข้าครัวแล้ว`, 'success');
             this.refreshDrawer();
         } catch (err) { showToast(err.message || 'รับรอบนี้ไม่สำเร็จ', 'error', 5000); }
     },
     async rejectRound(n) {
-        const t = this.table(this.openId);
+        const cur = CFStore.byId('orders', this.curOrderId());
         const reason = await RFDialog.reason({
-            title: `ปฏิเสธรอบ ${n}?`, message: 'โต๊ะ ' + (t.label || '') + ' · ลูกค้าจะเห็นเหตุผลบนหน้าสั่งอาหาร',
+            title: `ปฏิเสธรอบ ${n}?`, message: (cur ? this.labelOf(cur) : '') + ' · ลูกค้าจะเห็นเหตุผลบนหน้าสั่งอาหาร',
             chips: ['ของหมด', 'ครัวปิดรับออเดอร์', 'สั่งผิดโต๊ะ', 'ลูกค้ายกเลิก'], confirmText: 'ปฏิเสธรอบนี้',
         });
         if (!reason) return;
         try {
-            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(t.session.orderId)}/rounds/${n}/reject`, { reason });
+            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(this.curOrderId())}/rounds/${n}/reject`, { reason });
             showToast(`ปฏิเสธรอบ ${n} แล้ว`, 'success');
             this.refreshDrawer();
         } catch (err) { showToast(err.message || 'ปฏิเสธไม่สำเร็จ', 'error', 5000); }
     },
 
-    /** ย้ายโต๊ะ / ส่วนลด — อยู่ใต้ยอดรวม ไม่เบียดปุ่มรับเงินที่แถบล่าง */
+    /** ย้ายโต๊ะ (หรือใส่โต๊ะ ถ้ายังไม่มี) / แก้ชื่อ / ส่วนลด — อยู่ใต้ยอดรวม ไม่เบียดปุ่มรับเงินที่แถบล่าง */
     billTools(o) {
         const out = [];
-        if (['OPEN_TAB', 'BILL_REQUESTED', 'WAITING_CASH'].includes(o.status)) {
+        const walk = !o.tableSessionId;
+        if (walk && ['OPEN_TAB', 'BILL_REQUESTED'].includes(o.status)) {
+            out.push(`<button type="button" class="btn btn-outline btn-sm" onclick="TablesPage.showAssign()">
+                <i data-lucide="armchair" class="icon-sm"></i> ใส่โต๊ะ</button>`);
+        } else if (!walk && ['OPEN_TAB', 'BILL_REQUESTED', 'WAITING_CASH'].includes(o.status)) {
             out.push(`<button type="button" class="btn btn-outline btn-sm" onclick="TablesPage.showMove()">
                 <i data-lucide="arrow-right-left" class="icon-sm"></i> ย้ายโต๊ะ</button>`);
+        }
+        if (this.WALK_OPEN.includes(o.status) && (walk || (CFStore.settings() || {}).walkInOrder)) {
+            out.push(`<button type="button" class="btn btn-outline btn-sm" onclick="TablesPage.showInfo()">
+                <i data-lucide="user-round-pen" class="icon-sm"></i> ${walk ? 'แก้ชื่อ · ป้าย' : (o.customerName ? 'แก้ชื่อลูกค้า' : 'ใส่ชื่อลูกค้า')}</button>`);
         }
         if (RFBill.canDiscount(o)) {
             out.push(`<button type="button" class="btn btn-outline btn-sm" onclick="TablesPage.discount()">
@@ -359,8 +576,8 @@ const TablesPage = {
     },
 
     async discount() {
-        const t = this.table(this.openId);
-        if (t && t.session && await RFBill.discount(t.session.orderId)) this.refreshDrawer();
+        const orderId = this.curOrderId();
+        if (orderId && await RFBill.discount(orderId)) this.refreshDrawer();
     },
 
     showMove() {
@@ -395,11 +612,11 @@ const TablesPage = {
     },
 
     footerHtml() {
-        const t = this.table(this.openId);
-        if (!t) return '';
-        if (!t.session) return '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>';
-        const o = CFStore.byId('orders', t.session.orderId);
+        const orderId = this.curOrderId();
+        if (!orderId) return this.openId && this.table(this.openId) ? '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>' : '';
+        const o = CFStore.byId('orders', orderId);
         if (!o) return '';
+        if (!this.openId && !this.walkIns().some((x) => x.id === orderId)) return '<button class="btn btn-outline" onclick="Drawer.close()">ปิด</button>';
         const hasItems = CFOrders.items(o.id).some((i) => i.itemStatus !== 'VOID');
         const B = (cls, fn, icon, label, gate) =>
             `<button class="btn ${cls}" ${gate ? `data-role-gate="${gate}"` : ''} onclick="TablesPage.${fn}">
@@ -408,14 +625,14 @@ const TablesPage = {
         if (o.status === 'OPEN_TAB') {
             out.push(hasItems ? B('btn-outline', "cancel('VOIDED')", 'x', 'ยกเลิกบิล', 'ADMIN MANAGER')
                               : B('btn-outline', "cancel('CANCELLED')", 'x', 'ยกเลิกโต๊ะ'));
-            out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
+            if (this.openId) out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
             if (hasItems) out.push(B('btn-outline', "go('BILL_REQUESTED')", 'receipt', 'เรียกเก็บเงิน'));
             out.push(B('btn-primary', 'showOrder()', 'plus', 'สั่งเพิ่ม'));
         } else if (o.status === 'BILL_REQUESTED' || o.status === 'WAITING_CASH') {
             out.push(o.status === 'BILL_REQUESTED'
                 ? B('btn-outline', "go('OPEN_TAB')", 'rotate-ccw', 'กลับไปสั่งเพิ่ม')
                 : B('btn-outline', "go('BILL_REQUESTED')", 'rotate-ccw', 'ย้อนกลับ'));
-            if (o.status === 'BILL_REQUESTED') out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
+            if (o.status === 'BILL_REQUESTED' && this.openId) out.push(B('btn-outline', 'reprintQr()', 'printer', 'พิมพ์ใบ QR'));
             const pm = (this.pm && this.pm.methods) || {};
             if (pm.beamQr) out.push(B('btn-outline', "payBeam('QR')", 'qr-code', 'QR (Beam)'));
             if (pm.boltCard && RFPay.boltDevices().length) out.push(B('btn-outline', "payBeam('TERMINAL')", 'credit-card', 'บัตร (Bolt)'));
@@ -442,29 +659,29 @@ const TablesPage = {
     },
 
     async go(status) {
-        const t = this.table(this.openId);
-        const ok = await CFOrders.transition(t.session.orderId, status, {});
+        const ok = await CFOrders.transition(this.curOrderId(), status, {});
         if (ok !== false) this.refreshDrawer();
     },
 
     async cancel(status) {
-        const t = this.table(this.openId);
+        const orderId = this.curOrderId();
+        const cur = CFStore.byId('orders', orderId);
         const voided = status === 'VOIDED';
+        const bare = !this.openId;           // บิลที่ยังไม่มีโต๊ะ
         const reason = await RFDialog.reason({
-            title: voided ? 'ยกเลิกบิลนี้?' : 'ยกเลิกโต๊ะนี้?',
-            message: 'โต๊ะ ' + (t.label || '') + (voided ? ' · บิลที่สั่งไปแล้วจะถูกยกเลิก' : ' · โต๊ะจะกลับเป็นว่าง'),
+            title: voided || bare ? 'ยกเลิกบิลนี้?' : 'ยกเลิกโต๊ะนี้?',
+            message: (cur ? this.labelOf(cur) : '') + (voided ? ' · บิลที่สั่งไปแล้วจะถูกยกเลิก' : bare ? '' : ' · โต๊ะจะกลับเป็นว่าง'),
             chips: ['ลูกค้ายกเลิก', 'เปิดโต๊ะผิด', 'คีย์ผิด', 'ลูกค้าไม่มา'],
-            confirmText: voided ? 'ยกเลิกบิล' : 'ยกเลิกโต๊ะ',
+            confirmText: voided || bare ? 'ยกเลิกบิล' : 'ยกเลิกโต๊ะ',
         });
         if (!reason) return;
-        const ok = await CFOrders.transition(t.session.orderId, status, { reason });
-        if (ok !== false) { showToast('ยกเลิกแล้ว — โต๊ะว่าง', 'success'); Drawer.close(); }
+        const ok = await CFOrders.transition(orderId, status, { reason });
+        if (ok !== false) { showToast(bare ? 'ยกเลิกบิลแล้ว' : 'ยกเลิกแล้ว — โต๊ะว่าง', 'success'); Drawer.close(); }
     },
 
     /* ── รับเงินสด ── */
     showCash() {
-        const t = this.table(this.openId);
-        const o = CFStore.byId('orders', t.session.orderId);
+        const o = CFStore.byId('orders', this.curOrderId());
         if (!o || !(o.total > 0)) {
             showToast('บิลนี้ยังไม่มีรายการ — ไม่มียอดให้รับเงิน', 'warning', 4000);
             this.view = 'detail';
@@ -513,7 +730,7 @@ const TablesPage = {
                 <div id="tCashSlip"></div></div>`;
             this.slip = RFSlipScan.mount(host.querySelector('#tCashSlip'), {
                 orderId, ownPayload: qr.payload,
-                onPaid: () => { showToast('ชำระด้วย QR ร้านแล้ว (สลิปผ่าน) — ปิดโต๊ะแล้ว', 'success', 5000); Drawer.close(); },
+                onPaid: () => { showToast('ชำระด้วย QR ร้านแล้ว (สลิปผ่าน) — ' + this.endTxt(), 'success', 5000); Drawer.close(); },
             });
         } catch (err) {
             if (live()) host.innerHTML = `<div class="ds-note">${CFApp.esc(err.message || 'ออก QR ไม่สำเร็จ')}</div>`;
@@ -539,8 +756,7 @@ const TablesPage = {
         document.getElementById('tChange').textContent = '฿' + CFApp.money(Math.max(0, v - total));
     },
     async payCash() {
-        const t = this.table(this.openId);
-        const o = CFStore.byId('orders', t.session.orderId);
+        const o = CFStore.byId('orders', this.curOrderId());
         const recv = Number(document.getElementById('tRecv').value);
         if (!(recv >= o.total)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
         if (!await RFBill.confirmCooking(o)) return;
@@ -548,55 +764,108 @@ const TablesPage = {
         if (!await this.toWaitingCash(o.id)) return;
         const ok = await CFOrders.transition(o.id, 'PAID', { received: recv, method: 'CASH' });
         if (ok === false) return;
-        showToast(`รับเงินแล้ว ทอน ฿${CFApp.money(recv - o.total)} — ปิดโต๊ะแล้ว`, 'success', 5000);
+        showToast(`รับเงินแล้ว ทอน ฿${CFApp.money(recv - o.total)} — ${this.endTxt()}`, 'success', 5000);
         Drawer.close();
     },
 
     back() {
         this.stopSlip();
         if (this.width != null) { document.querySelector('.drawer-panel').style.width = this.width; this.width = null; }
-        this.view = 'detail'; this.panel = null; Drawer.setTitle('โต๊ะ ' + CFApp.esc(this.table(this.openId).label)); this.refreshDrawer();
+        this.view = 'detail'; this.panel = null; Drawer.setTitle(this.titleOf()); this.refreshDrawer();
     },
 
-    /* ── สั่งเพิ่มแทนลูกค้า ── */
+    /* ── สั่งเพิ่มแทนลูกค้า — เต็มหน้าแบบ POS ── */
     showOrder() {
-        const t = this.table(this.openId);
-        this.view = 'order';
-        Drawer.setTitle('สั่งเพิ่ม · โต๊ะ ' + CFApp.esc(t.label));
-        Drawer.setContent('<div id="tOrderHost" class="rf-drawer-order"></div>');
-        Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>`);
-        const panelEl = document.querySelector('.drawer-panel');
-        if (panelEl) panelEl.style.width = 'min(1100px, 100vw)';
+        const orderId = this.curOrderId();
+        const o = orderId && CFStore.byId('orders', orderId);
+        if (!o) return;
+        const tableId = this.openId;            // ว่าง = บิลที่ยังไม่มีโต๊ะ
+        Drawer.close();
+        this.ordering = { tableId, orderId };
+        document.getElementById('tOrderTitle').textContent = 'สั่งเพิ่ม · ' + this.labelOf(o);
+        document.getElementById('tOrderSub').textContent = 'บิล ' + o.orderNo;
+        document.getElementById('tFloorPage').hidden = true;
+        document.getElementById('tOrderPage').hidden = false;
+        history.pushState({ rfOrder: orderId }, '');
+        window.scrollTo(0, 0);
+
+        // แผงผูก listener กับ host — เปิดแต่ละครั้งต้องใช้ element ใหม่
+        const host = document.createElement('div');
+        document.getElementById('tOrderHost').replaceChildren(host);
+        const draft = this.drafts.get(orderId) || { cart: [], uuid: null };
+        this.drafts.set(orderId, draft);
         this.panel = RFOrderPanel.create({
-            host: document.getElementById('tOrderHost'),
+            host,
             data: () => CFStore.db,
             submitLabel: 'ส่งเข้าครัว',
+            rich: true,
             onSubmit: async (cart, total) => {
-                this.roundUuid = this.roundUuid || crypto.randomUUID();
-                const out = await CFStore.cmd('post', '/api/orders/' + encodeURIComponent(t.session.orderId) + '/rounds', {
-                    clientUuid: this.roundUuid, channel: 'STAFF', expectTotal: total,
+                draft.uuid = draft.uuid || crypto.randomUUID();
+                const out = await CFStore.cmd('post', '/api/orders/' + encodeURIComponent(orderId) + '/rounds', {
+                    clientUuid: draft.uuid, channel: 'STAFF', expectTotal: total,
                     cart: cart.map((l) => ({ productId: l.productId, serveType: l.serveType, qty: l.qty,
                         mods: l.mods.map((m) => ({ optionId: m.optionId })) })),
                 });
-                this.roundUuid = null;
+                this.drafts.delete(orderId);
                 showToast(`ส่งรอบ ${out.roundNo} เข้าครัวแล้ว`, 'success');
-                if (panelEl) panelEl.style.width = '';
-                this.back();
+                // กดกลับไปก่อนคำตอบมา — ไม่ดึงพนักงานออกจากหน้าที่ดูอยู่
+                if (this.ordering && this.ordering.orderId === orderId) this.leaveOrder(true);
                 return true;
             },
         });
-        this.panel.render();
+        if (draft.cart.length) this.panel.restore(draft.cart); else this.panel.render();
         refreshIcons();
+    },
+
+    /** ปุ่มกลับบนหน้า — เดินผ่าน history ให้ตรงกับปุ่มย้อนกลับของเครื่อง */
+    leaveOrder(reopen) {
+        if (!this.ordering || this.leaving) return;     // ถอย history ได้ครั้งเดียว ไม่งั้นหลุดออกจากหน้าโต๊ะ
+        this.leaving = true;
+        this.reopen = !!reopen;
+        history.back();
+    },
+
+    /** กลับมาผังโต๊ะ (popstate) — ของในตะกร้าที่ยังไม่ส่งเก็บไว้ตามบิล */
+    closeOrder() {
+        if (!this.ordering) return;
+        const { tableId, orderId } = this.ordering;
+        const draft = this.drafts.get(orderId);
+        if (draft && this.panel) draft.cart = this.panel.cart.slice();
+        this.ordering = null;
+        this.leaving = false;
+        this.panel = null;
+        document.getElementById('tOrderHost').replaceChildren();
+        document.getElementById('tOrderPage').hidden = true;
+        document.getElementById('tFloorPage').hidden = false;
+        this.render();
+        if (this.reopen) { if (tableId) this.open(tableId); else this.openBillDrawer(orderId); }
+        this.reopen = false;
+    },
+
+    /** ระหว่างสั่ง ข้อมูลเปลี่ยนจากเครื่องอื่น: บิลไม่รับรอบแล้ว → กลับผัง · ของหมด → วาดเมนูใหม่ */
+    syncOrder() {
+        if (!this.ordering) return;
+        const o = CFStore.byId('orders', this.ordering.orderId);
+        if (o && o.status !== 'OPEN_TAB') {
+            showToast('บิลนี้เรียกเก็บเงินหรือปิดไปแล้ว — สั่งเพิ่มไม่ได้', 'warning', 5000);
+            this.leaveOrder(true);
+            return;
+        }
+        // ย้ายโต๊ะ/ใส่โต๊ะ/แก้ชื่อจากเครื่องอื่น — บิลเดิมยังสั่งต่อได้ แค่เปลี่ยนชื่อบนหัวหน้า
+        const now = this.tables().find((x) => x.session && x.session.orderId === this.ordering.orderId);
+        this.ordering.tableId = now ? now.id : null;
+        if (o) document.getElementById('tOrderTitle').textContent = 'สั่งเพิ่ม · ' + this.labelOf(o);
+        if (this.panel && !document.querySelector('.rf-op-sheet')) this.panel.render();
     },
 
     /* ── รับเงินผ่าน Beam (QR ให้ลูกค้าสแกนบนจอ / ส่งยอดไปเครื่อง Bolt) ── */
     async payBeam(channel) {
-        const t = this.table(this.openId);
-        if (!await RFBill.confirmCooking(CFStore.byId('orders', t.session.orderId))) return;
+        const orderId = this.curOrderId();
+        if (!await RFBill.confirmCooking(CFStore.byId('orders', orderId))) return;
         this.view = 'pay';
-        await RFPay.run(t.session.orderId, channel, {
+        await RFPay.run(orderId, channel, {
             boltDeviceId: channel === 'TERMINAL' ? (RFPay.boltDevices()[0] || {}).id : null,
-            onDone: (r) => { showToast(`ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : 'QR'}) — ปิดโต๊ะแล้ว`, 'success', 5000); Drawer.close(); },
+            onDone: (r) => { showToast(`ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : 'QR'}) — ${this.endTxt()}`, 'success', 5000); Drawer.close(); },
             onBack: () => this.back(),
         });
     },
@@ -696,7 +965,8 @@ const TablesPage = {
         CFApp.boot({ page: 'tables' });
         this.render();
         if (CFStore.mode === 'api') { this.loadMethods(); setInterval(() => this.loadMethods(), 30000); }
-        CFStore.subscribe(() => this.render());
+        CFStore.subscribe(() => { this.render(); this.syncOrder(); });
+        window.addEventListener('popstate', () => this.closeOrder());
         // หน้าอื่น (POS) ส่งใบที่สแกนมาให้เปิดต่อ
         const v = new URLSearchParams(location.search).get('visit');
         if (v) { history.replaceState(null, '', 'tables.html'); this.scan(v); }

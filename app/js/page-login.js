@@ -7,6 +7,7 @@ const LoginPage = {
         if (next && /^[a-z-]+\.html$/.test(next)) return next;
         if (role === 'KITCHEN') return 'kds.html';
         if (role === 'CASHIER') return 'cashier.html';
+        if (role === 'WAITER') return 'waiter.html';
         return 'dashboard.html';
     },
 

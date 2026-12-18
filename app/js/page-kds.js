@@ -58,14 +58,14 @@ const KdsPage = {
                 .filter((x) => st !== 'ALL' && x !== t.st && t.stations[x] !== 'READY');
             // โต๊ะ: บิลเปิดโต๊ะ "โต๊ะ A1 · รอบ 2" · บิลจ่ายก่อนที่ลูกค้ากรอกเลขไว้ "ส่งที่ 12"
             const where = o.serviceMode === 'OPEN_TABLE'
-                ? `โต๊ะ ${e(o.tableLabel || '—')} · รอบ ${t.roundNo}`
+                ? (o.tableLabel ? `โต๊ะ ${e(o.tableLabel)} · รอบ ${t.roundNo}` : `${e(o.orderNo)} · รอบ ${t.roundNo}`)   // ยังไม่ผูกโต๊ะ: เลขบิลเป็นคิว
                 : (o.tableLabel ? `ส่งที่ ${e(o.tableLabel)}` : '');
 
             const pend = this._pending && this._pending[key];
             const flash = this._flash && this._flash[key];
             const isFlash = flash && flash.until > now;
             const title = o.serviceMode === 'OPEN_TABLE' ? where : e(o.orderNo);
-            const sub = o.serviceMode === 'OPEN_TABLE' ? '' : where;
+            const sub = o.serviceMode === 'OPEN_TABLE' ? (o.customerName ? 'คุณ ' + e(o.customerName) : '') : where;
             return `<div class="cf-kds-card ${pend ? 'is-pending' : ''} ${isFlash ? 'is-flash' : ''}" data-age-target>
                 <div class="cf-kds-top">
                     <div class="cf-kds-no">${title}

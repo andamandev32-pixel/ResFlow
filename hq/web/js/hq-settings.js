@@ -123,7 +123,7 @@
         pay: { branch: PAY_OWN },
         staff: { branch: [] },   // วงเงินของแคชเชียร์เป็นนโยบายร้าน
         print: { branch: ['autoPrintReceipt', 'counterReceiptOnKioskPaid', 'receiptWidth', 'kitchenSlipWidth', 'closingWidth'] },
-        table: { branch: ['qrOrderMode', 'autoPrintVisitQr', 'tableQrViaCloud', 'publicBaseUrl', 'tableTagMode'] },
+        table: { branch: ['qrOrderMode', 'autoPrintVisitQr', 'tableQrViaCloud', 'publicBaseUrl', 'tableTagMode', 'walkInOrder'] },
         kitchen: { branch: ['kdsWarnMin', 'kdsDangerMin'] },
     };
     function shownOn(defs, bid) {

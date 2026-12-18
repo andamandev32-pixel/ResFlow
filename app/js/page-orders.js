@@ -83,6 +83,7 @@ const OrdersPage = {
             const n = o.itemCount != null ? o.itemCount : CFOrders.items(o.id).length;
             const bits = [n + ' รายการ'];
             if (o.serviceMode === 'OPEN_TABLE') bits.push('เปิดโต๊ะ');
+            if (o.customerName) bits.push('คุณ ' + o.customerName);
             if (o.diningOption === 'TAKE_AWAY') bits.push('กลับบ้าน');
             else if (o.diningOption === 'DINE_IN') bits.push('ทานที่ร้าน');
             return `<div class="cf-lc ${o.id === this.state.selectedId ? 'active' : ''}"

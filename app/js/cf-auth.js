@@ -132,8 +132,15 @@
                 location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop()));
                 return false;
             }
+            // พนักงานเสิร์ฟมีหน้าเดียว (รับออเดอร์) — หน้าที่ไม่ระบุสิทธิ์ (ภาพรวม/ประวัติ) ก็ไม่ให้เข้า
+            const page = location.pathname.split('/').pop();
+            const waiter = this.getRole() === 'WAITER';
+            if (waiter && !permKey && page !== 'waiter.html') {
+                location.replace('waiter.html');
+                return false;
+            }
             if (permKey && !this.can(permKey)) {
-                location.replace('dashboard.html?denied=' + encodeURIComponent(permKey));
+                location.replace((waiter ? 'waiter.html' : 'dashboard.html') + '?denied=' + encodeURIComponent(permKey));
                 return false;
             }
             return true;

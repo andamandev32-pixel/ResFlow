@@ -123,7 +123,6 @@
     body[data-page="kds"] .cf-kds-page { min-height: calc(100vh - var(--rf-topbar)); }
     body[data-page="kds"].cf-kitchen-mode { padding-left: 0; padding-top: 0; }   /* โหมดจอครัวซ่อนแถบเมนูทั้งหมด */
     body[data-page="closing"] .cf-cl-side, .cf-rp-nav { top: calc(var(--rf-topbar) + 8px); }
-    .rf-drawer-order { height: calc(100vh - 110px); }
     .rf-pos-host { height: calc(100vh - 154px); }                    /* หักแถบมุมขวาบน (--rf-topbar) ที่ body เว้นไว้ */
     body[data-page="pos"] .rf-pos-host { height: calc(100vh - 140px); }
 }
@@ -155,6 +154,23 @@
     body.rf-sb-collapsed .mc-navbar .mc-nav-left { scrollbar-width: none; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-link { justify-content: center; padding: 9px 0; gap: 0; }
     body.rf-sb-collapsed .mc-navbar .mc-nav-right > .mc-nav-link > span { display: none; }
+}
+/* ── จอแคบ (< 1000px): แถบบนสองแถว — แถวบน โลโก้ + ปุ่มขวา · แถวล่าง เมนูหลักตัดบรรทัดได้
+   เดิมเมนูเลื่อนแนวนอนอยู่ในที่แคบจนมองไม่เห็น และ dropdown "หน้าร้าน" ถูกตัดขอบ ── */
+@media (max-width: 999px) {
+    .mc-navbar { height: auto; flex-wrap: wrap; align-items: center; justify-content: flex-start; column-gap: 4px; padding: 10px 12px 6px; row-gap: 2px; }
+    .mc-navbar .mc-nav-left { display: contents; }
+    .mc-navbar .rf-sb-head { order: 0; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+    .mc-navbar .rf-sb-head .mc-nav-logo { min-width: 0; margin: 0; }
+    .mc-navbar .mc-logo-text { white-space: nowrap; font-size: 16px; }
+    .mc-navbar .mc-logo-sub { display: none; }
+    .mc-navbar .mc-nav-right { order: 1; flex: none; margin-left: auto; }
+    .mc-navbar::before { content: ''; order: 2; flex: 0 0 100%; height: 0; }
+    .mc-navbar .mc-nav-sep { display: none; }
+    .mc-navbar .mc-nav-left > .mc-nav-link,
+    .mc-navbar .mc-nav-left > .mc-nav-dropdown { order: 3; flex: none; }
+    .mc-navbar .mc-nav-left > .mc-nav-link { padding: 6px 10px; }
+    .mc-navbar .mc-dd-menu { max-width: calc(100vw - 24px); }
 }
 @media (max-width: 999px) { .rf-sb-toggle, .rf-fs-toggle { display: none !important; } }
 @media print { body:has(> .mc-navbar) { padding-left: 0; padding-top: 0; } }

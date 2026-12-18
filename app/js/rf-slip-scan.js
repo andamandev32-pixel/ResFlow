@@ -9,6 +9,8 @@
  *       onPaid(r),                    // สลิปผ่าน/บิลจ่ายแล้ว (r = ผลจากเซิร์ฟเวอร์ หรือ { already: true })
  *       onReview(r),                  // ส่งเข้าคิวตรวจ (บิลรอโอนเท่านั้น — บิลรอเงินสดไม่มีทางนี้)
  *       cue(ids),                     // เสียงบอกขั้นตอน (ไม่ใส่ก็ได้)
+ *       autoStart,                    // true = เปิดกล้องทันที ไม่ต้องกดปุ่ม (เร็วเท่าคีออสก์)
+ *       onFail({ why, fails, r }),    // สลิปไม่ผ่านแต่ยังไม่เข้าคิวตรวจ — หน้าเรียกใช้เสนอทางออกต่อได้ (เช่น ยืนยันแทน)
  *   });
  *   scan.stop();                      // ปิดกล้อง — เรียกตอนปิด drawer
  *
@@ -20,7 +22,14 @@
 
     function mount(host, opts) {
         const cue = opts.cue || (() => {});
-        const st = { cam: null, timer: null, snapping: false, host, closeBtn: null, failT: null };
+        const st = { cam: null, timer: null, snapping: false, host, closeBtn: null, failT: null, fails: 0, exp: null };
+        // jsQR โหลดคู่ไปกับการขอสิทธิ์กล้อง (เดิมรอกล้องติดก่อนค่อยโหลด → ช้ากว่าคีออสก์)
+        const loadJsQR = () => root.jsQR ? Promise.resolve() : (st.jsq || (st.jsq = new Promise((ok, fail) => {
+            const el = document.createElement('script');
+            el.src = 'vendor/jsQR.js'; el.onload = ok; el.onerror = () => { st.jsq = null; fail(new Error('jsQR')); };
+            document.head.appendChild(el);
+        })));
+        loadJsQR().catch(() => {});
         // id ไม่ซ้ำต่อชุด — ในหน้าเดียวมีได้ชุดเดียวอยู่แล้ว แต่กันชนกับ element อื่น
         const vid = 'rfSlipV', boxId = 'rfSlipCam', msgId = 'rfSlipMsg', shotId = 'rfSlipShot';
         const art = root.CFKioskArt;
@@ -72,6 +81,7 @@
         const stop = (back) => {
             clearInterval(st.timer);
             clearTimeout(st.failT);
+            st.exp = null;
             removeClose();
             loading(false);
             if (st.cam) { st.cam.getTracks().forEach((t) => t.stop()); st.cam = null; }
@@ -84,8 +94,12 @@
                 return;
             }
             try {
-                st.cam = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+                const [stream] = await Promise.all([
+                    navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }),
+                    loadJsQR().catch(() => {}),
+                ]);
+                st.cam = stream;
             } catch (err) {
                 idle('เปิดกล้องไม่ได้ — อนุญาตการใช้กล้องแล้วลองใหม่');
                 return;
@@ -93,6 +107,7 @@
             // หน้าต่างถูกปิด/เปลี่ยนระหว่างรอสิทธิ์กล้อง → ไม่เปิดค้างไว้
             if (!st.host.isConnected) { stop(); return; }
             const track = st.cam.getVideoTracks()[0];
+            st.exp = tuneCamera(st.cam);
             const rear = track && track.getSettings && track.getSettings().facingMode === 'environment';
             st.host.innerHTML = `<div class="rf-slipcard">
                     <span aria-hidden="true">${art.slipGuide()}</span>
@@ -118,13 +133,7 @@
         async function autoScan() {
             clearInterval(st.timer);
             if (!root.jsQR) {
-                try {
-                    await new Promise((ok, fail) => {
-                        const s = document.createElement('script');
-                        s.src = 'vendor/jsQR.js'; s.onload = ok; s.onerror = fail;
-                        document.head.appendChild(s);
-                    });
-                } catch { camSet('fail', 'โหลดตัวอ่าน QR ไม่ได้ — ปิดกล้องแล้วลองใหม่', 'alert'); return; }
+                try { await loadJsQR(); } catch { camSet('fail', 'โหลดตัวอ่าน QR ไม่ได้ — ปิดกล้องแล้วลองใหม่', 'alert'); return; }
             }
             let tick = 0, armed = true, lastSeen = 0, lastWrong = 0, prevHint = null;
             st.timer = setInterval(() => {
@@ -139,6 +148,8 @@
                 if (box) box.classList.toggle('is-found', !!slip);
                 if (slip) { lastSeen = Date.now(); if (armed) { armed = false; snap(); } return; }
                 if (!armed && Date.now() - lastSeen > 1200) armed = true;
+                // ปรับโฟกัส/แสงตามภาพจริง (จอมือถือสว่างจ้า) — วัดทุก 4 รอบของเฟรมเต็ม
+                if (full && tick % 4 === 1 && st.exp) st.exp.update(frameStats(st.cv));
                 // บอกว่าทำไมยังอ่านไม่ได้ (เฉพาะตอนกำลังเล็ง ไม่ทับเหตุผลที่สลิปไม่ผ่าน)
                 if (!box || box.dataset.state !== 'scan' || Date.now() - lastWrong < 3000) return;
                 if (code && code !== opts.ownPayload) {
@@ -153,7 +164,61 @@
                     }
                     prevHint = kind;
                 }
-            }, 250);
+            }, 200);
+        }
+
+        /** โฟกัสใกล้ + ลดแสงอัตโนมัติเมื่อจอมือถือจ้า (เหมือน tuneCamera ของคีออสก์ · กล้องไม่รองรับก็ข้ามเงียบ ๆ) */
+        function tuneCamera(stream) {
+            const none = { update() {} };
+            const track = stream && stream.getVideoTracks()[0];
+            if (!track || !track.getCapabilities) return none;
+            const caps = track.getCapabilities();
+            const cur = track.getSettings ? track.getSettings() : {};
+            const apply = (c) => track.applyConstraints({ advanced: [c] }).catch(() => {});
+            const focus = caps.focusMode || [];
+            if (focus.includes('continuous')) apply({ focusMode: 'continuous' });
+            else if (focus.includes('manual') && caps.focusDistance) {
+                apply({ focusMode: 'manual',
+                        focusDistance: Math.min(caps.focusDistance.max, Math.max(caps.focusDistance.min, 0.25)) });
+            }
+            let ch = null;
+            const ev = caps.exposureCompensation, et = caps.exposureTime, br = caps.brightness;
+            if (ev && ev.min < 0) {
+                const step = ev.step || 0.5;
+                ch = { start: Math.max(ev.min, -1), floor: Math.max(ev.min, -3),
+                       down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ exposureCompensation: v }) };
+            } else if ((caps.exposureMode || []).includes('manual') && et && cur.exposureTime > 0) {
+                const auto = caps.exposureMode.includes('continuous');
+                const start = cur.exposureTime;
+                ch = { start, floor: Math.max(et.min, start / 8),
+                       down: (v) => v * 0.8, up: (v) => (v * 1.25 >= start ? start : v * 1.25),
+                       set: (v) => apply(v >= start && auto ? { exposureMode: 'continuous' }
+                                                           : { exposureMode: 'manual', exposureTime: v }) };
+            } else if (br && typeof cur.brightness === 'number' && br.max > br.min) {
+                const step = Math.max(br.step || 1, (br.max - br.min) / 16);
+                ch = { start: cur.brightness, floor: Math.max(br.min, cur.brightness - (br.max - br.min) / 2),
+                       down: (v) => v - step, up: (v) => v + step, set: (v) => apply({ brightness: v }) };
+            }
+            if (!ch) return none;
+            let v = ch.start, lastSeen = 0, lastAdj = 0;
+            const go = (next) => {
+                next = Math.min(ch.start, Math.max(ch.floor, next));
+                if (next !== v) { v = next; ch.set(v); }
+            };
+            if (ev && ev.min < 0) ch.set(v);
+            return {
+                update(q) {
+                    const now = Date.now();
+                    if (!q || q.screen < 0.15) {
+                        if (lastSeen && now - lastSeen > 5000) { lastSeen = 0; go(ch.start); }
+                        return;
+                    }
+                    lastSeen = now;
+                    if (now - lastAdj < 1000) return;
+                    if (q.glare > 0.04) { lastAdj = now; go(ch.down(v)); }
+                    else if (q.glare < 0.005 && v < ch.start) { lastAdj = now; go(ch.up(v)); }
+                },
+            };
         }
 
         /** คุณภาพภาพ (สูตรเดียวกับคีออสก์): sharp = ความคม · glare = จุดขาวจ้ากลางภาพ · screen = พื้นสว่างกลางภาพ */
@@ -230,9 +295,12 @@
             clearTimeout(st.failT);
             /** ไม่ผ่าน: ค้างภาพพร้อมเหตุผลไว้ครู่หนึ่ง แล้วกลับมาเล็งต่อ */
             const fail = (why) => {
+                st.fails++;
                 camSet('fail', why, 'alert');
-                st.failT = setTimeout(() => camSet('scan', AIM), 4000);
+                st.failT = setTimeout(() => camSet('scan', AIM), 6000);
+                if (opts.onFail) opts.onFail({ why, fails: st.fails, r: lastR });
             };
+            let lastR = null;
             try {
                 camSet('checking', 'กำลังตรวจสอบการชำระเงิน…', 'timer');
                 loading(true);
@@ -241,6 +309,7 @@
                 if (shot) shot.src = c.toDataURL('image/jpeg', 0.6);
                 const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
                 const r = await root.CFApi.upload('/api/orders/' + encodeURIComponent(opts.orderId) + '/slip', blob, 'slip.jpg');
+                lastR = r;
                 if (r.outcome === 'PAID') {
                     cue(['03_slip_detected_pass', '05_success']);
                     stop();
@@ -276,8 +345,8 @@
             }
         }
 
-        idle();
-        return { stop: () => stop(false) };
+        if (opts.autoStart) start(); else idle();
+        return { stop: () => stop(false), fails: () => st.fails };
     }
 
     root.RFSlipScan = { mount };

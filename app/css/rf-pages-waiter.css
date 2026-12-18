@@ -31,3 +31,111 @@ body[data-page="waiter"] .rf-w-tabs button { flex: 1; justify-content: center; }
 body[data-page="waiter"] .rf-w-tabs { display: flex; }
 body[data-page="waiter"] .rf-tbar { margin-bottom: 12px; }
 @media (max-width: 560px) { body[data-page="waiter"] .rf-tbar .rf-tsearch { flex: 1 1 100%; width: 100%; } }
+
+/* ══════════════ มือถือ: ย่อทุกอย่างให้พอดีจอ (ปุ่มยังใหญ่พอให้กดด้วยนิ้ว ≥ 40px) ══════════════ */
+@media (max-width: 560px) {
+    /* แถบบน: โลโก้ · เมนูหน้าร้าน · กระดิ่ง/บัญชี อยู่แถวเดียว (เมนูเกินแถวก็ขึ้นบรรทัดใหม่เอง) */
+    body[data-page="waiter"] .mc-navbar { padding: 8px 10px 6px; row-gap: 4px; column-gap: 6px; }
+    body[data-page="waiter"] .mc-navbar::before { display: none; }
+    body[data-page="waiter"] .mc-navbar .mc-nav-left > .mc-nav-link,
+    body[data-page="waiter"] .mc-navbar .mc-nav-left > .mc-nav-dropdown { order: 1; }
+    body[data-page="waiter"] .mc-navbar .mc-nav-right { order: 2; margin-left: 0; }
+    body[data-page="waiter"] .mc-navbar .mc-logo-mark { width: 30px; height: 30px; }
+    body[data-page="waiter"] .mc-navbar .mc-nav-dd-btn,
+    body[data-page="waiter"] .mc-navbar .mc-nav-left > .mc-nav-link { padding: 5px 9px; font-size: 13px; min-height: 36px; }
+    body[data-page="waiter"] .mc-navbar .mc-nav-right button,
+    body[data-page="waiter"] .mc-navbar .mc-nav-right .mc-nav-dd-btn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
+
+    body[data-page="waiter"] .page-container { padding: 10px 10px 24px; }
+    body[data-page="waiter"] .rf-w-bar { flex-wrap: nowrap; margin-bottom: 8px; gap: 8px; }
+    body[data-page="waiter"] .rf-w-bar h1 { font-size: 18px; line-height: 1.2; }
+    body[data-page="waiter"] .rf-w-new { flex: none; min-height: 38px; padding: 0 14px; font-size: 14px; }
+    body[data-page="waiter"] .rf-w-sec { margin: 12px 0 6px; font-size: 13px; }
+
+    /* แท็บ + ตัวกรอง + ค้นหา */
+    body[data-page="waiter"] .rf-w-tabs { margin-bottom: 8px; }
+    body[data-page="waiter"] .rf-tfilter { gap: 6px; }
+    body[data-page="waiter"] .rf-tfilter button { height: 36px; padding: 0 12px; gap: 6px; font-size: 14px; }
+    body[data-page="waiter"] .rf-tbar { gap: 8px; margin-bottom: 8px; flex-wrap: nowrap; }
+    body[data-page="waiter"] .rf-tbar .rf-tfilter { flex: none; }
+    body[data-page="waiter"] .rf-tbar .rf-tsearch { flex: 1 1 0; width: auto; min-width: 0; min-height: 36px; margin-left: 0; font-size: 14px; padding: 0 10px; }
+
+    /* ผังโต๊ะ */
+    body[data-page="waiter"] .rf-floor { border-radius: 12px; }
+    body[data-page="waiter"] .rf-floor-head { padding: 10px 12px 4px; gap: 4px 10px; }
+    body[data-page="waiter"] .rf-floor-head h2 { font-size: 15px; }
+    body[data-page="waiter"] .rf-legend { gap: 10px; font-size: 12px; }
+    body[data-page="waiter"] .rf-floor-body { padding: 8px 10px 12px; }
+    body[data-page="waiter"] .rf-floor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+    body[data-page="waiter"] .rf-chairs { height: 5px; gap: 4px; }
+    body[data-page="waiter"] .rf-chairs i { flex-basis: 16px; border-radius: 3px; }
+    body[data-page="waiter"] .rf-tile { gap: 2px; }
+    body[data-page="waiter"] .rf-top { min-height: 64px; padding: 4px 2px; border-radius: 10px; }
+    body[data-page="waiter"] .rf-tile-name { font-size: 17px; }
+    body[data-page="waiter"] .rf-tile-state { font-size: 11.5px; }
+    body[data-page="waiter"] .rf-tile-sub { font-size: 10.5px; }
+    body[data-page="waiter"] .rf-tile-bill { font-size: 11px; }
+    body[data-page="waiter"] .rf-tile-wait { margin-top: 1px; padding: 0 5px; font-size: 10.5px; }
+    body[data-page="waiter"] .rf-floor-bar { position: sticky; bottom: 0; padding: 10px 12px; gap: 8px 10px; }
+    body[data-page="waiter"] .rf-floor-msg { flex: 1 1 auto; font-size: 14px; min-width: 0; }
+    body[data-page="waiter"] .rf-floor-guests { flex: none; gap: 8px; font-size: 14px; justify-content: flex-end; }
+    body[data-page="waiter"] .rf-floor-guests button { width: 40px; height: 40px; border-radius: 10px; font-size: 20px; }
+    body[data-page="waiter"] .rf-floor-guests b { min-width: 26px; font-size: 20px; }
+    body[data-page="waiter"] .rf-floor-bar .btn { flex: 1 1 100%; min-height: 46px; padding: 8px 12px; font-size: 16px; }
+
+    /* การ์ดบิล · หน้าบิล · ฟอร์ม */
+    body[data-page="waiter"] .rf-w-card { min-height: 0; padding: 10px 12px; }
+    body[data-page="waiter"] .rf-w-name { font-size: 15px; }
+    body[data-page="waiter"] .rf-w-sub { font-size: 12px; }
+    body[data-page="waiter"] .rf-w-panel { padding: 12px; border-radius: 12px; }
+    body[data-page="waiter"] .rf-w-panel .sip-field { margin-bottom: 12px; }
+    body[data-page="waiter"] .rf-w-panel .sip-input { min-height: 44px; font-size: 15px; }
+    body[data-page="waiter"] .rf-w-actions .btn { min-height: 44px; font-size: 15px; }
+    body[data-page="waiter"] .rf-tab-total b { font-size: 24px; }
+    body[data-page="waiter"] .rf-round-line { font-size: 14px; }
+}
+
+/* หน้าสั่งอาหารบนมือถือ: การ์ดเมนู 2 คอลัมน์ รูปเตี้ย ไม่กินทั้งจอ */
+@media (max-width: 560px) {
+    body[data-page="waiter"] .rf-op-grid:has(.is-rich), body[data-page="waiter"] .rf-op-menu .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 10px 12px; }
+    body[data-page="waiter"] .rf-op-item.is-rich { border-radius: 12px; }
+    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-pic { aspect-ratio: 16 / 10; }
+    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-name { font-size: 13.5px; line-height: 1.25; }
+    body[data-page="waiter"] .rf-op-item.is-rich .rf-op-item-sub { font-size: 13px; }
+    body[data-page="waiter"] .rf-op-item.is-rich > :not(.rf-op-item-pic) { padding-left: 9px; padding-right: 9px; }
+    body[data-page="waiter"] .rf-op-searchbox { padding: 8px 10px 0; }
+    body[data-page="waiter"] .rf-op-searchbox .rf-op-search { min-height: 40px; font-size: 15px; }
+    body[data-page="waiter"] .rf-op-cat { padding: 8px 12px; font-size: 14px; }
+    body[data-page="waiter"] .rf-op-sheet-head.is-rich { padding: 12px 14px; gap: 10px; }
+    body[data-page="waiter"] .rf-op-sheet-body { padding: 0 14px; }
+    body[data-page="waiter"] #wOrderHost { margin: 0 -2px; }
+}
+
+/* แถบเปิดโต๊ะ/จำนวนคน: ตรึงชิดขอบล่างของจอเสมอ แม้เลื่อนผังไปมา (มือถือ/แท็บเล็ตแคบ) */
+@media (max-width: 760px) {
+    body[data-page="waiter"] .rf-floor { padding-bottom: 150px; }          /* กันรายการท้ายผังถูกแถบบัง */
+    body[data-page="waiter"] .rf-floor-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky, 200);
+        border-radius: 14px 14px 0 0; border-top: 1px solid var(--border-strong, #c4cac7);
+        padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        background: #fff; min-height: 0;
+    }
+}
+@media (max-width: 560px) {
+    body[data-page="waiter"] .rf-tbar .rf-tfilter button { padding: 0 9px; gap: 4px; font-size: 13px; }
+    body[data-page="waiter"] .rf-tbar .rf-tfilter button b { min-width: 0; padding: 1px 6px; font-size: 12px; }
+    body[data-page="waiter"] .rf-tbar .rf-tsearch { min-width: 60px; }
+    body[data-page="waiter"] .rf-tbar .rf-tfilter { gap: 4px; }
+}
+
+/* บิลที่เปิดอยู่: ปุ่มย่อย รอโต๊ะ / ได้โต๊ะแล้ว / กลับบ้าน · การ์ดคิวรอโต๊ะ */
+body[data-page="waiter"] .rf-w-sub-tabs { display: flex; margin-bottom: 6px; }
+body[data-page="waiter"] .rf-w-sub-tabs button { flex: 1; justify-content: center; }
+body[data-page="waiter"] .rf-w-hint { margin: 4px 2px 10px; }
+body[data-page="waiter"] .rf-w-qbadge { background: #F2C23E !important; color: #3D2B00 !important; }
+body[data-page="waiter"] .rf-w-card { cursor: pointer; }
+body[data-page="waiter"] .rf-w-top { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; }
+body[data-page="waiter"] .rf-w-q { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+    background: #F2C23E; color: #3D2B00; font-size: 17px; font-weight: 800; }
+body[data-page="waiter"] .rf-w-card.is-queue { border-color: #F2C23E; }
+body[data-page="waiter"] .rf-w-seat { align-self: stretch; margin-top: 6px; min-height: 40px; justify-content: center; }

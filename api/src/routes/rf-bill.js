@@ -13,7 +13,7 @@ const { publish } = require('./stream');
 const { audit, touch, ApiError, settingsOf } = require('./orders');
 
 const SHARED = path.join(__dirname, '..', '..', '..', 'shared');
-const { CFPerms } = require(path.join(SHARED, 'cf-perms.js'));
+const { CFPerms, CF_PERMS } = require(path.join(SHARED, 'cf-perms.js'));
 
 // แก้ยอดได้เฉพาะตอนยังไม่มีอะไรกำลังเก็บเงินอยู่ — ระหว่างรอโอน/รอตรวจสลิปยอดต้องนิ่ง
 const DISCOUNTABLE = ['OPEN_TAB', 'BILL_REQUESTED', 'ORDER_CONFIRMED', 'WAITING_CASH',
@@ -113,6 +113,88 @@ async function setDiscount(c, branchId, orderId, input, ctx) {
     return { orderId, discount, total };
 }
 
+/** ยกเลิกรายการเดียวที่ยังไม่เสิร์ฟ — เฉพาะบิลเปิดโต๊ะที่ยังไม่เริ่มเก็บเงิน · ต้องมีเหตุผล · ครัวทำเสร็จแล้วผู้จัดการเท่านั้น */
+const VOIDABLE = ['OPEN_TAB', 'BILL_REQUESTED'];
+
+async function voidItem(c, branchId, orderId, itemId, input, ctx) {
+    const reason = String((input || {}).reason || '').trim().slice(0, 120);
+    if (!reason) throw new ApiError(400, 'ต้องระบุเหตุผลที่ยกเลิกรายการ');
+
+    const o = await lockOrder(c, branchId, orderId);
+    if (o.service_mode !== 'OPEN_TABLE') throw new ApiError(409, 'ยกเลิกรายการได้เฉพาะบิลเปิดโต๊ะ');
+    if (!VOIDABLE.includes(o.status)) {
+        throw new ApiError(409, 'บิลนี้เริ่มเก็บเงินแล้ว — ยกเลิกรายการไม่ได้ (ถ้าจะแก้ให้ยกเลิกการเก็บเงินก่อน)');
+    }
+    const charging = (await c.query(
+        `SELECT 1 FROM payment_charge WHERE order_id = $1 AND status = 'PENDING'`, [orderId])).rows.length;
+    if (charging) throw new ApiError(409, 'มีรายการเก็บเงินค้างอยู่ — ยกเลิกรายการนั้นก่อน');
+
+    const it = (await c.query(
+        'SELECT * FROM order_item WHERE id = $1 AND order_id = $2 FOR UPDATE', [itemId, orderId])).rows[0];
+    if (!it) throw new ApiError(404, 'ไม่พบรายการ');
+    if (it.item_status === 'VOID') return { orderId, itemId, already: true, subtotal: Number(o.subtotal), total: Number(o.total) };
+
+    const rd = (await c.query(
+        'SELECT status FROM order_round WHERE order_id = $1 AND round_no = $2 FOR UPDATE',
+        [orderId, it.round_no])).rows[0];
+    if (rd && rd.status === 'PENDING') throw new ApiError(409, 'รอบนี้ยังรอรับ — ให้ปฏิเสธทั้งรอบแทน');
+
+    const st = (await c.query(
+        'SELECT status FROM order_station_status WHERE order_id = $1 AND round_no = $2 AND station = $3',
+        [orderId, it.round_no, it.station])).rows[0];
+    const done = it.item_status === 'READY' || (st && st.status === 'READY');
+    if (done && (CF_PERMS[ctx.user.role] || {}).PAY_OVERRIDE !== true) {
+        throw new ApiError(403, 'ครัวทำรายการนี้เสร็จแล้ว — ให้ผู้จัดการเข้าสู่ระบบแล้วกดยกเลิก');
+    }
+
+    await c.query("UPDATE order_item SET item_status = 'VOID' WHERE id = $1", [itemId]);
+
+    // คืนสต็อกของสินค้าที่นับจำนวน
+    const pr = (await c.query(
+        'SELECT stock_qty FROM product WHERE id = $1 AND branch_id = $2 AND stock_qty IS NOT NULL FOR UPDATE',
+        [it.product_id, branchId])).rows[0];
+    if (pr) {
+        await c.query(
+            `UPDATE product SET sold_out = CASE WHEN stock_qty = 0 THEN false ELSE sold_out END,
+                    stock_qty = stock_qty + $2, updated_at = now() WHERE id = $1`, [it.product_id, it.qty]);
+        await touch(c, branchId, 'products', it.product_id, 'update');
+    }
+
+    const line = round2(Number(it.unit_price) * it.qty);
+    const left = (await c.query(
+        `SELECT count(*)::int AS n,
+                count(*) FILTER (WHERE station = $3)::int AS st
+           FROM order_item WHERE order_id = $1 AND round_no = $2 AND item_status <> 'VOID'`,
+        [orderId, it.round_no, it.station])).rows[0];
+    await c.query(
+        `UPDATE order_round SET subtotal = GREATEST(0, subtotal - $3),
+                status = CASE WHEN $4 = 0 THEN 'REJECTED' ELSE status END,
+                reject_reason = CASE WHEN $4 = 0 THEN $5 ELSE reject_reason END
+          WHERE order_id = $1 AND round_no = $2`,
+        [orderId, it.round_no, line, left.n, 'ยกเลิกรายการ: ' + reason]);
+    // สถานีที่ไม่เหลืองานในรอบนี้ — เอาตั๋วออกจากจอครัว
+    if (left.st === 0) {
+        await c.query('DELETE FROM order_station_status WHERE order_id = $1 AND round_no = $2 AND station = $3',
+            [orderId, it.round_no, it.station]);
+    }
+
+    const subtotal = Math.max(0, round2(Number(o.subtotal) - line));
+    const discount = Math.min(Number(o.discount), subtotal);
+    const total = round2(subtotal - discount);
+    await c.query(
+        `UPDATE cf_order SET subtotal = $2, discount = $3, total = $4, rev = nextval('global_rev') WHERE id = $1`,
+        [orderId, subtotal, discount, total]);
+    // QR ใบเก่าถือยอดเดิม
+    await c.query('UPDATE payment_qr SET cancelled_at = now() WHERE order_id = $1 AND cancelled_at IS NULL', [orderId]);
+    await audit(c, branchId, {
+        eventType: 'ITEM_VOIDED', orderId, actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
+        deviceId: ctx.deviceId, ip: ctx.ip, reason,
+        payload: { itemId, name: it.name_snapshot, qty: it.qty, line, kitchenDone: !!done, subtotal, total },
+    });
+    await touch(c, branchId, 'orders', orderId, 'update');
+    return { orderId, itemId, line, subtotal, discount, total };
+}
+
 function registerBill(app, deps) {
     const { tx, branchId } = deps;
     const { context, requirePerm, handle } = deps.helpers;
@@ -133,6 +215,14 @@ function registerBill(app, deps) {
         publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
         return out;
     }));
+
+    app.post('/api/orders/:id/items/:itemId/void', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        const out = await tx((c) => voidItem(c, branchId(), req.params.id, req.params.itemId, req.body || {}, ctx));
+        publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
+        return out;
+    }));
 }
 
-module.exports = { registerBill, moveTable, setDiscount };
+module.exports = { registerBill, moveTable, setDiscount, voidItem };

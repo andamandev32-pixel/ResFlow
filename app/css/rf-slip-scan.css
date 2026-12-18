@@ -19,7 +19,7 @@
 .rf-cam img { display: none; }
 .rf-cam[data-state="checking"] img, .rf-cam[data-state="fail"] img { display: block; }
 .rf-cam[data-state="checking"] img { filter: brightness(.55); }
-.rf-cam[data-state="fail"] img { filter: brightness(.4) saturate(.5); }
+.rf-cam[data-state="fail"] img { filter: brightness(.7) saturate(.6); }
 
 .rf-cam-aim { position: absolute; inset: 12% 24%; pointer-events: none; }
 .rf-cam-aim i { position: absolute; width: 18%; height: 18%; border: 4px solid rgba(255, 255, 255, .85); }

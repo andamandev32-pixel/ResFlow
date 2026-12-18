@@ -14,6 +14,7 @@ const WaiterPage = {
     panel: null,
     drafts: new Map(),     // orderId → { cart, uuid } · เก็บตะกร้าที่ยังไม่ส่ง uuid ผูกกับการส่งครั้งนั้น (ส่งซ้ำตอนเน็ตสะดุดได้รอบเดิม)
     nw: null,              // ฟอร์มบิลใหม่ { dining, uuid, busy }
+    sub: null,             // กลุ่มบิลที่เปิดดูอยู่: queue | seated | away (ว่าง = เลือกให้เอง)
     tab: 'floor',          // หน้าแรก: floor (ผังโต๊ะ) | bills (บิลที่เปิดอยู่)
     selId: null,           // โต๊ะที่เลือกบนผัง
     guests: 2,
@@ -88,20 +89,28 @@ const WaiterPage = {
     /* ══════════════════════════════════════════════════════
        รายการบิล
        ══════════════════════════════════════════════════════ */
-    card(o) {
+    /** การ์ดบิล · queue = ลำดับคิวรอโต๊ะ (1,2,3…) ตามเวลาที่เปิดบิล */
+    card(o, queue) {
         const e = CFApp.esc;
         const mins = Math.max(0, Math.floor((Date.now() - new Date(o.createdAt).getTime()) / 60000));
         const waiting = (o.rounds || []).filter((r) => r.status !== 'REJECTED' && r.status !== 'PENDING'
             && Object.values(r.stations || {}).some((v) => v !== 'READY')).length;
         const away = o.diningOption === 'TAKE_AWAY';
         const seated = !!o.tableSessionId;
-        const kind = away ? 'กลับบ้าน' : (seated ? 'ทานที่ร้าน' : 'ทานที่ร้าน · ยังไม่มีโต๊ะ');
-        return `<button type="button" class="rf-w-card ${o.status === 'OPEN_TAB' ? '' : 'is-wait'}" data-id="${e(o.id)}" onclick="WaiterPage.go('bill', this.dataset.id)">
-            <span class="rf-w-name">${e(this.labelOf(o))}</span>
+        const kind = away ? 'กลับบ้าน' : (seated ? 'ทานที่ร้าน' : 'ทานที่ร้าน · รอโต๊ะ');
+        const open = o.status === 'OPEN_TAB';
+        return `<div class="rf-w-card ${open ? '' : 'is-wait'} ${queue ? 'is-queue' : ''}" role="button" tabindex="0" data-id="${e(o.id)}"
+                onclick="WaiterPage.go('bill', this.dataset.id)" onkeydown="if(event.key==='Enter')this.click()">
+            <span class="rf-w-top">
+                ${queue ? `<span class="rf-w-q" aria-label="คิวที่ ${queue}">${queue}</span>` : ''}
+                <span class="rf-w-name">${e(this.labelOf(o))}</span>
+            </span>
             <span class="rf-w-sub">${kind} · ${e(String(o.orderNo).split('-').pop())}</span>
-            <span class="rf-w-sub">฿${CFApp.money(o.total)} · ${mins} นาที${waiting ? ' · รอครัว ' + waiting + ' รอบ' : ''}</span>
-            ${o.status !== 'OPEN_TAB' ? `<span>${CFApp.statusChip(o.status)}</span>` : ''}
-        </button>`;
+            <span class="rf-w-sub">฿${CFApp.money(o.total)} · ${queue ? 'รอมา <b>' + mins + ' นาที</b>' : mins + ' นาที'}${waiting ? ' · รอครัว ' + waiting + ' รอบ' : ''}</span>
+            ${open ? '' : `<span>${CFApp.statusChip(o.status)}</span>`}
+            ${queue && open ? `<button type="button" class="btn btn-primary btn-sm rf-w-seat" data-id="${e(o.id)}"
+                onclick="event.stopPropagation();WaiterPage.go('assign', this.dataset.id)"><i data-lucide="layout-grid" class="icon-sm"></i> ใส่โต๊ะ</button>` : ''}
+        </div>`;
     },
     tables() { return ((CFStore.db && CFStore.db.diningTables) || []).filter((t) => t.active !== false); },
     table(id) { return this.tables().find((t) => t.id === id) || null; },
@@ -118,14 +127,15 @@ const WaiterPage = {
     renderList() {
         const on = this.canNew();
         const nBills = this.bills().length;
+        const nQueue = this.billGroups().queue.length;
         this.set(`
             <div class="rf-w-bar">
                 <h1>รับออเดอร์</h1>
-                ${on ? `<button type="button" class="btn btn-primary rf-w-new" onclick="WaiterPage.startNew()"><i data-lucide="plus" class="icon-sm"></i> บิลใหม่ (ยังไม่มีโต๊ะ)</button>` : ''}
+                ${on ? `<button type="button" class="btn btn-primary rf-w-new" onclick="WaiterPage.startNew()"><i data-lucide="plus" class="icon-sm"></i> บิลใหม่</button>` : ''}
             </div>
             <div class="rf-tfilter rf-w-tabs" role="tablist">
                 <button type="button" role="tab" data-t="floor" class="${this.tab === 'floor' ? 'on' : ''}" onclick="WaiterPage.setTab('floor')">ผังโต๊ะ</button>
-                <button type="button" role="tab" data-t="bills" class="${this.tab === 'bills' ? 'on' : ''}" onclick="WaiterPage.setTab('bills')">บิลที่เปิดอยู่ <b>${nBills}</b></button>
+                <button type="button" role="tab" data-t="bills" class="${this.tab === 'bills' ? 'on' : ''}" onclick="WaiterPage.setTab('bills')">บิล <b>${nBills}</b>${nQueue ? ` <b class="rf-w-qbadge">รอโต๊ะ ${nQueue}</b>` : ''}</button>
             </div>
             <div id="wTabBody"></div>`);
         this.renderTab();
@@ -261,25 +271,36 @@ const WaiterPage = {
         this.renderFloor();
     },
 
+    /** แยกบิลเป็น 3 กลุ่ม: รอโต๊ะ (เรียงตามคิว) · ได้โต๊ะแล้ว · กลับบ้าน — บิลที่เรียกเก็บแล้วไปท้ายกลุ่ม */
+    billGroups() {
+        const byTime = (a, b) => ((a.status === 'OPEN_TAB' ? 0 : 1) - (b.status === 'OPEN_TAB' ? 0 : 1)) || (new Date(a.createdAt) - new Date(b.createdAt));
+        const all = this.bills();
+        return {
+            queue: all.filter((o) => !o.tableSessionId && o.diningOption !== 'TAKE_AWAY').sort(byTime),
+            seated: all.filter((o) => !!o.tableSessionId).sort(byTime),
+            away: all.filter((o) => !o.tableSessionId && o.diningOption === 'TAKE_AWAY').sort(byTime),
+        };
+    },
+    setSub(k) { this.sub = k; this.renderBills(); },
     renderBills() {
         const host = document.getElementById('wTabBody');
         if (!host) return;
-        const all = this.bills();
-        const open = all.filter((o) => o.status === 'OPEN_TAB');
-        const noTable = open.filter((o) => !o.tableSessionId);
-        const seated = open.filter((o) => o.tableSessionId);
-        const wait = all.filter((o) => o.status !== 'OPEN_TAB');
-        const sec = (title, list) => list.length
-            ? `<div class="rf-w-sec">${title} · ${list.length}</div><div class="rf-w-grid">${list.map((o) => this.card(o)).join('')}</div>` : '';
+        const g = this.billGroups();
+        if (!this.sub) this.sub = g.queue.length || !g.seated.length ? 'queue' : 'seated';
+        const sub = this.sub;
+        const list = g[sub];
         const on = this.canNew();
+        const btn = (k, l) => `<button type="button" class="${sub === k ? 'on' : ''}" onclick="WaiterPage.setSub('${k}')">${l} <b>${g[k].length}</b></button>`;
+        const hint = { queue: 'ลูกค้าที่ยังรอโต๊ะ เรียงตามลำดับที่มาก่อน — ได้โต๊ะแล้วกด "ใส่โต๊ะ"',
+                       seated: 'บิลของโต๊ะที่ลูกค้านั่งแล้ว', away: 'บิลกลับบ้าน — จ่ายเงินที่แคชเชียร์' }[sub];
         host.innerHTML = `
             ${on ? '' : `<div class="ds-note">${CFStore.mode === 'api'
                 ? 'ร้านนี้ยังไม่เปิดใช้ "รับออเดอร์โดยยังไม่มีโต๊ะ" (ปุ่มบิลใหม่) — ให้ผู้จัดการเปิดที่ ตั้งค่า › โต๊ะและใบ QR · เปิดโต๊ะจากผังและสั่งเพิ่มได้ตามปกติ'
                 : 'หน้านี้ใช้ได้เฉพาะเมื่อต่อเซิร์ฟเวอร์สาขา'}</div>`}
-            ${sec('ยังไม่มีโต๊ะ', noTable)}
-            ${sec('มีโต๊ะแล้ว', seated)}
-            ${sec('เรียกเก็บเงินแล้ว · รอจ่ายที่แคชเชียร์', wait)}
-            ${all.length ? '' : '<div class="rf-w-empty">ยังไม่มีบิลที่เปิดอยู่</div>'}`;
+            <div class="rf-tfilter rf-w-sub-tabs" role="tablist">${btn('queue', 'รอโต๊ะ')}${btn('seated', 'ได้โต๊ะแล้ว')}${btn('away', 'กลับบ้าน')}</div>
+            <div class="rf-muted rf-w-hint">${hint}</div>
+            ${list.length ? `<div class="rf-w-grid">${list.map((o, i) => this.card(o, sub === 'queue' ? i + 1 : 0)).join('')}</div>`
+                : `<div class="rf-w-empty">${{ queue: 'ไม่มีลูกค้ารอโต๊ะ', seated: 'ยังไม่มีบิลที่ได้โต๊ะ', away: 'ไม่มีบิลกลับบ้าน' }[sub]}</div>`}`;
         if (window.refreshIcons) refreshIcons();
     },
 
@@ -513,8 +534,11 @@ const WaiterPage = {
         const o = this.bill(this.id);
         if (this.view === 'list') {
             this.renderTab();                                   // ไม่วาดทั้งหน้าใหม่ — ช่องค้นหาไม่เสียโฟกัส
-            const b = document.querySelector('.rf-w-tabs [data-t=bills] b');
-            if (b) b.textContent = this.bills().length;
+            const bt = document.querySelector('.rf-w-tabs [data-t=bills]');
+            if (bt) {
+                const q = this.billGroups().queue.length;
+                bt.innerHTML = 'บิล <b>' + this.bills().length + '</b>' + (q ? ' <b class="rf-w-qbadge">รอโต๊ะ ' + q + '</b>' : '');
+            }
             return;
         }
         if (this.view === 'bill' || this.view === 'assign') { this.render(); return; }

@@ -798,7 +798,7 @@ async function setStationReady(c, branchId, orderId, station, ctx, roundNo) {
     if (!upd.rows.length) throw new ApiError(409, 'สถานีนี้กดพร้อมไปแล้ว');
 
     await c.query(
-        "UPDATE order_item SET item_status = 'READY' WHERE order_id = $1 AND station = $2 AND round_no = $3",
+        "UPDATE order_item SET item_status = 'READY' WHERE order_id = $1 AND station = $2 AND round_no = $3 AND item_status <> 'VOID'",
         [orderId, station, rn]);
 
     // ★ ออเดอร์เป็น READY ต่อเมื่อ "ทุกสถานี" พร้อม — เช็คในทรานแซกชันเดียวกับที่เขียน

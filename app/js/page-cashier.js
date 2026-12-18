@@ -299,7 +299,7 @@ const CashierPage = {
                 <div class="ds-note" style="margin:8px 0">ยอด ${CFApp.baht(qr.amount)} · โอนแล้วสแกนสลิปด้านล่าง ระบบจะปิดบิลเป็นชำระด้วย QR ร้าน</div>
                 <div id="cashSlip"></div></div>`;
             this._cashSlip = RFSlipScan.mount(cur.querySelector('#cashSlip'), {
-                orderId, ownPayload: qr.payload,
+                orderId, ownPayload: qr.payload, autoStart: true,
                 onPaid: () => {
                     Drawer.close();
                     showToast('ชำระด้วย QR ร้านแล้ว' + (o ? ' — ' + o.orderNo : '') + ' (สลิปผ่าน) ส่งเข้าครัวแล้ว', 'success', 5000);
@@ -450,7 +450,7 @@ const CashierPage = {
         const host = document.getElementById('rvScan');
         if (!host || typeof RFSlipScan === 'undefined') return;
         this._rvScan = RFSlipScan.mount(host, {
-            orderId,
+            orderId, autoStart: true,
             onPaid: () => {
                 Drawer.close();
                 const o = CFStore.byId('orders', orderId);

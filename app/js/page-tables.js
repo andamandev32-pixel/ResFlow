@@ -479,6 +479,10 @@ const TablesPage = {
         const items = CFOrders.items(o.id).filter((i) => i.itemStatus !== 'VOID');
         const rounds = (o.rounds || []);
         const stLabel = (v) => ({ QUEUED: 'รอทำ', PREPARING: 'กำลังทำ', READY: 'เสร็จ' }[v] || v);
+        // ยกเลิกรายการเดียว: บิลเปิดโต๊ะที่ยังไม่เริ่มเก็บเงิน · ครัวทำเสร็จแล้วต้องเป็นผู้จัดการ
+        const canVoid = o.serviceMode === 'OPEN_TABLE' && ['OPEN_TAB', 'BILL_REQUESTED'].includes(o.status)
+            && CFAuth.can('PAY_RECEIVE');
+        const isMgr = CFAuth.permission('PAY_OVERRIDE') === true;
         if (t) this.loadQr(t.id, o.id);
         const openedAt = t ? t.session.openedAt : o.createdAt;
         const guests = t && t.session.guests ? ' · ' + t.session.guests + ' คน' : '';
@@ -510,10 +514,16 @@ const TablesPage = {
                             `<span class="sip-chip ${r.stations[s] === 'READY' ? 'sip-chip-success' : 'sip-chip-progress'}">
                                 ${e(CFApp.stationLabel(s))}: ${stLabel(r.stations[s])}</span>`).join('')}</span>
                     </div>
-                    ${its.map((i) => `<div class="rf-round-line">
+                    ${its.map((i) => {
+                        const done = i.itemStatus === 'READY' || (r.stations || {})[i.station] === 'READY';
+                        const btn = canVoid && !pend && (!done || isMgr)
+                            ? `<button type="button" class="btn btn-ghost btn-sm rf-void-btn" title="ยกเลิกรายการนี้" aria-label="ยกเลิกรายการนี้"
+                                onclick="TablesPage.voidItem('${e(i.id)}', ${done})"><i data-lucide="x" class="icon-sm"></i></button>` : '';
+                        return `<div class="rf-round-line">
                         <span>${i.qty} × ${e(i.nameSnapshot)}
                             ${(i.mods || []).length ? `<small>${e(i.mods.map((m) => m.shortLabel || m.label).join(' · '))}</small>` : ''}</span>
-                        <span>฿${CFApp.money(i.unitPrice * i.qty)}</span></div>`).join('')}
+                        <span class="rf-line-end">฿${CFApp.money(i.unitPrice * i.qty)}${btn}</span></div>`;
+                    }).join('')}
                     ${pend ? `<div class="rf-round-act">
                         <span class="rf-muted">ลูกค้าสั่งเอง · ยังไม่เข้าครัว · ยังไม่รวมยอดบิล</span>
                         <button class="btn btn-outline btn-sm" onclick="TablesPage.rejectRound(${r.roundNo})"><i data-lucide="x" class="icon-sm"></i> ปฏิเสธ</button>
@@ -551,6 +561,25 @@ const TablesPage = {
             showToast(`ปฏิเสธรอบ ${n} แล้ว`, 'success');
             this.refreshDrawer();
         } catch (err) { showToast(err.message || 'ปฏิเสธไม่สำเร็จ', 'error', 5000); }
+    },
+
+    /** ยกเลิกรายการเดียวที่ยังไม่เสิร์ฟ — ต้องมีเหตุผล · ครัวทำเสร็จแล้วเตือนก่อน */
+    async voidItem(itemId, kitchenDone) {
+        const orderId = this.curOrderId();
+        const it = CFOrders.items(orderId).find((x) => x.id === itemId);
+        if (!it) return;
+        const reason = await RFDialog.reason({
+            title: `ยกเลิก ${it.qty} × ${it.nameSnapshot}?`,
+            message: (kitchenDone ? 'ครัวทำรายการนี้เสร็จแล้ว — ยกเลิกแล้วของจะเสียเปล่า · ' : '')
+                + 'ยอดบิลจะลดลง ฿' + CFApp.money(it.unitPrice * it.qty) + ' และแจ้งครัว/คืนสต็อกให้',
+            chips: ['ลูกค้าเปลี่ยนใจ', 'สั่งผิด', 'ของหมด', 'รอนานเกินไป'], confirmText: 'ยกเลิกรายการนี้',
+        });
+        if (!reason) return;
+        try {
+            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/void`, { reason });
+            showToast('ยกเลิกรายการแล้ว', 'success');
+            this.refreshDrawer();
+        } catch (err) { showToast(err.message || 'ยกเลิกรายการไม่สำเร็จ', 'error', 5000); }
     },
 
     /** ย้ายโต๊ะ (หรือใส่โต๊ะ ถ้ายังไม่มี) / แก้ชื่อ / ส่วนลด — อยู่ใต้ยอดรวม ไม่เบียดปุ่มรับเงินที่แถบล่าง */
@@ -679,8 +708,8 @@ const TablesPage = {
         if (ok !== false) { showToast(bare ? 'ยกเลิกบิลแล้ว' : 'ยกเลิกแล้ว — โต๊ะว่าง', 'success'); Drawer.close(); }
     },
 
-    /* ── รับเงินสด ── */
-    showCash() {
+    /* ── รับเงิน: เงินสด / โอน-สแกนสลิป ── */
+    showCash(tab) {
         const o = CFStore.byId('orders', this.curOrderId());
         if (!o || !(o.total > 0)) {
             showToast('บิลนี้ยังไม่มีรายการ — ไม่มียอดให้รับเงิน', 'warning', 4000);
@@ -690,52 +719,124 @@ const TablesPage = {
         }
         this.view = 'cash';
         this.stopSlip();
-        this.widen('900px');
+        this.widen('720px');
+        this.payTab = null;
+        this.slipFails = 0;
         Drawer.setContent(`
           ${RFBill.cookingBanner(o)}
-          <div class="rf-cash-cols">
-           <div>
-            <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(o.total)}</b></div>
+          <div class="rf-tab-total" style="margin-top:0"><span>ยอดที่ต้องชำระ</span><b>฿${CFApp.money(o.total)}</b></div>
+          <div class="rf-pay-seg" role="tablist" aria-label="วิธีรับเงิน">
+            <button type="button" role="tab" data-tab="cash" onclick="TablesPage.setPayTab('cash')"><i data-lucide="banknote" class="icon-sm"></i> เงินสด</button>
+            <button type="button" role="tab" data-tab="xfer" onclick="TablesPage.setPayTab('xfer')"><i data-lucide="scan-line" class="icon-sm"></i> โอน / สแกนสลิป</button>
+          </div>
+          <div id="tPayCash">
             <div class="sip-field">
                 <label class="sip-label" for="tRecv">รับเงินมา (บาท)</label>
                 <input class="sip-input" id="tRecv" type="number" min="${o.total}" step="1" value="${Math.ceil(o.total / 100) * 100}"
                        oninput="TablesPage.updateChange(${o.total})">
             </div>
             <div class="rf-tab-total"><span>เงินทอน</span><b id="tChange">฿${CFApp.money(Math.ceil(o.total / 100) * 100 - o.total)}</b></div>
-           </div>
-           <div class="rf-cash-qr-col">
-            <div class="sip-label">หรือให้ลูกค้าโอนผ่าน QR ร้าน</div>
+          </div>
+          <div id="tPayXfer" hidden>
+            <div class="sip-label">ให้ลูกค้าโอนผ่าน QR ร้าน แล้วยกสลิปให้กล้องอ่าน</div>
             <div id="tCashQr"><div class="ds-note">กำลังออก QR…</div></div>
-           </div>
           </div>`);
-        Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>
-            <button class="btn btn-primary" onclick="TablesPage.payCash()"><i data-lucide="check" class="icon-sm"></i> รับเงินและปิดบิล</button>`);
         refreshIcons();
-        this.loadCashQr(o.id);
+        this.setPayTab(tab || 'cash');
     },
-    /** QR ร้าน + สแกนสลิป (แบบเดียวกับหน้ารับเงิน) — ผ่านครบกฎเซิร์ฟเวอร์ปิดบิลเอง · ไม่ผ่านบิลยังรอเงินสด */
+    /** สลับแท็บรับเงิน — แท็บโอนเปิดกล้องทันที · กลับไปแท็บเงินสดปิดกล้อง */
+    setPayTab(tab) {
+        if (this.view !== 'cash' || this.payTab === tab) return;
+        this.payTab = tab;
+        const o = CFStore.byId('orders', this.curOrderId());
+        document.querySelectorAll('.rf-pay-seg [data-tab]').forEach((b) => {
+            const on = b.dataset.tab === tab;
+            b.classList.toggle('is-on', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.getElementById('tPayCash').hidden = tab !== 'cash';
+        document.getElementById('tPayXfer').hidden = tab !== 'xfer';
+        if (tab === 'cash') {
+            this.stopSlip();
+            Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>
+                <button class="btn btn-primary" onclick="TablesPage.payCash()"><i data-lucide="check" class="icon-sm"></i> รับเงินและปิดบิล</button>`);
+        } else {
+            Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.back()">ย้อนกลับ</button>
+                <button class="btn btn-outline" id="tOverrideBtn" hidden onclick="TablesPage.confirmTransfer()">
+                    <i data-lucide="shield-check" class="icon-sm"></i> ยืนยันรับโอนแทนระบบ</button>`);
+            this.loadCashQr(o.id);
+        }
+        refreshIcons();
+    },
+    /** QR ร้าน + สแกนสลิป (แบบเดียวกับหน้ารับเงิน) — ผ่านครบกฎเซิร์ฟเวอร์ปิดบิลเอง · ไม่ผ่านบิลยังรอเงิน */
     async loadCashQr(orderId) {
         const host = document.getElementById('tCashQr');
         if (!host) return;
-        // ปิดหน้าต่าง/เปลี่ยนมุมมองระหว่างรอ → กล่องเดิมหลุดจากหน้าไปแล้ว ไม่ต้องทำต่อ
-        const live = () => host.isConnected && this.view === 'cash';
+        // ปิดหน้าต่าง/เปลี่ยนมุมมอง/สลับแท็บระหว่างรอ → กล่องเดิมหลุดจากหน้าไปแล้ว ไม่ต้องทำต่อ
+        const live = () => host.isConnected && this.view === 'cash' && this.payTab === 'xfer';
         try {
             if (!await this.toWaitingCash(orderId)) throw new Error('บิลนี้ยังออก QR ไม่ได้');
             if (!live()) return;
             const qr = await CFApi.post('/api/orders/' + encodeURIComponent(orderId) + '/qr', {});
             if (!live()) return;
-            host.innerHTML = `<div style="text-align:center">
-                <div class="rf-cash-qr">${qr.svg}</div>
-                <div class="ds-note" style="margin:8px 0">ยอด ฿${CFApp.money(qr.amount)} · โอนแล้วสแกนสลิปด้านล่าง</div>
-                <div id="tCashSlip"></div></div>`;
+            host.innerHTML = `<div class="rf-xfer">
+                <div class="rf-xfer-qr"><div class="rf-cash-qr">${qr.svg}</div>
+                    <div class="ds-note" style="margin:8px 0">ยอด ฿${CFApp.money(qr.amount)}</div></div>
+                <div id="tCashSlip" class="rf-xfer-cam"></div></div>`;
             this.slip = RFSlipScan.mount(host.querySelector('#tCashSlip'), {
-                orderId, ownPayload: qr.payload,
-                onPaid: () => { showToast('ชำระด้วย QR ร้านแล้ว (สลิปผ่าน) — ' + this.endTxt(), 'success', 5000); Drawer.close(); },
+                orderId, ownPayload: qr.payload, autoStart: true,
+                onPaid: () => this.paidView(orderId, 'ชำระด้วย QR ร้านแล้ว (สลิปผ่าน)'),
+                onFail: ({ fails }) => {
+                    this.slipFails = fails;
+                    const b = document.getElementById('tOverrideBtn');
+                    if (b && fails >= 2) b.hidden = false;
+                },
             });
         } catch (err) {
             if (live()) host.innerHTML = `<div class="ds-note">${CFApp.esc(err.message || 'ออก QR ไม่สำเร็จ')}</div>`;
         }
     },
+    /** สลิปอ่านไม่ผ่านหลายครั้ง — แคชเชียร์ตรวจยอดในแอปธนาคารเอง แล้วยืนยันแทน (ต้องมีเหตุผล · ไม่เกินเพดาน · บันทึกชื่อผู้ยืนยัน) */
+    async confirmTransfer() {
+        const o = CFStore.byId('orders', this.curOrderId());
+        if (!o) return;
+        const limit = CFAuth.overrideLimit();
+        if (limit != null && o.total > limit) {
+            showToast(`ยอด ฿${CFApp.money(o.total)} เกินเพดานที่ยืนยันแทนได้ (฿${CFApp.money(limit)}) — ให้ผู้จัดการยืนยัน`, 'error', 6000);
+            return;
+        }
+        const reason = await RFDialog.reason({
+            title: 'ยืนยันว่าได้รับเงินโอนแล้ว?',
+            message: `ยอด ฿${CFApp.money(o.total)} · ตรวจยอดในแอปธนาคารของร้านก่อนกดยืนยัน · ชื่อคุณจะถูกบันทึกเป็นผู้ยืนยัน · ภาพสลิปที่ถ่ายไว้ยังเก็บอยู่`,
+            chips: ['ตรวจยอดในแอปธนาคารแล้ว', 'สลิปจริง ระบบอ่านไม่ออก', 'สลิปไม่มี QR / ภาพไม่ชัด'],
+            confirmText: 'ยืนยันรับโอน',
+        });
+        if (!reason) return;
+        if (!await RFBill.confirmCooking(o)) return;
+        this.stopSlip();
+        const ok = await CFOrders.transition(o.id, 'PAID', { reason, override: true, method: 'QR' });
+        if (ok === false) { this.payTab = null; this.setPayTab('xfer'); return; }
+        this.paidView(o.id, 'ยืนยันรับโอนแล้ว');
+    },
+    /** จ่ายเสร็จ — ค้างหน้าชำระแล้วไว้ให้พิมพ์ใบเสร็จซ้ำได้ ก่อนปิด */
+    paidView(orderId, how) {
+        this.stopSlip();
+        this.view = 'paid';
+        const o = CFStore.byId('orders', orderId);
+        const auto = (CFStore.settings() || {}).autoPrintReceipt !== false;
+        showToast(how + ' — ' + this.endTxt(), 'success', 5000);
+        Drawer.setTitle(this.titleOf());
+        Drawer.setContent(`<div class="rf-paid">
+            <i data-lucide="circle-check" class="rf-paid-ic"></i>
+            <b>ชำระแล้ว${o ? ' ฿' + CFApp.money(o.total) : ''}</b>
+            <span class="rf-muted">${CFApp.esc(how)}${o ? ' · บิล ' + CFApp.esc(o.orderNo) : ''}</span>
+            <span class="rf-muted">${auto ? 'ส่งพิมพ์ใบเสร็จอัตโนมัติแล้ว — ' : ''}ใบเสร็จไม่ออก/ลูกค้าขอเพิ่ม กดพิมพ์ซ้ำได้</span></div>`);
+        Drawer.setFooter(`<button class="btn btn-outline" onclick="TablesPage.reprintReceipt('${CFApp.esc(orderId)}')">
+                <i data-lucide="printer" class="icon-sm"></i> พิมพ์ใบเสร็จ</button>
+            <button class="btn btn-primary" onclick="Drawer.close()">เสร็จสิ้น</button>`);
+        refreshIcons();
+    },
+    reprintReceipt(orderId) { CFDocs.previewReceipt(orderId); },
     stopSlip() { if (this.slip) { this.slip.stop(); this.slip = null; } },
     /** พาบิลไปขั้นรอเงินสด — ผังสถานะต้องผ่าน "เรียกเก็บเงิน" ก่อน */
     async toWaitingCash(orderId) {
@@ -764,8 +865,7 @@ const TablesPage = {
         if (!await this.toWaitingCash(o.id)) return;
         const ok = await CFOrders.transition(o.id, 'PAID', { received: recv, method: 'CASH' });
         if (ok === false) return;
-        showToast(`รับเงินแล้ว ทอน ฿${CFApp.money(recv - o.total)} — ${this.endTxt()}`, 'success', 5000);
-        Drawer.close();
+        this.paidView(o.id, `รับเงินสดแล้ว ทอน ฿${CFApp.money(recv - o.total)}`);
     },
 
     back() {
@@ -865,7 +965,7 @@ const TablesPage = {
         this.view = 'pay';
         await RFPay.run(orderId, channel, {
             boltDeviceId: channel === 'TERMINAL' ? (RFPay.boltDevices()[0] || {}).id : null,
-            onDone: (r) => { showToast(`ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : 'QR'}) — ${this.endTxt()}`, 'success', 5000); Drawer.close(); },
+            onDone: (r) => this.paidView(orderId, `ชำระแล้ว (${r.method === 'CARD' ? 'บัตร' : 'QR'})`),
             onBack: () => this.back(),
         });
     },

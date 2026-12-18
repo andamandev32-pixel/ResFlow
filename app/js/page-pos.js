@@ -280,7 +280,7 @@ const PosPage = {
     mountSlip(bill, payload) {
         const b = this._qrBill = { ...bill };
         this._slip = RFSlipScan.mount(document.getElementById('posSlip'), {
-            orderId: b.orderId, ownPayload: payload,
+            orderId: b.orderId, ownPayload: payload, autoStart: true,
             cue: (id) => this.cue(id),
             onPaid: () => { this._qrBill = null; this.done('บิล ' + b.orderNo + ' ชำระแล้ว (สลิปผ่าน) · ส่งเข้าครัวแล้ว'); },
             onReview: (r) => {

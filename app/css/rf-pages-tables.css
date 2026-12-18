@@ -432,3 +432,20 @@
 :is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-st { margin-top: 4px; }
 :is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
 
+
+/* รับเงิน: แท็บเงินสด/โอน · หน้าชำระแล้ว */
+body[data-page="tables"] .rf-pay-seg { display: flex; gap: 8px; margin: 12px 0; }
+body[data-page="tables"] .rf-pay-seg button {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+    border: 1px solid var(--border-default, #ddd); border-radius: 8px; background: var(--bg-surface, #fff);
+    color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+}
+body[data-page="tables"] .rf-pay-seg button.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
+body[data-page="tables"] .rf-xfer { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+body[data-page="tables"] .rf-xfer-qr { text-align: center; }
+@media (max-width: 640px) { body[data-page="tables"] .rf-xfer { grid-template-columns: 1fr; } }
+body[data-page="tables"] .rf-paid { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 8px; text-align: center; }
+body[data-page="tables"] .rf-paid b { font-size: 22px; }
+body[data-page="tables"] .rf-paid-ic { width: 56px; height: 56px; color: var(--status-success); }
+body[data-page="tables"] .rf-xfer-qr .rf-cash-qr { width: 200px; max-width: 100%; margin: 0 auto; }
+body[data-page="tables"] .rf-xfer-qr .rf-cash-qr svg { width: 100%; height: auto; display: block; }

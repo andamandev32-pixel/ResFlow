@@ -92,9 +92,21 @@ async function saveTable(c, branchId, id, body, ctx) {
 /* ══════════════════════════════════════════════════════════════════
    เปิดโต๊ะ → บิล OPEN_TAB ที่ยังไม่มีรายการ
    ══════════════════════════════════════════════════════════════════ */
+/**
+ * เปิดโต๊ะจากเครื่องแม่ข่ายเองมักเข้าเว็บด้วย localhost — มือถือลูกค้าสแกนแล้วเปิดไม่ได้
+ * ถ้าที่อยู่เป็น localhost / 127.0.0.1 ให้สลับเป็น IP วงแลนของเครื่อง (คงพอร์ตเดิม) · หา IP ไม่เจอก็ใช้ตามเดิม
+ */
+function reachableOrigin(origin) {
+    const m = /^(https?):\/\/(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/i.exec(String(origin || ''));
+    if (!m) return origin;
+    const { lanAddresses } = require('./rf-ops');
+    const ip = lanAddresses(0)[0];
+    return ip ? `${m[1]}://${ip.ip}${m[3] ? ':' + m[3] : ''}` : origin;
+}
+
 /** ลิงก์ใน QR — ใช้ publicBaseUrl ถ้าตั้งไว้ (ที่อยู่ที่มือถือลูกค้าเข้าถึงได้) ไม่งั้นใช้ที่อยู่ของคำขอ */
 function visitUrl(settings, origin, token) {
-    const base = (settings.publicBaseUrl || origin || '').replace(/\/+$/, '');
+    const base = (settings.publicBaseUrl || reachableOrigin(origin) || '').replace(/\/+$/, '');
     return `${base}/app/table.html?t=${encodeURIComponent(token)}`;
 }
 

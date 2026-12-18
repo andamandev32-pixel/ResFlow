@@ -416,8 +416,8 @@ async function main() {
     : '⚠ ยังไม่ขึ้น — รีสตาร์ทเครื่อง 1 ครั้ง ถ้ายังไม่ขึ้นส่ง logs\\ocr.err.log ให้ช่าง'}
 
 ${ROLE === 'both' ? `
-  ส่วนกลาง (HQ): ${hqUrl()}  ชื่อ owner
-  จับคู่สาขา: หน้า HQ › สาขา › เพิ่มสาขา → ที่สาขา ภาพรวม › ส่วนกลาง กรอก http://localhost:${hqPort()} กับรหัส
+  ส่วนกลาง (HQ): ${hqUrl().replace('localhost', ips[0] || 'localhost')}  ชื่อ owner
+  จับคู่สาขา: หน้า HQ › สาขา › เพิ่มสาขา → ที่สาขา ภาพรวม › ส่วนกลาง กรอก http://${ips[0] || 'localhost'}:${hqPort()} กับรหัส
 ` : ''}
   ยังต้องทำเอง (ดู INSTALL.md ข้อ 3–6):
    1. ให้ Windows login เอง — Win+R พิมพ์ netplwiz เอาติ๊กออก

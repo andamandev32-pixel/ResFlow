@@ -7,14 +7,23 @@
 'use strict';
 const { hqFetch, HqError } = require('./hq-client');
 const { resync } = require('./resync');
+const os = require('os');
+
+/** http://<IP ของเครื่องนี้เอง> — ข้อมูลไม่ออกจากเครื่อง จึงปลอดภัยเท่า localhost (HQ กับสาขาอยู่เครื่องเดียวกัน) */
+function isOwnAddress(url) {
+    const m = /^http:\/\/(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/.exec(url);
+    if (!m) return false;
+    return Object.values(os.networkInterfaces()).some((l) => (l || []).some((a) => a.family === 'IPv4' && a.address === m[1]));
+}
 
 async function pairWithHq({ query, tx }, { url, code }) {
     url = String(url || '').trim().replace(/\/+$/, '');
     if (!/^https?:\/\/[^\s]+$/.test(url)) throw new HqError(400, 'ที่อยู่ HQ ต้องขึ้นต้นด้วย http:// หรือ https://');
     if (!/^https:\/\//.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url)
+        && !isOwnAddress(url)
         && process.env.RF_HQ_ALLOW_HTTP !== '1') {
         // token เดินทางไปกับทุกคำขอ — ข้ามอินเทอร์เน็ตแบบไม่เข้ารหัสไม่ได้
-        throw new HqError(400, 'HQ ต้องเป็น https:// (ทดสอบในเครื่องใช้ http://localhost ได้)');
+        throw new HqError(400, 'HQ ต้องเป็น https:// (HQ เครื่องเดียวกันใช้ http://<IP เครื่องนี้> หรือ http://localhost ได้)');
     }
     const node = (await query('SELECT * FROM rf_node')).rows[0];
     if (!node) throw new HqError(409, 'ฐานนี้ยังไม่ผูกกับสาขา');

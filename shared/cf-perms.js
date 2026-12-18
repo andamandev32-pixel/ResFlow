@@ -22,28 +22,28 @@
     const CF_PERMS = {
         ADMIN: {
             MENU_EDIT: true, PRICE_EDIT: true, PAY_RECEIVE: true, PAY_OVERRIDE: true,
-            KITCHEN: true, REPORT: true, SHIFT_CLOSE: true, USER_MANAGE: true, ORDER_TAKE: true,
+            KITCHEN: true, REPORT: true, SHIFT_CLOSE: true, USER_MANAGE: true, ORDER_TAKE: true, ORDER_VOID: true,
         },
         MANAGER: {
             MENU_EDIT: true, PRICE_EDIT: true, PAY_RECEIVE: true, PAY_OVERRIDE: true,
-            KITCHEN: true, REPORT: true, SHIFT_CLOSE: true, USER_MANAGE: false, ORDER_TAKE: true,
+            KITCHEN: true, REPORT: true, SHIFT_CLOSE: true, USER_MANAGE: false, ORDER_TAKE: true, ORDER_VOID: true,
         },
         CASHIER: {
             MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: true, PAY_OVERRIDE: 'LIMITED',
-            KITCHEN: false, REPORT: 'LIMITED', SHIFT_CLOSE: true, USER_MANAGE: false, ORDER_TAKE: true,
+            KITCHEN: false, REPORT: 'LIMITED', SHIFT_CLOSE: true, USER_MANAGE: false, ORDER_TAKE: true, ORDER_VOID: true,
         },
         WAITER: {
             // เดินรับออเดอร์ด้วยมือถือ: จดรายการ/สั่งเพิ่ม/ใส่โต๊ะได้ · ไม่แตะเงิน ไม่ลดราคา ไม่ดูยอดขาย
             MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: false, PAY_OVERRIDE: false,
-            KITCHEN: false, REPORT: false, SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: true,
+            KITCHEN: false, REPORT: false, SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: true, ORDER_VOID: true,
         },
         KITCHEN: {
             MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: false, PAY_OVERRIDE: false,
-            KITCHEN: true, REPORT: false, SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: false,
+            KITCHEN: true, REPORT: false, SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: false, ORDER_VOID: false,
         },
         VIEWER: {
             MENU_EDIT: false, PRICE_EDIT: false, PAY_RECEIVE: false, PAY_OVERRIDE: false,
-            KITCHEN: false, REPORT: 'LIMITED', SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: false,
+            KITCHEN: false, REPORT: 'LIMITED', SHIFT_CLOSE: false, USER_MANAGE: false, ORDER_TAKE: false, ORDER_VOID: false,
         },
     };
 

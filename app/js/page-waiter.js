@@ -395,9 +395,14 @@ const WaiterPage = {
                             ${pend ? '<span class="sip-chip sip-chip-amber">รอพนักงานรับ (แคชเชียร์/โต๊ะ)</span>' : ''}
                             <span class="rf-round-st">${Object.keys(r.stations || {}).map((s) =>
                                 `<span class="sip-chip ${r.stations[s] === 'READY' ? 'sip-chip-success' : 'sip-chip-progress'}">${e(CFApp.stationLabel(s))}: ${stLabel(r.stations[s])}</span>`).join('')}</span></div>
-                        ${its.map((i) => `<div class="rf-round-line"><span>${i.qty} × ${e(i.nameSnapshot)}
+                        ${its.map((i) => {
+                            // ยกเลิกได้เฉพาะรายการที่ครัวยังไม่เริ่มทำ (เซิร์ฟเวอร์ตรวจซ้ำ)
+                            const can = editable && !pend && CFAuth.can('ORDER_VOID') && (r.stations || {})[i.station] === 'QUEUED';
+                            return `<div class="rf-round-line"><span>${i.qty} × ${e(i.nameSnapshot)}
                             ${(i.mods || []).length ? `<small>${e(i.mods.map((m) => m.shortLabel || m.label).join(' · '))}</small>` : ''}</span>
-                            <span>฿${CFApp.money(i.unitPrice * i.qty)}</span></div>`).join('')}
+                            <span class="rf-line-end">฿${CFApp.money(i.unitPrice * i.qty)}${can ? `<button type="button" class="btn btn-ghost btn-sm rf-void-btn" aria-label="ยกเลิกรายการนี้"
+                                onclick="WaiterPage.voidItem('${e(i.id)}')"><i data-lucide="x" class="icon-sm"></i></button>` : ''}</span></div>`;
+                        }).join('')}
                     </div>`;
                 }).join('') : '<div class="ds-note">ยังไม่มีรายการ — กด "สั่งเพิ่ม"</div>'}
                 <div class="rf-tab-total"><span>รวมทั้งบิล</span><b>฿${CFApp.money(o.total)}</b></div>
@@ -411,6 +416,23 @@ const WaiterPage = {
             </div>`);
     },
     toList() { this.go('list', null, true); },
+
+    /** ยกเลิกรายการที่ครัวยังไม่เริ่มทำ — ต้องมีเหตุผล */
+    async voidItem(itemId) {
+        const it = CFOrders.items(this.id).find((x) => x.id === itemId);
+        if (!it) return;
+        const reason = await RFDialog.reason({
+            title: `ยกเลิก ${it.qty} × ${it.nameSnapshot}?`,
+            message: 'ยอดบิลลดลง ฿' + CFApp.money(it.unitPrice * it.qty) + ' · ครัวจะไม่เห็นรายการนี้',
+            chips: ['ลูกค้าเปลี่ยนใจ', 'สั่งผิด', 'ของหมด'], confirmText: 'ยกเลิกรายการนี้',
+        });
+        if (!reason) return;
+        try {
+            await CFStore.cmd('post', `/api/orders/${encodeURIComponent(this.id)}/items/${encodeURIComponent(itemId)}/void`, { reason });
+            showToast('ยกเลิกรายการแล้ว', 'success');
+            this.render();
+        } catch (err) { showToast(err.message || 'ยกเลิกรายการไม่สำเร็จ', 'error', 5000); }
+    },
 
     /* ══════════════════════════════════════════════════════
        แก้ชื่อ / ป้าย

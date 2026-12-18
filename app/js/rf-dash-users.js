@@ -15,7 +15,7 @@ Object.assign(DashPage, {
         const keys = [
             ['MENU_EDIT', 'เมนู'], ['PRICE_EDIT', 'ราคา'], ['PAY_RECEIVE', 'รับชำระ'],
             ['PAY_OVERRIDE', 'ยืนยันแทน'], ['KITCHEN', 'ครัว'], ['REPORT', 'รายงาน'],
-            ['SHIFT_CLOSE', 'ปิดรอบ'], ['USER_MANAGE', 'ผู้ใช้'], ['ORDER_TAKE', 'รับออเดอร์'],
+            ['SHIFT_CLOSE', 'ปิดรอบ'], ['USER_MANAGE', 'ผู้ใช้'], ['ORDER_TAKE', 'รับออเดอร์'], ['ORDER_VOID', 'ยกเลิกรายการ'],
         ];
         const mark = (v) => v === true ? '<span class="cf-perm-yes" title="ได้">✓</span>'
                           : v === 'LIMITED' ? '<span class="sip-chip sip-chip-amber">จำกัด</span>'

@@ -147,6 +147,10 @@ async function voidItem(c, branchId, orderId, itemId, input, ctx) {
         throw new ApiError(403, 'ครัวทำรายการนี้เสร็จแล้ว — ให้ผู้จัดการเข้าสู่ระบบแล้วกดยกเลิก');
     }
 
+    // พนักงานเสิร์ฟ (ไม่มีสิทธิ์รับเงิน) ยกเลิกได้เฉพาะรายการที่ครัวยังไม่เริ่มทำ
+    if (!CFPerms.can(ctx.user.role, 'PAY_RECEIVE') && !(st && st.status === 'QUEUED')) {
+        throw new ApiError(403, 'ครัวเริ่มทำรายการนี้แล้ว — ให้แคชเชียร์หรือผู้จัดการยกเลิก');
+    }
     await c.query("UPDATE order_item SET item_status = 'VOID' WHERE id = $1", [itemId]);
 
     // คืนสต็อกของสินค้าที่นับจำนวน
@@ -218,7 +222,7 @@ function registerBill(app, deps) {
 
     app.post('/api/orders/:id/items/:itemId/void', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        requirePerm(ctx, 'ORDER_VOID');
         const out = await tx((c) => voidItem(c, branchId(), req.params.id, req.params.itemId, req.body || {}, ctx));
         publish(branchId(), { entity: 'orders', op: 'update', id: out.orderId });
         return out;

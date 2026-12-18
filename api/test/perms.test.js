@@ -47,3 +47,9 @@ test('ORDER_TAKE: ผู้จัดการ/แคชเชียร์ทำ�
     for (const r of ['ADMIN', 'MANAGER', 'CASHIER', 'WAITER']) assert.ok(P.can(r, 'ORDER_TAKE'), r);
     for (const r of ['KITCHEN', 'VIEWER']) assert.equal(P.can(r, 'ORDER_TAKE'), false, r);
 });
+
+test('ORDER_VOID: เสิร์ฟ/แคชเชียร์/ผู้จัดการทำได้ ครัวและผู้ชมทำไม่ได้', () => {
+    const { CFPerms: P } = require(path.resolve(__dirname, '..', '..', 'shared', 'cf-perms.js'));
+    for (const r of ['ADMIN', 'MANAGER', 'CASHIER', 'WAITER']) assert.ok(P.can(r, 'ORDER_VOID'), r);
+    for (const r of ['KITCHEN', 'VIEWER']) assert.equal(P.can(r, 'ORDER_VOID'), false, r);
+});

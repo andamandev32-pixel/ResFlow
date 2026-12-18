@@ -5,6 +5,8 @@
  * ทำเหมือน ops/backup.sh: pg_dump "จากใน container" (เวอร์ชันตรงกับฐานเสมอ) แบบ -Fc
  * + ไฟล์ .counts ไว้เทียบตอนกู้ + คัดลอกภาพสลิป/รูปสินค้า (data/) เฉพาะไฟล์ใหม่ + ลบไฟล์เก่าเกิน 30 วัน
  *
+ * เครื่องที่รันส่วนกลาง (RF_ROLE = both / hq) สำรองฐาน HQ ไว้ที่ backup/hq/ ด้วย
+ *
  * ถูกเรียกอัตโนมัติ 2 ทาง:
  *   · Task Scheduler "ResFlow Backup" ทุกคืน 23:30 (ตั้งโดย ops/tools/install-autostart.js)
  *     เครื่องปิดตอนนั้น → ทำตอนเปิดเครื่องครั้งถัดไป (StartWhenAvailable)
@@ -20,8 +22,10 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { getRole } = require('./tools/role');
 
 const ROOT = path.resolve(__dirname, '..');
+const ROLE = getRole();   // อ่าน .env ด้วย — ต้องมาก่อนอ่านตัวแปรข้างล่าง
 const CONTAINER = process.env.RF_DB_CONTAINER || 'resflow-db';
 const DB = process.env.PGDATABASE || 'resflow';
 const USER = process.env.PGUSER || 'resflow';
@@ -58,60 +62,83 @@ if (ps.status !== 0 || !String(ps.stdout).split(/\r?\n/).includes(CONTAINER)) {
 
 const d = new Date();
 const p2 = (n) => String(n).padStart(2, '0');
-const name = `resflow-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.dump`;
-const file = path.join(OUT, name);
+const STAMP = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
 
-log(`เริ่มสำรอง (${reason}) → ${name}`);
-const out = fs.createWriteStream(file);
-const dump = spawn('docker', ['exec', CONTAINER, 'pg_dump', '-U', USER, '-d', DB, '-Fc', '--no-owner', '--no-acl'],
-    { windowsHide: true });
-let errText = '';
-dump.stderr.on('data', (b) => { errText += b; });
-dump.stdout.pipe(out);
-// รอทั้งสองอย่าง: pg_dump จบ และไฟล์เขียนลงดิสก์ครบ (ลำดับที่สองอย่างนี้จบไม่แน่นอน)
-Promise.all([new Promise((r) => dump.on('close', r)), new Promise((r) => out.on('close', r))]).then(([code]) => {
-    {
-        const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
-        if (code !== 0 || size < 4096) {
-            try { fs.unlinkSync(file); } catch { /* ไม่เป็นไร */ }
-            fail(`pg_dump ไม่สำเร็จ (code ${code}, ${size} ไบต์) ${errText.trim().slice(0, 200)}`);
-        }
-
-        // จำนวนแถวไว้เทียบตอนกู้ ว่าได้ข้อมูลกลับมาครบจริง
-        const counts = spawnSync('docker', ['exec', CONTAINER, 'psql', '-U', USER, '-d', DB, '-t', '-A', '-F,', '-c',
-            `SELECT 'cf_order', count(*) FROM cf_order UNION ALL SELECT 'order_item', count(*) FROM order_item
-             UNION ALL SELECT 'payment', count(*) FROM payment UNION ALL SELECT 'product', count(*) FROM product
-             UNION ALL SELECT 'product_price', count(*) FROM product_price UNION ALL SELECT 'shift', count(*) FROM shift
-             UNION ALL SELECT 'audit_log', count(*) FROM audit_log ORDER BY 1`], { encoding: 'utf8', windowsHide: true });
-        if (counts.status === 0) fs.writeFileSync(file + '.counts', counts.stdout);
-
-        // ภาพสลิป/รูปสินค้า — ชื่อไฟล์เป็น hash ของเนื้อไฟล์ ไม่มีวันถูกแก้ทับ → คัดลอกเฉพาะไฟล์ใหม่
-        let added = 0;
-        const copyNew = (src, dst) => {
-            if (!fs.existsSync(src)) return;
-            for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
-                const s = path.join(src, ent.name), t = path.join(dst, ent.name);
-                if (ent.isDirectory()) { fs.mkdirSync(t, { recursive: true }); copyNew(s, t); }
-                else if (!fs.existsSync(t)) { fs.copyFileSync(s, t); added++; }
-            }
-        };
-        try { fs.mkdirSync(path.join(OUT, 'data'), { recursive: true }); copyNew(path.join(ROOT, 'data'), path.join(OUT, 'data')); }
-        catch (e) { log('!! คัดลอก data/ ไม่ครบ: ' + e.message); }
-
-        // ลบไฟล์สำรองฐานข้อมูลที่เก่ากว่า KEEP_DAYS — เหลือไว้อย่างน้อย 7 ไฟล์เสมอ (เครื่องปิดนาน ๆ ไม่ลบหมด)
-        const dumps = fs.readdirSync(OUT).filter((f) => /^resflow-.*\.dump$/.test(f)).sort();
-        const cutoff = Date.now() - KEEP_DAYS * 86400000;
-        let removed = 0;
-        dumps.slice(0, Math.max(0, dumps.length - 7)).forEach((f) => {
-            const fp = path.join(OUT, f);
-            if (fs.statSync(fp).mtimeMs < cutoff) {
-                fs.unlinkSync(fp);
-                try { fs.unlinkSync(fp + '.counts'); } catch { /* ไม่มี */ }
-                removed++;
-            }
-        });
-
-        log(`สำเร็จ ${Math.round(size / 1024)} KB · ไฟล์ใน data/ ใหม่ ${added} · ลบไฟล์เก่า ${removed}`);
-        process.exit(0);
+/** pg_dump ฐานหนึ่งลงไฟล์ — คืนขนาด (ไบต์) · ไม่สำเร็จ = จบทั้งโปรแกรม */
+async function dumpDb(db, file) {
+    const out = fs.createWriteStream(file);
+    const dump = spawn('docker', ['exec', CONTAINER, 'pg_dump', '-U', USER, '-d', db, '-Fc', '--no-owner', '--no-acl'],
+        { windowsHide: true });
+    let errText = '';
+    dump.stderr.on('data', (b) => { errText += b; });
+    dump.stdout.pipe(out);
+    // รอทั้งสองอย่าง: pg_dump จบ และไฟล์เขียนลงดิสก์ครบ (ลำดับที่สองอย่างนี้จบไม่แน่นอน)
+    const [code] = await Promise.all([new Promise((r) => dump.on('close', r)), new Promise((r) => out.on('close', r))]);
+    const size = fs.existsSync(file) ? fs.statSync(file).size : 0;
+    if (code !== 0 || size < 4096) {
+        try { fs.unlinkSync(file); } catch { /* ไม่เป็นไร */ }
+        fail(`pg_dump ${db} ไม่สำเร็จ (code ${code}, ${size} ไบต์) ${errText.trim().slice(0, 200)}`);
     }
-});
+    return size;
+}
+
+/** ลบไฟล์สำรองที่เก่ากว่า KEEP_DAYS — เหลือไว้อย่างน้อย 7 ไฟล์เสมอ (เครื่องปิดนาน ๆ ไม่ลบหมด) */
+function prune(dir) {
+    const dumps = fs.readdirSync(dir).filter((f) => /^resflow-.*\.dump$/.test(f)).sort();
+    const cutoff = Date.now() - KEEP_DAYS * 86400000;
+    let removed = 0;
+    dumps.slice(0, Math.max(0, dumps.length - 7)).forEach((f) => {
+        const fp = path.join(dir, f);
+        if (fs.statSync(fp).mtimeMs < cutoff) {
+            fs.unlinkSync(fp);
+            try { fs.unlinkSync(fp + '.counts'); } catch { /* ไม่มี */ }
+            removed++;
+        }
+    });
+    return removed;
+}
+
+async function backupBranch() {
+    const name = `resflow-${STAMP}.dump`;
+    const file = path.join(OUT, name);
+    log(`เริ่มสำรอง (${reason}) → ${name}`);
+    const size = await dumpDb(DB, file);
+
+    // จำนวนแถวไว้เทียบตอนกู้ ว่าได้ข้อมูลกลับมาครบจริง
+    const counts = spawnSync('docker', ['exec', CONTAINER, 'psql', '-U', USER, '-d', DB, '-t', '-A', '-F,', '-c',
+        `SELECT 'cf_order', count(*) FROM cf_order UNION ALL SELECT 'order_item', count(*) FROM order_item
+         UNION ALL SELECT 'payment', count(*) FROM payment UNION ALL SELECT 'product', count(*) FROM product
+         UNION ALL SELECT 'product_price', count(*) FROM product_price UNION ALL SELECT 'shift', count(*) FROM shift
+         UNION ALL SELECT 'audit_log', count(*) FROM audit_log ORDER BY 1`], { encoding: 'utf8', windowsHide: true });
+    if (counts.status === 0) fs.writeFileSync(file + '.counts', counts.stdout);
+
+    // ภาพสลิป/รูปสินค้า — ชื่อไฟล์เป็น hash ของเนื้อไฟล์ ไม่มีวันถูกแก้ทับ → คัดลอกเฉพาะไฟล์ใหม่
+    let added = 0;
+    const copyNew = (src, dst) => {
+        if (!fs.existsSync(src)) return;
+        for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+            const s = path.join(src, ent.name), t = path.join(dst, ent.name);
+            if (ent.isDirectory()) { fs.mkdirSync(t, { recursive: true }); copyNew(s, t); }
+            else if (!fs.existsSync(t)) { fs.copyFileSync(s, t); added++; }
+        }
+    };
+    try { fs.mkdirSync(path.join(OUT, 'data'), { recursive: true }); copyNew(path.join(ROOT, 'data'), path.join(OUT, 'data')); }
+    catch (e) { log('!! คัดลอก data/ ไม่ครบ: ' + e.message); }
+
+    log(`สำเร็จ ${Math.round(size / 1024)} KB · ไฟล์ใน data/ ใหม่ ${added} · ลบไฟล์เก่า ${prune(OUT)}`);
+}
+
+async function backupHq() {
+    const dir = path.join(OUT, 'hq');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `resflow-hq-${STAMP}.dump`;
+    log(`เริ่มสำรองฐานส่วนกลาง (${reason}) → hq/${name}`);
+    const size = await dumpDb(process.env.HQ_PGDATABASE || 'resflow_hq', path.join(dir, name));
+    log(`สำเร็จ ${Math.round(size / 1024)} KB · ลบไฟล์เก่า ${prune(dir)}`);
+}
+
+(async () => {
+    if (ROLE !== 'hq') await backupBranch();
+    if (ROLE !== 'branch') await backupHq();
+    process.exit(0);
+})().catch((e) => fail(e.message));

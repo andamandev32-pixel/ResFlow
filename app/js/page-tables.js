@@ -149,7 +149,8 @@ const TablesPage = {
         if (!t) return '<span class="rf-floor-msg is-hint">แตะโต๊ะว่างเพื่อเปิดโต๊ะ</span>';
         const state = this.stateOf(t);
         if (t.session) {
-            return `<span class="rf-floor-msg">${e(this.nameOf(t))} ${state.label}</span>
+            const o = CFStore.byId('orders', t.session.orderId);
+            return `<span class="rf-floor-msg">${e(this.nameOf(t))} ${state.label}${o ? ' · บิล ' + e(o.orderNo) : ''}</span>
                 <button type="button" class="btn btn-primary" onclick="TablesPage.open('${e(t.id)}')">ดูบิล · สั่งเพิ่ม</button>`;
         }
         const shift = !!CFStore.openShift();
@@ -218,14 +219,17 @@ const TablesPage = {
         const seats = Math.min(8, Number(t.seats) || 0);
         const chairs = (n) => `<span class="rf-chairs" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
         const info = t.session ? `฿${CFApp.money(total)} · ${ago}` : (t.seats ? `${t.seats} ที่นั่ง` : '');
+        // เลขท้ายของบิล (A001) พอให้จับคู่กับหน้ารับเงินได้ · เลขเต็มอยู่ที่แถบล่างเมื่อแตะโต๊ะ
+        const bill = o ? 'บิล ' + String(o.orderNo).split('-').pop() : '';
         const changed = this.flash.get(t.id) > Date.now() ? ' is-changed' : '';
         return `<button type="button" class="rf-tile is-${s.key}${sel ? ' is-sel' : ''}${changed}" data-id="${e(t.id)}" aria-pressed="${sel}"
-                        aria-label="${e([this.nameOf(t), s.label, info].filter(Boolean).join(' '))}"
+                        aria-label="${e([this.nameOf(t), s.label, bill, info].filter(Boolean).join(' '))}"
                         onclick="TablesPage.pick('${e(t.id)}')">
             ${chairs(Math.ceil(seats / 2))}
             <span class="rf-top">
                 <span class="rf-tile-name">${e(t.label)}</span>
                 <span class="rf-tile-state">${s.label}</span>
+                ${bill ? `<span class="rf-tile-bill">${e(bill)}</span>` : ''}
                 ${info ? `<span class="rf-tile-sub">${info}</span>` : ''}
                 ${pending ? `<span class="rf-tile-wait is-pending">ลูกค้าสั่ง · รอรับ ${pending} รอบ</span>`
                     : fresh ? `<span class="rf-tile-wait is-new">ลูกค้าสั่งใหม่ · เข้าครัวแล้ว</span>`

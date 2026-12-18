@@ -121,8 +121,20 @@ Retry 'ฐานข้อมูล' {
     WaitFor { DbReady } 60
 } | Out-Null
 
+# เครื่องนี้ทำหน้าที่อะไร — กติกาเดียวกับ ops\tools\role.js
+function EnvValue([string]$key) {
+    $file = Join-Path $Root '.env'
+    if (-not (Test-Path $file)) { return '' }
+    $m = Select-String -Path $file -Pattern "^\s*$key\s*=\s*([\w-]+)" | Select-Object -First 1
+    if ($m) { $m.Matches[0].Groups[1].Value.ToLower() } else { '' }
+}
+$role = EnvValue 'RF_ROLE'
+if (@('branch', 'both', 'hq') -notcontains $role) {
+    $role = if (Test-Path (Join-Path $Root 'hq\node_modules')) { 'both' } else { 'branch' }
+}
+
 # ── 3. API (พอร์ต 8080) ────────────────────────────────────────────
-Retry 'API' {
+if ($role -ne 'hq') { Retry 'API' {
     if (PortBusy 8080) { return $true }
     $node = (Get-Command node -ErrorAction SilentlyContinue).Source
     if (-not $node) { Log '!! ไม่พบ node ในเครื่อง'; return $false }
@@ -131,7 +143,23 @@ Retry 'API' {
     if (WaitFor { PortBusy 8080 } 45) { return $true }
     Log "!! API ไม่ขึ้น: $(LastLines 'api')"
     return $false
-} | Out-Null
+} | Out-Null }
+
+# ── 3a. ส่วนกลาง (HQ) — ลองแค่ 5 ครั้งเมื่อมีหน้าร้านอยู่ด้วย ไม่ให้ไปหน่วงจอ/ตัวอ่านสลิป ──
+if ($role -ne 'branch') {
+    $hqPort = EnvValue 'HQ_PORT'
+    if (-not $hqPort) { $hqPort = 8090 }
+    Retry 'HQ' {
+        if (PortBusy $hqPort) { return $true }
+        $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+        if (-not $node) { Log '!! ไม่พบ node ในเครื่อง'; return $false }
+        StartHidden $node @('src\server.js') (Join-Path $Root 'hq') 'hq'
+        if (WaitFor { PortBusy $hqPort } 45) { return $true }
+        Log "!! HQ ไม่ขึ้น: $(LastLines 'hq')"
+        return $false
+    } $(if ($role -eq 'both') { 5 } else { 0 }) | Out-Null
+}
+if ($role -eq 'hq') { Log '── เปิดระบบเสร็จ ──'; $mutex.ReleaseMutex(); exit 0 }
 
 # ── 3b. เปิดจอบนเครื่องนี้ (แคชเชียร์ · คีออสก์ …) ─────────────────────
 # รายชื่อจอมาจาก "screen-edge.bat <จอ> autostart" → ResFlowScreen\autostart.txt

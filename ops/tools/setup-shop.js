@@ -2,6 +2,7 @@
  * ResFlow — ตั้งค่าเครื่องหลักของร้านให้พร้อมขาย (ส่วนที่ 2 ของโหมดติดตั้งใน ops\resflow.bat)
  *
  *   node ops\tools\setup-shop.js          ต้องรันแบบ admin (ไฟร์วอลล์)
+ *   --role=branch|both|hq   สาขา · สาขา + ส่วนกลาง · ส่วนกลางอย่างเดียว (resflow.bat ถามแล้วส่งมา)
  *
  * กดซ้ำได้เสมอ — ทุกขั้นตรวจก่อน ทำแล้วข้าม · ล้มตรงไหน แก้แล้วกดไฟล์ติดตั้งอีกครั้งจะทำต่อจากตรงนั้น
  * ไม่ seed ทับร้านที่มีเมนูแล้ว · ไม่แตะข้อมูลออเดอร์
@@ -16,6 +17,7 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
+const { loadEnv } = require('../../api/src/env');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const API = path.join(ROOT, 'api');
@@ -23,6 +25,10 @@ const OPS = path.resolve(__dirname, '..');
 const LOGS = path.join(ROOT, 'logs');
 const API_PORT = 8080;
 const FW_RULE = 'ResFlow 8080';
+const ROLE_ARG = (process.argv.find((a) => a.startsWith('--role=')) || '').slice(7);
+let ROLE = 'branch';   // ตั้งจริงใน main()
+const hqPort = () => parseInt(process.env.HQ_PORT || '8090', 10);
+const hqUrl = () => `http://localhost:${hqPort()}/${String(process.env.HQ_WEB_PATH || '').replace(/^\/+|\/+$/g, '') || 'hq'}/`;
 
 fs.mkdirSync(LOGS, { recursive: true });
 const LOG_FILE = path.join(LOGS, 'install.log');
@@ -89,10 +95,58 @@ async function askBranchCode() {
 async function stepEnv() {
     const env = path.join(ROOT, '.env');
     if (fs.existsSync(env)) return skip('.env');
-    const code = await askBranchCode();
-    doing(`สร้าง .env จาก .env.example (สาขา ${code})`);
+    const code = ROLE === 'hq' ? 'MAIN' : await askBranchCode();   // เครื่องส่วนกลางไม่มีรหัสสาขา
+    doing(ROLE === 'hq' ? 'สร้าง .env จาก .env.example' : `สร้าง .env จาก .env.example (สาขา ${code})`);
     const text = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
     fs.writeFileSync(env, text.replace(/^RF_BRANCH_CODE=.*$/m, `RF_BRANCH_CODE=${code}`));
+}
+
+/** จำหน้าที่ของเครื่องไว้ใน .env — ตัวเปิดระบบ เมนู และการสำรองอ่านจากที่นี่ */
+function stepRole() {
+    const env = path.join(ROOT, '.env');
+    const text = fs.readFileSync(env, 'utf8');
+    const line = `RF_ROLE=${ROLE}`;
+    fs.writeFileSync(env, /^RF_ROLE=.*$/m.test(text) ? text.replace(/^RF_ROLE=.*$/m, line) : `${text.replace(/\s*$/, '')}\n${line}\n`);
+    loadEnv(env);
+    log(`  ✓ หน้าที่ของเครื่องนี้: ${{ branch: 'สาขา', both: 'สาขา + ส่วนกลาง (HQ)', hq: 'ส่วนกลาง (HQ) อย่างเดียว' }[ROLE]}`);
+}
+
+/** ฐาน + ไลบรารีของ HQ แล้วสร้างผู้ใช้คนแรก (มีอยู่แล้วไม่แตะ) */
+function stepHq() {
+    doing('เตรียมระบบส่วนกลาง (HQ)');
+    if (run(process.execPath, [path.join(__dirname, 'start-hq.js'), '--prepare'], { inherit: true }).code !== 0) {
+        stop('เตรียม HQ ไม่สำเร็จ — ดูข้อความด้านบน');
+    }
+    const users = run('docker', ['exec', 'resflow-db', 'psql', '-U', process.env.PGUSER || 'resflow',
+        '-d', process.env.HQ_PGDATABASE || 'resflow_hq', '-tAc', 'SELECT count(*) FROM hq_user']);
+    if (users.code !== 0) stop('อ่านฐาน HQ ไม่ได้ — ' + users.out);
+    if (users.out !== '0') return skip('ผู้ใช้ส่วนกลาง');
+    if (!process.stdin.isTTY) return log('  ⚠ ยังไม่มีผู้ใช้ส่วนกลาง — สร้างตาม docs\\HQ.md');
+    console.log('\n  สร้างบัญชีเข้าหน้า HQ · ชื่อผู้ใช้ owner · ตั้งรหัสผ่านอย่างน้อย 10 ตัว (ตัวอักษรจะแสดงบนจอ)');
+    for (let i = 0; i < 3; i++) {
+        const r = spawnSync(process.execPath, ['src/tools/create-user.js', 'owner', 'เจ้าของร้าน', 'OWNER'],
+            { cwd: path.join(ROOT, 'hq'), stdio: 'inherit' });
+        if (r.status === 0) return undefined;
+    }
+    return stop('สร้างผู้ใช้ส่วนกลางไม่สำเร็จ');
+}
+
+/** เครื่องส่วนกลางอย่างเดียว: สาขาเครื่องอื่นต้องเข้าพอร์ตนี้ได้ */
+function stepHqFirewall() {
+    doing(`เปิดไฟร์วอลล์พอร์ต ${hqPort()} ให้สาขาเชื่อมเข้าได้`);
+    run('netsh', ['advfirewall', 'firewall', 'delete', 'rule', 'name=ResFlow HQ']);
+    const r = run('netsh', ['advfirewall', 'firewall', 'add', 'rule', 'name=ResFlow HQ', 'dir=in', 'action=allow',
+        'protocol=TCP', `localport=${hqPort()}`, 'profile=any']);
+    if (r.code !== 0) log('  ⚠ เปิดไฟร์วอลล์ไม่สำเร็จ (ต้องรันแบบ admin)');
+}
+
+async function stepStartHq() {
+    const health = () => httpOk(`http://127.0.0.1:${hqPort()}/health`);
+    if (await health()) return skip('เปิด HQ', 'ทำงานอยู่');
+    doing('เปิด HQ รอสูงสุด 3 นาที');
+    run('schtasks', ['/Run', '/TN', 'ResFlow']);   // เปิดผ่าน Task = สิทธิ์ผู้ใช้ปกติ ไม่ใช่ admin ของหน้าต่างนี้
+    if (!(await waitFor(health, 180))) stop(`HQ ยังไม่ขึ้น — ดู ${path.join(LOGS, 'start.log')} และ hq.err.log`);
+    return log('  ✓ HQ พร้อม');
 }
 
 /**
@@ -324,18 +378,24 @@ async function main() {
     log(`══ ตั้งค่าเครื่องหลัก ResFlow ที่ ${ROOT}`);
     if (process.platform !== 'win32') stop('ใช้ได้บน Windows เท่านั้น');
 
+    loadEnv(path.join(ROOT, '.env'));
+    ROLE = ['branch', 'both', 'hq'].includes(ROLE_ARG) ? ROLE_ARG : require('./role').getRole();
     await stepEnv();
+    stepRole();
     await stepDocker();
     await stepDatabase();
+    if (ROLE === 'hq') return setupHqOnly();
     stepPackages();
     stepMigrate();
     await stepSeed();
     const ocr = stepOcr();
     stepTessdata();
+    if (ROLE === 'both') stepHq();
     stepAutostart();
     stepNoSleep();
     stepFirewall();
     await stepStart(ocr.ovNew);
+    if (ROLE === 'both') await stepStartHq();
     // ระบบเปิดค้างอยู่ก่อนติดตั้งตัวอ่านสลิป → สั่งตัวเปิดระบบอีกรอบ (เปิดเฉพาะส่วนที่ดับอยู่)
     if (ocr.paddle || ocr.ov) run('schtasks', ['/Run', '/TN', 'ResFlow']);
     // ตัวอ่านสลิปโหลดโมเดลหลัง API — รอดูว่าขึ้นด้วยตัวไหน (ไม่เกิน 2 นาที)
@@ -355,12 +415,38 @@ async function main() {
     : !ocr.paddle ? '⚠ ยังไม่ได้ติดตั้ง — กดไฟล์ติดตั้งอีกครั้งเพื่อลองใหม่'
     : '⚠ ยังไม่ขึ้น — รีสตาร์ทเครื่อง 1 ครั้ง ถ้ายังไม่ขึ้นส่ง logs\\ocr.err.log ให้ช่าง'}
 
+${ROLE === 'both' ? `
+  ส่วนกลาง (HQ): ${hqUrl()}  ชื่อ owner
+  จับคู่สาขา: หน้า HQ › สาขา › เพิ่มสาขา → ที่สาขา ภาพรวม › ส่วนกลาง กรอก http://localhost:${hqPort()} กับรหัส
+` : ''}
   ยังต้องทำเอง (ดู INSTALL.md ข้อ 3–6):
    1. ให้ Windows login เอง — Win+R พิมพ์ netplwiz เอาติ๊กออก
    2. BIOS: Restore on AC Power Loss = Power On
    3. จอง IP เครื่องนี้ที่เราเตอร์
    4. ตั้งค่าร้าน เปลี่ยนรหัสผ่าน เครื่องพิมพ์ จับคู่ตู้สั่งอาหาร
    5. รีสตาร์ทเครื่องหนึ่งครั้ง แล้วเช็กว่าระบบขึ้นเองภายใน 3 นาที
+`);
+    log('══ เสร็จ');
+}
+
+/** เครื่องส่วนกลางอย่างเดียว — ไม่มีหน้าร้าน ตัวอ่านสลิป หรือจอ */
+async function setupHqOnly() {
+    stepHq();
+    stepAutostart();
+    stepNoSleep();
+    stepHqFirewall();
+    await stepStartHq();
+    spawn('explorer.exe', [hqUrl()], { detached: true, stdio: 'ignore' }).unref();
+    const ip = lanIps()[0] || '<IP เครื่องนี้>';
+    console.log(`
+════════════════════════════════════════════════════════
+  ติดตั้งส่วนกลาง (HQ) เสร็จ ✓
+════════════════════════════════════════════════════════
+  หน้า HQ: ${hqUrl()}  ชื่อ owner
+  สาขาในวงเดียวกันกรอก: http://${ip}:${hqPort()}  (ต้องใส่ RF_HQ_ALLOW_HTTP=1 ใน .env ของสาขา)
+  สาขาที่เชื่อมผ่านอินเทอร์เน็ตต้องมี HTTPS หน้าเครื่องนี้ — ดู docs\\HQ.md
+
+  ยังต้องทำเอง: ให้ Windows login เอง (netplwiz) · จอง IP เครื่องนี้ที่เราเตอร์ · รีสตาร์ทหนึ่งครั้งแล้วเช็ก
 `);
     log('══ เสร็จ');
 }

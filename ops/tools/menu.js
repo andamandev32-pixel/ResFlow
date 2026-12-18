@@ -6,7 +6,7 @@
  * ไฟล์ย่อยย้ายไป ops\tools\ (restart-api) — ยังดับเบิลคลิกตรงได้ถ้าเมนูเปิดไม่ขึ้น
  * อัปเดตระบบอยู่ในไฟล์นี้เอง (ไฟล์ update-resflow.bat เดิมลบแล้ว 21/10/2569) — ดู update() ด้านล่าง
  *
- *   ↑ ↓ เลือก · Enter ทำ · กดตัวเลขเลือกตรง · Esc / q ออก
+ *   กดเลข/ตัวอักษรหน้าข้อ = ทำเลย (1–9 แล้วต่อด้วย a b c …) · หรือ ↑ ↓ แล้ว Enter · 0 / Esc / q ออก
  * ไม่มีไลบรารีเพิ่ม (Node อย่างเดียว) · ทำงานได้แม้ไม่มีเน็ต (ยกเว้นข้อ "อัปเดตระบบ" ที่ต้องดึงโค้ด)
  */
 'use strict';
@@ -16,10 +16,14 @@ const path = require('path');
 const http = require('http');
 const readline = require('readline');
 const { spawnSync } = require('child_process');
+const { getRole } = require('./role');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const OPS = path.resolve(__dirname, '..');
 const PORT = 8080;
+const ROLE = getRole();                  // branch · both · hq (อ่าน .env ด้วย)
+const HQ_PORT = parseInt(process.env.HQ_PORT || '8090', 10);
+const startHq = (args = []) => runNode(path.join(__dirname, 'start-hq.js'), args);
 let reloadAfter = false;   // อัปเดตสำเร็จ → กลับเมนูแล้วเปิดเมนูรุ่นใหม่แทน
 
 const C = { rev: '\x1b[7m', dim: '\x1b[2m', b: '\x1b[1m', g: '\x1b[32m', y: '\x1b[33m', r: '\x1b[31m', x: '\x1b[0m' };
@@ -28,25 +32,33 @@ const C = { rev: '\x1b[7m', dim: '\x1b[2m', b: '\x1b[1m', g: '\x1b[32m', y: '\x1
 const runBat = (f, args = []) => spawnSync('cmd', ['/c', path.join(OPS, f), ...args], { stdio: 'inherit', cwd: ROOT });
 const runNode = (f, args = []) => spawnSync(process.execPath, [f, ...args], { stdio: 'inherit', cwd: ROOT });
 
-const ITEMS = [
-    { group: 'ใช้ประจำ' },
-    { label: 'ตรวจสถานะระบบ', desc: 'API · ฐานข้อมูล · ตัวอ่านสลิป ทำงานอยู่ไหม — ดูก่อนเมื่อหน้าร้านมีปัญหา', run: status },
-    { label: 'รีสตาร์ทระบบ (API)', desc: 'หน้าเว็บค้าง / เพิ่งอัปเดตโค้ด / ปุ่มใหม่ขึ้น "Route … not found"', run: () => runBat('tools\\restart-api.bat') },
-    { label: 'ดูที่อยู่เครื่องเซิร์ฟเวอร์ (IP)', desc: 'ใช้ตั้งเครื่องใหม่ — กรอกใน screen-edge.bat ของเครื่องคีออสก์/ครัว/จอคิว', run: showIp },
-    { label: 'เปิดจอบนเครื่องนี้ (คีออสก์ · แคชเชียร์ · ครัว · จอคิว)', desc: 'เปิดเต็มจอพร้อมเสียง (คีออสก์/แคชเชียร์ใช้ Chrome) — เครื่องอื่นใช้ไฟล์ screen-edge.bat', run: () => runBat('screen-edge.bat') },
-    { label: 'สำรองข้อมูลตอนนี้', desc: 'ปกติสำรองเองทุกคืน 23:30 — กดเองก่อนทำอะไรเสี่ยง ๆ', run: () => runNode(path.join(OPS, 'backup.js'), ['--reason=manual']) },
+// หน้าแรกมีเฉพาะงานที่ใช้บ่อย — งานนาน ๆ ครั้งอยู่ในหน้าย่อย (sub)
+// only: 'branch' = เครื่องที่มีหน้าร้าน · 'hq' = เครื่องที่รันส่วนกลาง · ไม่ใส่ = ทุกเครื่อง
+const SETUP = [
     { label: 'ดู log ล่าสุด', desc: 'บรรทัดท้าย ๆ ของ log ระบบ · สำรองข้อมูล · การเปิดระบบ — ส่งให้ช่างดูได้', run: showLogs },
-    { group: 'นาน ๆ ครั้ง' },
-    { label: 'อัปเดตระบบเป็นรุ่นใหม่', desc: 'สำรอง → ดึงโค้ดใหม่ (ต้องมีเน็ต) → ไลบรารี → อัปเดตฐานข้อมูล → รีสตาร์ท · ระบบหยุด ~1 นาที', run: update },
-    { label: 'ล้างข้อมูลขาย (ก่อนเปิดร้านจริง)', desc: 'ลบออเดอร์/การชำระ/รอบขาย — เก็บเมนู ผู้ใช้ อุปกรณ์ · ถามก่อนว่าจะสำรองไหม', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-transactions.js')) },
-    { label: 'ล้างเมนูในเครื่อง (ก่อนจับคู่ส่วนกลาง)', desc: 'ลบหมวด/สินค้า/ตัวเลือก เช่นเมนูตัวอย่าง — เก็บผู้ใช้ อุปกรณ์ ค่าตั้ง · สำรองให้ก่อน', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-menu.js')) },
+    { only: 'hq', label: 'ปิดระบบส่วนกลาง (HQ)', desc: 'สาขายังขายได้ตามปกติ ข้อมูลส่งตามเมื่อเปิด HQ ใหม่ (เปิด = "รีสตาร์ทระบบ")', run: () => startHq(['--stop']) },
+    { only: 'branch', label: 'ล้างข้อมูลขาย (ก่อนเปิดร้านจริง)', desc: 'ลบออเดอร์/การชำระ/รอบขาย — เก็บเมนู ผู้ใช้ อุปกรณ์ · ถามก่อนว่าจะสำรองไหม', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-transactions.js')) },
+    { only: 'branch', label: 'ล้างเมนูในเครื่อง (ก่อนจับคู่ส่วนกลาง)', desc: 'ลบหมวด/สินค้า/ตัวเลือก เช่นเมนูตัวอย่าง — เก็บผู้ใช้ อุปกรณ์ ค่าตั้ง · สำรองให้ก่อน', run: () => runNode(path.join(ROOT, 'api', 'src', 'db', 'clear-menu.js')) },
     { label: 'ตั้งให้ระบบเปิดเองตอนเปิดเครื่อง', desc: 'Task Scheduler: เปิดระบบตอน login + สำรองทุกคืน 23:30', run: () => runNode(path.join(__dirname, 'install-autostart.js')) },
-    { label: 'เปลี่ยนรหัสผ่านฐานข้อมูล', desc: 'ทำครั้งเดียวตอนติดตั้ง — เปลี่ยนจากรหัสเริ่มต้นเป็นรหัสสุ่ม แล้วรีสตาร์ท', run: () => { const r = runNode(path.join(__dirname, 'rotate-db-password.js')); if (r.status === 0) runBat('tools\\restart-api.bat'); } },
+    { label: 'เปลี่ยนรหัสผ่านฐานข้อมูล', desc: 'ทำครั้งเดียวตอนติดตั้ง — เปลี่ยนจากรหัสเริ่มต้นเป็นรหัสสุ่ม แล้วรีสตาร์ท', run: () => { const r = runNode(path.join(__dirname, 'rotate-db-password.js')); if (r.status === 0) restart(); } },
     { label: 'ติดตั้งซ้ำ / ซ่อมระบบ', desc: 'ตรวจ Git · Node · Docker · ฐานข้อมูล · ไฟร์วอลล์ ทำเฉพาะส่วนที่ขาด — เปิดหน้าต่างใหม่ (กด Yes)', run: () => runBat('resflow.bat', ['install']) },
-    { group: '' },
-    { label: 'ออก', desc: '', run: null },
+    { label: 'กลับ', back: true },
 ];
-const PICKABLE = ITEMS.map((x, i) => (x.label ? i : -1)).filter((i) => i >= 0);
+const MAIN = [
+    { label: 'ตรวจสถานะระบบ และที่อยู่ (IP)', desc: 'ระบบทำงานอยู่ไหม · ที่อยู่สำหรับกรอกบนจอเครื่องอื่น — ดูก่อนเมื่อหน้าร้านมีปัญหา', run: status },
+    { label: 'รีสตาร์ทระบบ', desc: 'หน้าเว็บค้าง / เพิ่งอัปเดต / ปุ่มใหม่ขึ้น "Route … not found" / เปิดส่วนกลาง (HQ)', run: restart },
+    { only: 'branch', label: 'เปิดจอบนเครื่องนี้', desc: 'คีออสก์ · แคชเชียร์ · ครัว · จอคิว — เครื่องอื่นใช้ไฟล์ screen-edge.bat', run: () => runBat('screen-edge.bat') },
+    { label: 'สำรองข้อมูลตอนนี้', desc: 'ปกติสำรองเองทุกคืน 23:30 — กดเองก่อนทำอะไรเสี่ยง ๆ', run: () => runNode(path.join(OPS, 'backup.js'), ['--reason=manual']) },
+    { label: 'อัปเดตระบบเป็นรุ่นใหม่', desc: 'สำรอง → ดึงโค้ดใหม่ (ต้องมีเน็ต) → ไลบรารี → อัปเดตฐานข้อมูล → รีสตาร์ท · ระบบหยุด ~1 นาที', run: update },
+    { label: 'ตั้งค่าและซ่อมแซม ›', desc: 'ดู log · ล้างข้อมูล · เปิดเองตอนบูต · รหัสฐานข้อมูล · ติดตั้งซ้ำ', sub: SETUP },
+    { label: 'ออก', desc: '', quit: true },
+];
+let ITEMS, PICKABLE;   // หน้าที่แสดงอยู่
+
+function restart() {
+    if (ROLE !== 'hq') runBat('tools\\restart-api.bat');
+    if (ROLE !== 'branch') startHq();
+}
 
 /* ── อัปเดตระบบ ─────────────────────────────────────────────
  * 1 สำรองก่อน (พังแล้วกู้ได้) · 2 git pull · 3 ไลบรารี (เฉพาะเมื่อ package-lock เปลี่ยน/ของหาย)
@@ -106,6 +118,10 @@ async function update() {
 }
 
 async function updateFinish() {
+    if (ROLE === 'hq') {
+        console.log(`\n${C.b}[3-5/5] ไลบรารี · ฐานข้อมูล · รีสตาร์ท HQ…${C.x}`);
+        return startHq().status === 0 || fail('เปิด HQ ไม่สำเร็จ — ถ่ายรูปข้อความด้านบนส่งช่าง · ไฟล์สำรองอยู่ใน backup\\');
+    }
     console.log(`\n${C.b}[3/5] ไลบรารี…${C.x}`);
     const libs = libsNeeded();
     if (!libs.need) {
@@ -137,6 +153,7 @@ async function updateFinish() {
     if (!(await startApi())) {
         return fail('API ไม่กลับมา — เปิด logs\\api.err.log กับ logs\\start.log ถ่ายรูปบรรทัดท้าย ๆ ส่งช่าง');
     }
+    if (ROLE === 'both' && startHq().status !== 0) return fail('สาขาอัปเดตแล้ว แต่ HQ เปิดไม่ขึ้น — ถ่ายรูปข้อความด้านบนส่งช่าง');
     console.log(`\n${C.g}${C.b}  ✓ อัปเดตเสร็จ — ระบบทำงานด้วยรุ่นใหม่แล้ว${C.x}`);
     console.log(`${C.dim}  หน้าเว็บที่เปิดค้างไว้ (แคชเชียร์ · ครัว · ตู้) โหลดรุ่นใหม่เอง${C.x}`);
     return true;
@@ -158,6 +175,11 @@ function get(url, ms = 3000) {
 async function status() {
     const line = (ok, name, info) => console.log(`  ${ok ? C.g + '✓' : C.r + '✗'}${C.x} ${name.padEnd(22)} ${C.dim}${info}${C.x}`);
     console.log('\n  กำลังตรวจ…\n');
+    if (ROLE !== 'branch') {
+        const hq = await get(`http://127.0.0.1:${HQ_PORT}/health`);
+        line(hq.ok, 'ส่วนกลาง (HQ)', hq.ok ? `พอร์ต ${HQ_PORT}` : 'ไม่ตอบ → ลอง "รีสตาร์ทระบบ"');
+    }
+    if (ROLE === 'hq') return;   // เครื่องส่วนกลางอย่างเดียว ไม่มีจอหน้าร้านให้กรอกที่อยู่
     const api = await get(`http://127.0.0.1:${PORT}/api/health`);
     let db = '';
     try { const j = JSON.parse(api.body); db = j.ok ? `ตอบใน ${j.db} ms` : ''; } catch { /* ไม่ใช่ JSON */ }
@@ -168,7 +190,7 @@ async function status() {
     try { engine = JSON.parse(ocr.body).engine || ''; } catch { /* ไม่ใช่ JSON */ }
     line(ocr.ok, 'ตัวอ่านสลิป (OCR)', ocr.ok ? 'ทำงาน · ' + engine : 'ไม่ตอบ — สลิปจะรอแคชเชียร์ตรวจบ่อยขึ้น (ร้านยังขายได้)');
     const ips = lanIps();
-    line(ips.length > 0, 'เครือข่ายร้าน', ips.length ? ips.map((x) => x.ip).join(', ') : 'ยังไม่ได้ต่อ Wi-Fi/LAN');
+    showIp();
 }
 
 function lanIps() {
@@ -199,25 +221,33 @@ function showLogs() {
     };
     for (const [f, n, title] of [['start.log', 8, 'การเปิดระบบ'], ['backup.log', 6, 'สำรองข้อมูล'],
                                  ['api.err.log', 10, 'ข้อผิดพลาดของระบบ'], ['api.log', 10, 'ระบบ (API)'],
-                                 ['ocr.err.log', 6, 'ตัวอ่านสลิป']]) {
+                                 ['ocr.err.log', 6, 'ตัวอ่านสลิป'],
+                                 ['hq.err.log', 6, 'ระบบส่วนกลาง (HQ)']]) {
         console.log(`\n${C.b}── ${title} (logs\\${f}) ──${C.x}`);
         tail(f, n);
     }
 }
 
 /* ── หน้าจอเมนู ─────────────────────────────────────────── */
-let sel = PICKABLE[0];
+let sel;
 let busy = false;
+
+function openPage(list) {
+    ITEMS = list.filter((x) => !x.only || (x.only === 'hq' ? ROLE !== 'branch' : ROLE !== 'hq'));
+    PICKABLE = ITEMS.map((x, i) => i);
+    sel = 0;
+}
+
+/** ปุ่มของข้อที่ n (เริ่มที่ 1) — ปุ่มเดียวต่อข้อ เกิน 9 ใช้ตัวอักษร (ไม่ถึง q ที่แปลว่าออก) */
+const hotkey = (n) => (n <= 9 ? String(n) : String.fromCharCode('a'.charCodeAt(0) + n - 10));
 
 function draw() {
     console.clear();
-    console.log(`${C.b}${C.g}  ☕ ResFlow — เมนูดูแลระบบ${C.x}   ${C.dim}↑ ↓ เลือก · Enter ทำ · Esc ออก${C.x}\n`);
-    let n = 0;
+    console.log(`${C.b}${C.g}  ☕ ResFlow — เมนูดูแลระบบ${C.x}   ${C.dim}กดเลขหรือตัวอักษรหน้าข้อได้เลย · Esc ออก${C.x}\n`);
     ITEMS.forEach((it, i) => {
-        if (!it.label) { if (it.group) console.log(`\n  ${C.dim}${it.group}${C.x}`); return; }
-        n++;
-        const num = it.run ? String(n).padStart(2) : ' 0';
-        const text = ` ${num}  ${it.label} `;
+        const last = i === ITEMS.length - 1;   // ออก / กลับ = ปุ่ม 0
+        const text = ` ${last ? ' 0' : hotkey(i + 1).toUpperCase().padStart(2)}  ${it.label} `;
+        if (last) console.log('');
         console.log(i === sel ? `  ${C.rev}${C.b}▶${text}${C.x}` : `   ${text}`);
     });
     const cur = ITEMS[sel];
@@ -232,7 +262,8 @@ function move(d) {
 
 async function choose() {
     const it = ITEMS[sel];
-    if (!it.run) return quit();
+    if (it.quit) return quit();
+    if (it.sub || it.back) { openPage(it.sub || MAIN); return draw(); }
     busy = true;
     // หยุดอ่านก่อน แล้วค่อยออกจากโหมดดิบ — สลับกันบน Windows จะมีการอ่านบรรทัดค้างอยู่
     // บรรทัดแรกที่พิมพ์ในงานลูก (เช่น n ของล้างข้อมูลขาย) ถูกเมนูแย่งไป
@@ -275,16 +306,20 @@ if (!process.stdin.isTTY) {
 }
 readline.emitKeypressEvents(process.stdin);
 process.stdin.setRawMode(true);
+openPage(MAIN);
 process.stdin.on('keypress', (str, key) => {
     if (busy || !key) return;
     if (key.name === 'up') move(-1);
     else if (key.name === 'down') move(1);
     else if (key.name === 'return') choose();
-    else if (key.name === 'escape' || key.name === 'q' || (key.ctrl && key.name === 'c')) quit();
-    else if (/^[0-9]$/.test(str || '')) {
-        const n = Number(str);
-        const target = n === 0 ? PICKABLE[PICKABLE.length - 1] : PICKABLE[n - 1];
-        if (target != null) { sel = target; draw(); choose(); }
+    else if (key.name === 'escape' || key.name === 'q' || (key.ctrl && key.name === 'c')) {
+        if (ITEMS[ITEMS.length - 1].back && !key.ctrl) { openPage(MAIN); draw(); } else quit();
+    }
+    else {
+        const k = String(str || '').toLowerCase();
+        // 0 = ข้อ "ออก" / "กลับ" (ท้ายสุด) · ปุ่มอื่นต้องตรงกับข้อที่แสดงอยู่เท่านั้น
+        const i = k === '0' ? PICKABLE.length - 1 : PICKABLE.slice(0, -1).findIndex((_, j) => hotkey(j + 1) === k);
+        if (i >= 0) { sel = PICKABLE[i]; draw(); choose(); }
     }
 });
 draw();

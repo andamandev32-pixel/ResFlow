@@ -19,7 +19,8 @@ rem   - "resflow.bat install" = run the installer again (repair). Safe to
 rem       repeat: every step checks first and skips what is already done.
 rem
 rem  Works on its own (USB stick / downloaded from GitHub) or from inside the repo.
-rem  "Ready" = Node.js found + api\node_modules\.resflow-lock (written by tools\setup-shop.js).
+rem  "Ready" = Node.js found + .resflow-lock in api\node_modules or hq\node_modules.
+rem  The installer asks first: Branch / Branch + HQ / HQ only.
 rem  No labels/goto on purpose: this file may arrive with LF line endings
 rem  (raw download from GitHub) and cmd mis-reads labels in LF files.
 rem  The installer runs from a copy in %TEMP%: "git pull" may replace this
@@ -39,7 +40,10 @@ if not defined DIR if exist "D:\resflow\ops\tools\menu.js" set "DIR=D:\resflow"
 if not defined DIR if exist "C:\resflow\ops\tools\menu.js" set "DIR=C:\resflow"
 
 set "READY=0"
-if defined DIR if exist "%DIR%\api\node_modules\.resflow-lock" (
+set "LOCKED=0"
+if defined DIR if exist "%DIR%\api\node_modules\.resflow-lock" set "LOCKED=1"
+if defined DIR if exist "%DIR%\hq\node_modules\.resflow-lock" set "LOCKED=1"
+if "%LOCKED%"=="1" (
     where node >nul 2>&1
     if not errorlevel 1 set "READY=1"
 )
@@ -110,6 +114,30 @@ if /i not "%~2"=="--from-temp" (
 )
 title ResFlow installer
 
+rem ---- what is this computer for? (saved as RF_ROLE in .env) --------
+rem  Default = the last answer. .env wins; before the folder exists the answer
+rem  is kept in ProgramData so the run after a restart can offer it again.
+set "PICK=1"
+set "SAVED="
+if exist "%ProgramData%\resflow-role.txt" set /p SAVED=<"%ProgramData%\resflow-role.txt"
+if defined DIR for /f "tokens=2 delims==" %%A in ('findstr /b /c:"RF_ROLE=" "%DIR%\.env" 2^>nul') do set "SAVED=%%A"
+if /i "!SAVED!"=="both" set "PICK=2"
+if /i "!SAVED!"=="hq" set "PICK=3"
+echo  What is this computer for?
+echo    1  Branch         - the shop server: POS, kitchen, kiosk
+echo    2  Branch + HQ    - shop server and head office on one computer
+echo    3  HQ only        - head office, no shop screens
+choice /c 123 /n /m "  Press 1, 2 or 3 (last time: !PICK!): "
+if "!errorlevel!"=="1" set "PICK=1"
+if "!errorlevel!"=="2" set "PICK=2"
+if "!errorlevel!"=="3" set "PICK=3"
+set "ROLE=branch"
+if "!PICK!"=="2" set "ROLE=both"
+if "!PICK!"=="3" set "ROLE=hq"
+>"%ProgramData%\resflow-role.txt" echo !ROLE!
+echo  Selected: !ROLE!
+echo.
+
 where winget >nul 2>&1
 if errorlevel 1 (
     echo  [x] winget not found. Open Microsoft Store, install/update "App Installer",
@@ -152,11 +180,14 @@ if exist "%NODE%" (
 
 rem ---- 3. Python 3.11 (slip reader needs exactly 3.11) -------------
 set "PYOK=0"
+if "%ROLE%"=="hq" set "PYOK=1"
 py -3.11 -c "import sys" >nul 2>&1
 if not errorlevel 1 set "PYOK=1"
 if exist "%ProgramFiles%\Python311\python.exe" set "PYOK=1"
 if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYOK=1"
-if "%PYOK%"=="1" (
+if "%ROLE%"=="hq" (
+    echo  [3/5] Python 3.11 .... not needed for HQ
+) else if "%PYOK%"=="1" (
     echo  [3/5] Python 3.11 .... already installed
 ) else (
     echo  [3/5] Python 3.11 .... installing
@@ -263,7 +294,7 @@ rem  Freshly installed programs are not on this window's PATH yet
 set "PATH=%ProgramFiles%\nodejs;%ProgramFiles%\Git\cmd;%ProgramFiles%\Docker\Docker\resources\bin;%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;%PATH%"
 
 echo.
-"%NODE%" "%DIR%\ops\tools\setup-shop.js"
+"%NODE%" "%DIR%\ops\tools\setup-shop.js" --role=%ROLE%
 set "RC=%errorlevel%"
 
 rem  Desktop shortcut for every user -> the menu inside the ResFlow folder

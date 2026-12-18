@@ -26,3 +26,8 @@ body[data-page="waiter"] .rf-w-empty { padding: 32px 12px; text-align: center; c
     body[data-page="waiter"] .rf-w-new { flex: 1 1 100%; }
     body[data-page="waiter"] .rf-w-grid { grid-template-columns: minmax(0, 1fr); }
 }
+body[data-page="waiter"] .rf-w-tabs { margin-bottom: 14px; }
+body[data-page="waiter"] .rf-w-tabs button { flex: 1; justify-content: center; }
+body[data-page="waiter"] .rf-w-tabs { display: flex; }
+body[data-page="waiter"] .rf-tbar { margin-bottom: 12px; }
+@media (max-width: 560px) { body[data-page="waiter"] .rf-tbar .rf-tsearch { flex: 1 1 100%; width: 100%; } }

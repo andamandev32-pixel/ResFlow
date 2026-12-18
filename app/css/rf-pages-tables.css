@@ -14,12 +14,12 @@
 }
 
 /* ── drawer ของโต๊ะ ── */
-body[data-page="tables"] .drawer-footer { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-body[data-page="tables"] .drawer-footer .btn { white-space: nowrap; }
-body[data-page="tables"] .drawer-body { line-height: 1.55; }
-body[data-page="tables"] .drawer-body .ds-note { margin-bottom: 12px; }
-body[data-page="tables"] .rf-tab-head { margin-bottom: 14px; gap: 8px 12px; }
-body[data-page="tables"] .rf-tab-head > div { display: flex; align-items: center; gap: 8px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .drawer-footer { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .drawer-footer .btn { white-space: nowrap; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .drawer-body { line-height: 1.55; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .drawer-body .ds-note { margin-bottom: 12px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tab-head { margin-bottom: 14px; gap: 8px 12px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tab-head > div { display: flex; align-items: center; gap: 8px; }
 :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-muted { font-size: 13px; color: var(--text-muted); }
 :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-round {
     padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px;
@@ -158,92 +158,92 @@ body[data-page="tables"] .rf-tab-head > div { display: flex; align-items: center
     :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op { grid-template-columns: 1fr; gap: 12px; }
     :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px 14px; }
     :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-search { margin: 12px 14px 0; }
-    body[data-page="tables"] .drawer-footer .btn { flex: 1 1 auto; justify-content: center; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .drawer-footer .btn { flex: 1 1 auto; justify-content: center; }
 }
 
 /* ══ แถบกรอง ══ */
-body[data-page="tables"] .rf-tbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-body[data-page="tables"] .rf-tfilter { display: inline-flex; gap: 8px; }
-body[data-page="tables"] .rf-tfilter button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tfilter { display: inline-flex; gap: 8px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tfilter button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
     border: 1px solid var(--border-strong, #cfd3d9); background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
-body[data-page="tables"] .rf-tfilter button b { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: var(--brand-bg-strong, #eceff1); font-size: 12.5px; text-align: center; }
-body[data-page="tables"] .rf-tfilter button.on { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); font-weight: 800; }
-body[data-page="tables"] .rf-tfilter button.on b { background: #fff; }
-body[data-page="tables"] .rf-tsearch { width: 220px; min-height: 40px; border-radius: 10px; margin-left: auto; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tfilter button b { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: var(--brand-bg-strong, #eceff1); font-size: 12.5px; text-align: center; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tfilter button.on { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); font-weight: 800; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tfilter button.on b { background: #fff; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tsearch { width: 220px; min-height: 40px; border-radius: 10px; margin-left: auto; }
 
 /* ══ ผังโต๊ะ: กรอบเดียว — หัว (คำอธิบายสี) · ตารางโต๊ะ · แถบเปิดโต๊ะ ══ */
-body[data-page="tables"] .rf-floor { border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; }
-body[data-page="tables"] .rf-floor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor { border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
     padding: 16px 20px 0; }
-body[data-page="tables"] .rf-floor-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
-body[data-page="tables"] .rf-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
-body[data-page="tables"] .rf-legend span { display: inline-flex; align-items: center; gap: 6px; }
-body[data-page="tables"] .rf-legend i { width: 11px; height: 11px; border-radius: 3px; background: #DDE0DF; }
-body[data-page="tables"] .rf-legend .is-open i { background: var(--status-info, #3579EA); }
-body[data-page="tables"] .rf-legend .is-bill i { background: #F2C23E; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-legend i { width: 11px; height: 11px; border-radius: 3px; background: #DDE0DF; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-legend .is-open i { background: var(--status-info, #3579EA); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-legend .is-bill i { background: #F2C23E; }
 
-body[data-page="tables"] .rf-floor-body { padding: 20px; min-height: 240px; }
-body[data-page="tables"] .rf-floor-zone { margin: 4px 0 10px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
-body[data-page="tables"] .rf-floor-grid + .rf-floor-zone { margin-top: 22px; }
-body[data-page="tables"] .rf-floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 20px; }
-body[data-page="tables"] .rf-floor-empty { padding: 56px 16px; text-align: center; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-body { padding: 20px; min-height: 240px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-zone { margin: 4px 0 10px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-grid + .rf-floor-zone { margin-top: 22px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 20px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-empty { padding: 56px 16px; text-align: center; color: var(--text-muted); }
 /* โต๊ะหนึ่งตัว = เก้าอี้แถวบน · หน้าโต๊ะ · เก้าอี้แถวล่าง (สีบอกสถานะ ทั้งตัวหนังสือด้วย ไม่พึ่งสีอย่างเดียว) */
-body[data-page="tables"] .rf-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
     cursor: pointer; font: inherit; text-align: center; }
-body[data-page="tables"] .rf-chairs { display: flex; justify-content: center; gap: 8px; height: 9px; }
-body[data-page="tables"] .rf-chairs i { flex: 0 1 28px; border-radius: 5px; background: #D5DAD7; }
-body[data-page="tables"] .rf-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 100px; padding: 8px 6px;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-chairs { display: flex; justify-content: center; gap: 8px; height: 9px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-chairs i { flex: 0 1 28px; border-radius: 5px; background: #D5DAD7; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 100px; padding: 8px 6px;
     border: 1.5px solid #D5DAD7; border-radius: 16px; background: #fff; transition: border-color .15s; }
-body[data-page="tables"] .rf-tile:hover .rf-top { border-color: #8F9994; }
-body[data-page="tables"] .rf-tile:focus-visible { outline: none; }
-body[data-page="tables"] .rf-tile:focus-visible .rf-top { outline: 2px solid var(--primary); outline-offset: 2px; }
-body[data-page="tables"] .rf-tile-name { font-size: 22px; font-weight: 800; line-height: 1.2; color: #111; overflow-wrap: anywhere; }
-body[data-page="tables"] .rf-tile-state { font-size: 13px; font-weight: 700; color: var(--text-muted); }
-body[data-page="tables"] .rf-tile-sub { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-body[data-page="tables"] .rf-tile-wait { margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: #fff; font-size: 12px; font-weight: 700; color: #B25400; }
-body[data-page="tables"] .rf-tile.is-open .rf-top { background: var(--status-info-soft, #EEF4FE); border-color: var(--status-info, #3579EA); }
-body[data-page="tables"] .rf-tile.is-open .rf-chairs i { background: var(--status-info, #3579EA); }
-body[data-page="tables"] .rf-tile.is-open .rf-tile-state { color: var(--status-info-strong, #1E5BC6); }
-body[data-page="tables"] .rf-tile.is-bill .rf-top { background: #FFF6DB; border-color: #F2C23E; }
-body[data-page="tables"] .rf-tile.is-bill .rf-chairs i { background: #F2C23E; }
-body[data-page="tables"] .rf-tile.is-bill .rf-tile-state { color: var(--status-warning-strong, #8A6400); }
-body[data-page="tables"] .rf-tile.is-sel .rf-top { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 1px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile:hover .rf-top { border-color: #8F9994; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile:focus-visible { outline: none; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile:focus-visible .rf-top { outline: 2px solid var(--primary); outline-offset: 2px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-name { font-size: 22px; font-weight: 800; line-height: 1.2; color: #111; overflow-wrap: anywhere; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-state { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-sub { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-wait { margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: #fff; font-size: 12px; font-weight: 700; color: #B25400; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-open .rf-top { background: var(--status-info-soft, #EEF4FE); border-color: var(--status-info, #3579EA); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-open .rf-chairs i { background: var(--status-info, #3579EA); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-open .rf-tile-state { color: var(--status-info-strong, #1E5BC6); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-bill .rf-top { background: #FFF6DB; border-color: #F2C23E; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-bill .rf-chairs i { background: #F2C23E; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-bill .rf-tile-state { color: var(--status-warning-strong, #8A6400); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-sel .rf-top { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 1px; }
 
 /* แถบล่างเกาะขอบจอ — ผังยาวแค่ไหนก็กดเปิดโต๊ะได้ · ปุ่มสูง 48px ขึ้นไป กดง่ายบนจอสัมผัส */
-body[data-page="tables"] .rf-floor-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap;
     padding: 18px 24px; min-height: 108px; border-top: 1px solid var(--cf-line, #E6EAE7); border-radius: 0 0 14px 14px; background: #fff; }
-body[data-page="tables"] .rf-floor-msg { margin-right: auto; font-size: 18px; font-weight: 800; color: #111; }
-body[data-page="tables"] .rf-floor-msg.is-hint { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-body[data-page="tables"] .rf-floor-msg b { color: var(--status-danger-strong, #B42318); }
-body[data-page="tables"] .rf-floor-guests { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; color: var(--text-secondary); }
-body[data-page="tables"] .rf-floor-guests button { width: 48px; height: 48px; border-radius: 12px; cursor: pointer; border: 1.5px solid var(--border-strong, #c4cac7);
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-msg { margin-right: auto; font-size: 18px; font-weight: 800; color: #111; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-msg.is-hint { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-msg b { color: var(--status-danger-strong, #B42318); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests button { width: 48px; height: 48px; border-radius: 12px; cursor: pointer; border: 1.5px solid var(--border-strong, #c4cac7);
     background: #fff; font: 700 34px/1 var(--font-main); color: #111; touch-action: manipulation; }
-body[data-page="tables"] .rf-floor-guests button:hover { background: var(--brand-bg, #f1f2f1); }
-body[data-page="tables"] .rf-floor-guests b { min-width: 36px; text-align: center; font-size: 24px; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
-body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24px; border-radius: 12px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests button:hover { background: var(--brand-bg, #f1f2f1); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests b { min-width: 36px; text-align: center; font-size: 24px; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-bar .btn { min-height: 48px; padding: 10px 24px; border-radius: 12px; font-size: 16px; font-weight: 800; white-space: nowrap; }
 
 @media (max-width: 760px) {
-    body[data-page="tables"] .rf-floor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
-    body[data-page="tables"] .rf-floor-body { padding: 12px; }
-    body[data-page="tables"] .rf-top { min-height: 88px; }
-    body[data-page="tables"] .rf-tile-name { font-size: 19px; }
-    body[data-page="tables"] .rf-floor-bar { gap: 12px; padding: 14px; }
-    body[data-page="tables"] .rf-floor-msg { font-size: 16px; }
-    body[data-page="tables"] .rf-floor-msg.is-hint { font-size: 16px; }
-    body[data-page="tables"] .rf-floor-guests { flex: 1 1 100%; justify-content: space-between; font-size: 18px; }
-    body[data-page="tables"] .rf-floor-guests button { width: 60px; height: 60px; }
-    body[data-page="tables"] .rf-floor-bar .btn { flex: 1 1 100%; justify-content: center; min-height: 62px; padding: 12px; font-size: 20px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-body { padding: 12px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-top { min-height: 88px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-name { font-size: 19px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-bar { gap: 12px; padding: 14px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-msg { font-size: 16px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-msg.is-hint { font-size: 16px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests { flex: 1 1 100%; justify-content: space-between; font-size: 18px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-guests button { width: 60px; height: 60px; }
+    :is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-bar .btn { flex: 1 1 100%; justify-content: center; min-height: 62px; padding: 12px; font-size: 20px; }
 }
 
 /* ══ POS / โต๊ะ: การ์ดเมนูใหญ่ขึ้น กดง่ายบนแท็บเล็ต · ขอบชัด · ราคาเด่น (หน้าพนักงานเท่านั้น) ══ */
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item { min-height: 96px; padding: 14px 16px; justify-content: space-between; gap: 6px;
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item { min-height: 96px; padding: 14px 16px; justify-content: space-between; gap: 6px;
     border: 1.5px solid var(--border-strong, #c4cac7); border-radius: 12px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item-name { font-size: 16px; font-weight: 700; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item-sub { font-size: 17px; font-weight: 800; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-bg); }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-menu, :is(body[data-page="pos"], body[data-page="tables"]) .rf-op-cart { border-width: 1px; border-radius: 14px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-search { min-height: 44px; font-size: 15px; border: 1.5px solid var(--border-strong, #c4cac7); border-radius: 10px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item-name { font-size: 16px; font-weight: 700; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item-sub { font-size: 17px; font-weight: 800; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-bg); }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-menu, :is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-cart { border-width: 1px; border-radius: 14px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-search { min-height: 44px; font-size: 15px; border: 1.5px solid var(--border-strong, #c4cac7); border-radius: 10px; }
 
 /* ══ แผงสั่งอาหารแบบพนักงาน (rich): การ์ดมีรูป/สีหมวด · ค้นหามีแว่นขยาย+ล้าง · ล้างรายการ · ถังขยะ ══ */
 .rf-op-grid:has(.is-rich) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -286,9 +286,9 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
     background: #d92d20; color: #fff; font-size: 12.5px; font-weight: 800; }
 .rf-badge-n[hidden] { display: none; }
 
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich { min-height: 172px; padding: 0; gap: 0; justify-content: flex-start; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich .rf-op-item-name { padding: 8px 12px 0; font-size: 15.5px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich .rf-op-item-sub { padding: 2px 12px 10px; margin-top: auto; font-size: 17px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich { min-height: 172px; padding: 0; gap: 0; justify-content: flex-start; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich .rf-op-item-name { padding: 8px 12px 0; font-size: 15.5px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich .rf-op-item-sub { padding: 2px 12px 10px; margin-top: auto; font-size: 17px; }
 
 .rf-op-item.is-rich .rf-op-item-pic { display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
 .rf-op-item.is-rich .rf-op-item-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -302,34 +302,34 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 /* ══ รูปในการ์ดเมนู: สัดส่วน 4:3 ไม่ตัดจานแปลก ๆ ══ */
 .rf-op-item.is-rich .rf-op-item-pic { height: auto; aspect-ratio: 4 / 3; }
 .rf-op-item.is-rich .rf-op-item-pic img { object-position: 50% 55%; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich { min-height: 0; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich { min-height: 0; }
 .rf-op-grid:has(.is-rich) { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); align-content: start; }
 .rf-op-item.is-rich { transition: border-color .12s, transform .08s; }
 .rf-op-item.is-rich:active:not(:disabled) { transform: scale(.97); }
 
 /* ══ หน้าต่างเลือกตัวเลือก (rich): หัวมีรูป · กลุ่มเป็นการ์ด · จำนวนกับปุ่มเพิ่มอยู่แถวเดียวด้านล่าง ══ */
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-sheet { background: rgba(17, 24, 20, .45); }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-sheet-card { border-radius: 18px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-sheet-head.is-rich { gap: 14px; padding: 16px 20px; background: #FAFBFA; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-sheet { background: rgba(17, 24, 20, .45); }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-sheet-card { border-radius: 18px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-sheet-head.is-rich { gap: 14px; padding: 16px 20px; background: #FAFBFA; }
 .rf-op-sheet-img { width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex: none; border: 1px solid var(--cf-line, #E6EAE7); }
 .rf-op-sheet-head.is-rich .rf-op-sheet-title { flex: 1; min-width: 0; }
 .rf-op-sheet-head.is-rich .rf-op-sheet-title b { font-size: 20px !important; }
 .rf-op-sheet-price { display: block; margin-top: 4px; font-size: 18px; font-weight: 800; color: var(--primary-dark); }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-sheet-card { width: min(720px, 100%); }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-sheet-card { width: min(720px, 100%); }
 /* กลุ่มตัวเลือก = หนึ่งแถว: ชื่อกลุ่มอยู่ซ้าย ตัวเลือกเรียงขวา คั่นด้วยเส้นบาง (ไม่ใช่การ์ดต่อกลุ่ม) */
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-sheet-body { background: #fff; padding: 0 20px; gap: 0; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-group { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 14px; align-items: start;
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-sheet-body { background: #fff; padding: 0 20px; gap: 0; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-group { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 14px; align-items: start;
     padding: 12px 0; background: none; border: 0; border-top: 1px solid var(--cf-line, #E6EAE7); border-radius: 0; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-group:first-child { border-top: 0; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-group-name { flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0 0; font-size: 15px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-req, :is(body[data-page="pos"], body[data-page="tables"]) .rf-op-tag { font-size: 11.5px; padding: 0 8px; line-height: 1.6; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-opts { padding-top: 0; gap: 8px; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-opt { min-height: 40px; padding: 6px 14px; font-size: 14.5px; border-width: 1.5px; border-radius: 10px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-group:first-child { border-top: 0; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-group-name { flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0 0; font-size: 15px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-req, :is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-tag { font-size: 11.5px; padding: 0 8px; line-height: 1.6; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-opts { padding-top: 0; gap: 8px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-opt { min-height: 40px; padding: 6px 14px; font-size: 14.5px; border-width: 1.5px; border-radius: 10px; }
 @media (max-width: 560px) {
-    :is(body[data-page="pos"], body[data-page="tables"]) .rf-op-group { grid-template-columns: 1fr; }
-    :is(body[data-page="pos"], body[data-page="tables"]) .rf-op-group-name { flex-direction: row; align-items: center; margin: 0 0 4px; }
+    :is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-group { grid-template-columns: 1fr; }
+    :is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-group-name { flex-direction: row; align-items: center; margin: 0 0 4px; }
 }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-opt.is-on::after { content: ''; top: -7px; right: -7px; width: 18px; height: 18px;
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-opt.is-on::after { content: ''; top: -7px; right: -7px; width: 18px; height: 18px;
     background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/11px no-repeat; }
 .rf-op-sheet-foot.is-rich { background: #fff; padding: 14px 18px; }
 .rf-op-foot-row { display: flex; gap: 14px; align-items: center; }
@@ -339,7 +339,7 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 .rf-op-foot-row .rf-op-submit { flex: 1; min-height: 52px; font-size: 17px; border-radius: 12px; }
 .rf-op-item.is-rich { align-self: start; height: auto; }
 .rf-op-item.is-rich .rf-op-item-name, .rf-op-item.is-rich .rf-op-item-sub { flex: none; }
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich .rf-op-item-sub { margin-top: 2px; padding-bottom: 12px; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich .rf-op-item-sub { margin-top: 2px; padding-bottom: 12px; }
 .rf-op-item.is-rich .rf-op-item-pic { aspect-ratio: auto; height: 0; padding-bottom: 75%; display: block; }
 .rf-op-item.is-rich .rf-op-item-pic b { position: absolute; inset: 0; display: grid; place-items: center; }
 .rf-op-item.is-rich .rf-op-out { z-index: 1; }
@@ -350,7 +350,7 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 .rf-op-item.is-rich .rf-op-item-pic b { position: static; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; background: var(--tint, #eef1ef); }
 .rf-op-item.is-rich .rf-op-out { position: absolute; }
 /* การ์ดเป็น block (ไม่ใช่ flex column) — กริดจะรู้ความสูงรูปจากความกว้างจริง */
-:is(body[data-page="pos"], body[data-page="tables"]) .rf-op-item.is-rich { display: block; text-align: left; position: relative; }
+:is(body[data-page="pos"], :is(body[data-page="tables"], body[data-page="waiter"])) .rf-op-item.is-rich { display: block; text-align: left; position: relative; }
 .rf-op-item.is-rich .rf-op-item-name, .rf-op-item.is-rich .rf-op-item-sub { display: block; }
 .rf-op-grid:has(.is-rich) { grid-auto-rows: max-content; }
 .rf-op-item.is-rich { overflow: visible; }
@@ -381,54 +381,54 @@ body[data-page="tables"] .rf-floor-bar .btn { min-height: 48px; padding: 10px 24
 :is(body[data-page="tables"], body[data-page="pos"], body[data-page="waiter"]) .rf-op-x.is-icon:hover { background: var(--primary); color: #fff; }
 
 /* ══ หน้าต่างโต๊ะที่เปิดอยู่: บิลซ้าย · QR ของมื้อนี้ขวา (จอแคบ QR ลงไปอยู่ล่าง) ══ */
-body[data-page="tables"] .rf-tab-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
-body[data-page="tables"] .rf-tab-main { flex: 1 1 360px; min-width: 0; }
-body[data-page="tables"] .rf-visit-qr { flex: 0 0 260px; margin: 0 auto; position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tab-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tab-main { flex: 1 1 360px; min-width: 0; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-visit-qr { flex: 0 0 260px; margin: 0 auto; position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 16px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; text-align: center; }
-body[data-page="tables"] #tQr { width: 226px; height: 226px; display: flex; align-items: center; justify-content: center; }
-body[data-page="tables"] #tQr svg { width: 100%; height: 100%; }
+:is(body[data-page="tables"], body[data-page="waiter"]) #tQr { width: 226px; height: 226px; display: flex; align-items: center; justify-content: center; }
+:is(body[data-page="tables"], body[data-page="waiter"]) #tQr svg { width: 100%; height: 100%; }
 
 /* ลูกค้าสั่งผ่าน QR รอพนักงานรับ — เหลืองเข้ม เด่นกว่า "รอครัว" */
-body[data-page="tables"] .rf-tile-wait.is-pending { background: #F2C23E; color: #3D2B00; border-radius: 6px; }
-body[data-page="tables"] .rf-round.is-pending { background: #FFF6DB; border-color: #F2C23E; }
-body[data-page="tables"] .rf-round-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
-body[data-page="tables"] .rf-round-act .rf-muted { margin-right: auto; }
-body[data-page="tables"] .rf-tile-wait.is-new { background: var(--primary); color: #fff; border-radius: 6px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-wait.is-pending { background: #F2C23E; color: #3D2B00; border-radius: 6px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-round.is-pending { background: #FFF6DB; border-color: #F2C23E; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-round-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-round-act .rf-muted { margin-right: auto; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-wait.is-new { background: var(--primary); color: #fff; border-radius: 6px; }
 
 /* โต๊ะที่เพิ่งมีความเคลื่อนไหว — กะพริบสีเหลือง */
-body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: rf-tile-flash 1s ease-in-out infinite; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-changed .rf-top { animation: rf-tile-flash 1s ease-in-out infinite; }
 @keyframes rf-tile-flash { 50% { background-color: #FFE58A; } }
-@media (prefers-reduced-motion: reduce) { body[data-page="tables"] .rf-tile.is-changed .rf-top { animation: none; background-color: #FFF0B8; } }
+@media (prefers-reduced-motion: reduce) { :is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile.is-changed .rf-top { animation: none; background-color: #FFF0B8; } }
 
 /* อ่านจากระยะยืนได้: ชื่อโต๊ะ สถานะ ยอด และป้ายครัวใหญ่ขึ้น · แถบคำแนะนำล่างเตี้ยลง */
-body[data-page="tables"] .rf-tile-name { font-size: 28px; }
-body[data-page="tables"] .rf-tile-state { font-size: 15px; }
-body[data-page="tables"] .rf-tile-sub { font-size: 14px; }
-body[data-page="tables"] .rf-tile-wait { font-size: 13px; padding: 2px 10px; }
-body[data-page="tables"] .rf-floor-bar:has(.rf-floor-msg.is-hint) { padding-top: 12px; padding-bottom: 12px; min-height: 0; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-name { font-size: 28px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-state { font-size: 15px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-sub { font-size: 14px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-wait { font-size: 13px; padding: 2px 10px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-floor-bar:has(.rf-floor-msg.is-hint) { padding-top: 12px; padding-bottom: 12px; min-height: 0; }
 
-@media (max-width: 760px) { body[data-page="tables"] .rf-tile-name { font-size: 22px; } body[data-page="tables"] .rf-tile-sub { font-size: 12.5px; } }
+@media (max-width: 760px) { :is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-name { font-size: 22px; } :is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-sub { font-size: 12.5px; } }
 
 /* รับเงินสด + QR ร้าน/สแกนสลิป — สองคอลัมน์ จอแคบเรียงลงเอง */
-body[data-page="tables"] .rf-cash-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
-body[data-page="tables"] .rf-cash-qr-col { border-left: 1px solid var(--border-light, #e5e5e5); padding-left: 24px; }
-body[data-page="tables"] .rf-cash-qr svg { width: min(240px, 70vw); height: auto; }
-@media (max-width: 760px) { body[data-page="tables"] .rf-cash-qr-col { border-left: 0; padding-left: 0; } }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-cash-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-cash-qr-col { border-left: 1px solid var(--border-light, #e5e5e5); padding-left: 24px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-cash-qr svg { width: min(240px, 70vw); height: auto; }
+@media (max-width: 760px) { :is(body[data-page="tables"], body[data-page="waiter"]) .rf-cash-qr-col { border-left: 0; padding-left: 0; } }
 
 /* เลขบิลบนหน้าโต๊ะ — จับคู่โต๊ะกับบิลได้จากผัง */
-body[data-page="tables"] .rf-tile-bill { font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
-@media (max-width: 760px) { body[data-page="tables"] .rf-tile-bill { font-size: 12.5px; } }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-bill { font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+@media (max-width: 760px) { :is(body[data-page="tables"], body[data-page="waiter"]) .rf-tile-bill { font-size: 12.5px; } }
 
 /* ── บิลที่ยังไม่มีโต๊ะ (รับออเดอร์ล่วงหน้า) ── */
-body[data-page="tables"] .rf-walkin { margin-bottom: 18px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; padding: 14px 16px; }
-body[data-page="tables"] .rf-walkin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
-body[data-page="tables"] .rf-walkin-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
-body[data-page="tables"] .rf-walk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-body[data-page="tables"] .rf-walk-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 14px; text-align: left; cursor: pointer;
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walkin { margin-bottom: 18px; border: 1px solid var(--cf-line, #E6EAE7); border-radius: 14px; background: #fff; padding: 14px 16px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walkin-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walkin-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 12px 14px; text-align: left; cursor: pointer;
     border: 1px solid var(--cf-line, #E6EAE7); border-radius: 12px; background: #fff; font: inherit; color: inherit; }
-body[data-page="tables"] .rf-walk-card:hover { border-color: var(--primary); background: var(--primary-bg, #fff5f3); }
-body[data-page="tables"] .rf-walk-name { font-size: 17px; font-weight: 800; color: #111; overflow-wrap: anywhere; }
-body[data-page="tables"] .rf-walk-sub { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-body[data-page="tables"] .rf-walk-st { margin-top: 4px; }
-body[data-page="tables"] .rf-walk-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-card:hover { border-color: var(--primary); background: var(--primary-bg, #fff5f3); }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-name { font-size: 17px; font-weight: 800; color: #111; overflow-wrap: anywhere; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-sub { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-st { margin-top: 4px; }
+:is(body[data-page="tables"], body[data-page="waiter"]) .rf-walk-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; }
 

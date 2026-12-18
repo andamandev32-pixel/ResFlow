@@ -428,7 +428,7 @@ function registerTables(app, deps) {
 
     app.post('/api/tables/:id/open', handle(async (req) => {
         const ctx = await context(req);
-        requirePerm(ctx, 'PAY_RECEIVE');
+        requirePerm(ctx, 'ORDER_TAKE');      // เสิร์ฟพาลูกค้านั่งแล้วเปิดโต๊ะเองได้ (ไม่แตะเงิน)
         const out = await tx((c) => openTable(c, branchId(), req.params.id, req.body || {}, ctx, { origin: originOf(req) }));
         publish(branchId(), { entity: 'orders', op: 'insert', id: out.orderId });
         publish(branchId(), { entity: 'tables', op: 'update', id: req.params.id });

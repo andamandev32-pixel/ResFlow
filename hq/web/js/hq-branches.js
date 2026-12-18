@@ -74,7 +74,7 @@
         async pairCode(id) {
             try {
                 const r = await HQ.api('POST', `/api/hq/branches/${encodeURIComponent(id)}/pair-code`, {});
-                const url = location.origin;
+                const url = r.hqUrl || location.origin;
                 Drawer.open({
                     title: 'รหัสจับคู่สาขา ' + e(r.branchCode), width: HQ.DRAWER_W,
                     contentHtml: HQ.card('รหัสจับคู่', `<div class="hq-big-code" aria-label="รหัสจับคู่">${e(r.pairCode)}</div>`,

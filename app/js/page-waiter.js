@@ -749,6 +749,7 @@ const WaiterPage = {
             rich: true,
             cartMode: 'bar',
             allTab: true,
+            persistKey: 'bill:' + orderId,
             onSubmit: async (cart, total) => {
                 draft.uuid = draft.uuid || crypto.randomUUID();
                 const out = await CFStore.cmd('post', '/api/orders/' + encodeURIComponent(orderId) + '/rounds', {
@@ -763,7 +764,7 @@ const WaiterPage = {
                 return true;
             },
         });
-        if (draft.cart.length) this.panel.restore(draft.cart); else this.panel.render();
+        if (draft.cart.length) this.panel.restore(draft.cart); else this.panel.restoreSaved() || this.panel.render();
         if (window.refreshIcons) refreshIcons();
     },
 

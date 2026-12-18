@@ -294,8 +294,9 @@ const TablePage = {
             rich: true, cartMode: 'bar', allTab: true,
             lang: () => this.lang,
             onSubmit: (cart, total) => this.submit(cart, total),
+            persistKey: this.token || 'mine',
         });
-        this.panel.render();
+        this.panel.restoreSaved() || this.panel.render();
 
         // สถานะบิลเปลี่ยนจากฝั่งร้าน (ครัวทำเสร็จ / เรียกเก็บเงิน / ปิดโต๊ะ) — ดึงซ้ำเป็นระยะ
         setInterval(async () => {

@@ -337,11 +337,12 @@ const PosPage = {
             data: () => CFStore.db,
             submitLabel: 'รับเงิน',
             rich: true,
+            persistKey: 'pos',
             headHtml: () => this.headHtml(),
             onSubmit: (cart, total) => this.onSubmit(cart, total),
             onRender: () => this.publish(),
         });
-        this.panel.render();
+        this.panel.restoreSaved() || this.panel.render();
         // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่
         CFStore.subscribe(() => { if (!document.querySelector('.rf-op-sheet')) this.panel.render(); this.paintShift(); this.paintQueue(); });
         this.paintShift();

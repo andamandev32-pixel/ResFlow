@@ -52,6 +52,21 @@ function registerBranches(app, { db }) {
         }
     }));
 
+    /** ที่อยู่ HQ ที่สาขากรอกได้ — เปิดหน้านี้ผ่าน localhost ให้สลับเป็น IP วงแลนของเครื่อง (สาขาเครื่องอื่นเข้า localhost ไม่ได้) */
+    function reachableUrl(req) {
+        const origin = (req.headers['x-forwarded-proto'] || req.protocol) + '://' + req.headers.host;
+        const m = /^(https?):\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.exec(origin);
+        if (!m) return origin;
+        const os = require('os');
+        const ips = Object.entries(os.networkInterfaces())
+            .filter(([n]) => !/vEthernet|WSL|Hyper-V|VirtualBox|VMware|Loopback|docker|vmnet|Bluetooth/i.test(n))
+            .flatMap(([, l]) => l || [])
+            .filter((i) => i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.'))
+            .map((i) => i.address)
+            .sort((x, y) => (y.startsWith('192.168.') ? 1 : 0) - (x.startsWith('192.168.') ? 1 : 0));
+        return ips.length ? `${m[1]}://${ips[0]}${m[3] || ''}` : origin;
+    }
+
     app.post('/api/hq/branches/:id/pair-code', handle(async (req) => {
         await requireUser(db, req, ['OWNER', 'ADMIN']);
         const code = pairCode(8);
@@ -59,7 +74,7 @@ function registerBranches(app, { db }) {
             `UPDATE hq_branch SET pair_code_hash = $2, pair_expires_at = now() + interval '${PAIR_MIN} minutes'
               WHERE id = $1 AND active RETURNING code, name`, [req.params.id, sha256(code)]);
         if (!r.rows.length) throw new ApiError(404, 'ไม่พบสาขา');
-        return { pairCode: code, expiresInMin: PAIR_MIN, branchCode: r.rows[0].code };
+        return { pairCode: code, expiresInMin: PAIR_MIN, branchCode: r.rows[0].code, hqUrl: reachableUrl(req) };
     }));
 
     app.post('/api/hq/branches/:id/unpair', handle(async (req) => {

@@ -12,7 +12,7 @@
  *       submitLabel: 'ส่งเข้าครัว',              // หรือฟังก์ชันคืนข้อความ (เปลี่ยนตามภาษา)
  *       cartMode: 'bar',                          // หน้าลูกค้า: ตะกร้าเป็นแถบล่าง (ไม่ใส่ = ตะกร้าข้างเมนูเหมือนเดิม)
  *       lang: () => 'th',                        // P5: 'en' บนหน้าลูกค้าที่เลือก English · หน้าพนักงานไม่ต้องส่ง
- *       onSubmit: async (cart, total) => true,   // คืน true = ล้างตะกร้า
+ *    *       onSubmit: async (cart, total) => true,   // คืน true = ล้างตะกร้า
  *   });
  *   p.render();
  */
@@ -149,6 +149,7 @@
         }
 
         function render() {
+            applySaved();
             const bar = opts.cartMode === 'bar';
             if (!st.cart.length) st.cartOpen = false;
             const cats = (D().categories || []).filter((c) => c.active !== false);
@@ -193,7 +194,40 @@
             if (sheet && !sheetWas) sheet.classList.add('is-entering');
             if (cart && !cartWas) cart.classList.add('is-entering');
             if (opts.onRender) opts.onRender();
+            if (opts.onChange) opts.onChange({ cart: st.cart, cartOpen: st.cartOpen });
+            saveCart();
         }
+
+        /* ── เก็บตะกร้าที่ยังไม่ส่งไว้ในแท็บ — เผลอรีเฟรชแล้วของยังอยู่ (opts.persistKey · หมดเมื่อปิดแท็บ/เกิน 6 ชม.) ── */
+        const pkey = () => (opts.persistKey ? 'rf-cart:' + (typeof opts.persistKey === 'function' ? opts.persistKey() : opts.persistKey) : null);
+        let ready = false, restoring = false;          // ready = เมนูโหลดแล้วและลองคืนตะกร้าไปแล้วหนึ่งครั้ง
+        function saveCart() {
+            const k = pkey();
+            if (!k || restoring) return;
+            if (!ready && !st.cart.length) return;     // ยังไม่ได้ลองคืน — อย่าเพิ่งลบของที่เก็บไว้
+            try {
+                if (st.cart.length) sessionStorage.setItem(k, JSON.stringify({ cart: st.cart, open: st.cartOpen, at: Date.now() }));
+                else sessionStorage.removeItem(k);
+            } catch (e) { /* โหมดส่วนตัว */ }
+        }
+        /** คืนตะกร้าที่เก็บไว้ครั้งแรกที่เมนูพร้อม (ยังไม่วาด) · เมนูยังไม่โหลด = รอครั้งหน้า ไม่แตะที่เก็บ */
+        function applySaved() {
+            const k = pkey();
+            if (!k || ready || !(D().products || []).length) return false;
+            ready = true;
+            if (st.cart.length) return false;
+            try {
+                const raw = sessionStorage.getItem(k);
+                if (!raw) return false;
+                const d = JSON.parse(raw);
+                const cart = (d.cart || []).filter((l) => prod(l.productId));
+                if (!cart.length || Date.now() - (d.at || 0) > 6 * 3600 * 1000) { sessionStorage.removeItem(k); return false; }
+                st.cart = cart.map((l) => Object.assign({}, l, { mods: (l.mods || []).slice() }));
+                st.cartOpen = !!d.open;
+                return true;
+            } catch (e) { return false; }
+        }
+        function loadSaved() { if (!applySaved()) return false; render(); return true; }
 
         /* ── หน้าต่างเลือกตัวเลือก ── */
         function openSheet(pid) {
@@ -358,6 +392,8 @@
             reset() { st.cart = []; st.sheet = null; st.msg = ''; render(); },
             /** คืนตะกร้าที่ล้างไปแล้ว (เช่น ยกเลิกบิล QR ที่ POS) */
             restore(cart) { st.cart = cart.map((l) => Object.assign({}, l, { mods: l.mods.slice() })); st.sheet = null; st.msg = ''; render(); },
+            /** คืนตะกร้าที่เก็บไว้ในแท็บ (ถ้ามี) */
+            restoreSaved: loadSaved,
             setMessage(m) { st.msg = m || ''; render(); },
             get cart() { return st.cart; },
             total,

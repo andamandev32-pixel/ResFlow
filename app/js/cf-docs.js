@@ -198,6 +198,13 @@ const CFDocs = {
                 ${shift.closeNote ? `<tr><td class="l">หมายเหตุ</td><td class="l">${e(shift.closeNote)}</td></tr>` : ''}
             </table>
 
+            <div class="card-title">สรุปนำส่ง</div>
+            <table class="ds-table-grid">
+                <tr><td class="l" style="width:60%">เงินสดนำส่ง (นับได้จริง)</td><td class="r">${cc.actual == null ? '.....................' : CFApp.money(cc.actual)}</td></tr>
+                <tr><td class="l">เงินโอน / QR (เข้าบัญชีร้านแล้ว)</td><td class="r">${CFApp.money(k.qr)}</td></tr>
+                <tr><td class="l"><b>รวมนำส่ง</b></td><td class="r"><b>${cc.actual == null ? '.....................' : CFApp.money(cc.actual + k.qr)}</b></td></tr>
+            </table>
+
             <div class="card-title">ตัวชี้วัดการปฏิบัติงาน</div>
             <table class="ds-table-grid">
                 <tr><th>เวลารอชำระเฉลี่ย</th><th>เวลาจัดเตรียมเฉลี่ย</th><th>ออเดอร์ต่อชั่วโมง</th><th>สัดส่วนเงินสด : QR</th></tr>
@@ -272,6 +279,12 @@ const CFDocs = {
         html += row('ควรมี', CFApp.money(cc.expected), true);
         html += row('นับได้จริง', cc.actual == null ? '________' : CFApp.money(cc.actual));
         html += row('ผลต่าง', cc.difference == null ? '________' : CFApp.money(cc.difference), true);
+
+        html += '<div class="cf-rc-hr"></div>';
+        html += '<div class="cf-rc-name">สรุปนำส่ง</div>';
+        html += row('เงินสด (นับจริง)', cc.actual == null ? '________' : CFApp.money(cc.actual));
+        html += row('เงินโอน/QR', CFApp.money(k.qr));
+        html += row('รวมนำส่ง', cc.actual == null ? '________' : CFApp.money(cc.actual + k.qr), true);
 
         html += '<div class="cf-rc-hr"></div>';
         html += '<div class="cf-rc-sp cf-rc-sm">ลงชื่อผู้ปิดรอบ</div>';

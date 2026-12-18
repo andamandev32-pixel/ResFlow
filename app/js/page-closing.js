@@ -157,7 +157,7 @@ const ClosingPage = {
     render() {
         const e = CFApp.esc;
         const open = CFStore.openShift();
-        const shift = open || CFStore.all('shifts').slice(-1)[0];
+        const shift = open || this.latestShift();
         // ไม่มีรอบเปิด → โชว์การ์ด "เปิดรอบ" แทนหน้าปิดรอบ
         document.getElementById('openShiftCard').hidden = !!open;
         document.getElementById('closeLayout').hidden = !open;
@@ -227,6 +227,13 @@ const ClosingPage = {
             (k.cancelledCount ? line('ยกเลิก', k.cancelledCount + ' บิล · ' + CFApp.baht(k.cancelledAmount), 'muted') : '') +
             (k.refundedCount ? line('คืนเงิน', k.refundedCount + ' บิล · ' + CFApp.baht(k.refundedAmount), 'muted') : '');
 
+        /* สรุปนำส่ง — เงินสดที่นับได้ในลิ้นชัก + ยอดเงินโอน/QR ของรอบนี้ (เงินโอนเข้าบัญชีร้าน ไม่ต้องนำส่งเป็นเงิน แต่ต้องกระทบยอดกับ statement) */
+        const handCash = actual != null ? actual : null;
+        document.getElementById('handover').innerHTML =
+            line('เงินสด (นับได้จริง)', handCash == null ? '<span class="td-sub">ยังไม่ได้นับ</span>' : CFApp.baht(handCash)) +
+            line('เงินโอน / QR', CFApp.baht(k.qr)) +
+            `<div class="cf-cl-total" style="margin-top:8px"><span>รวมนำส่ง</span><b>${handCash == null ? '—' : CFApp.baht(handCash + k.qr)}</b></div>`;
+
         const top = CFKpi.topProducts(shift.id, 5);
         document.getElementById('topList').innerHTML = top.length ? top.map((t, i) => `
             <div class="cf-top-row"><span class="cf-top-rank">${i + 1}</span>
@@ -265,10 +272,15 @@ const ClosingPage = {
         if (el && el.value !== v) el.value = v;
     },
 
-    preview() {
-        const shift = CFStore.openShift() || CFStore.all('shifts').slice(-1)[0];
-        // เขียนยอดที่นับได้ลงรอบก่อน เพื่อให้ใบพิมพ์ตรงกับที่เห็นบนจอ
-        if (this.state.actual != null) {
+    /** รอบล่าสุด — เซิร์ฟเวอร์ส่งเรียงใหม่→เก่า (โหมดเดโมเรียงเก่า→ใหม่) จึงเทียบเวลาเปิดเอง ไม่พึ่งลำดับในอาร์เรย์ */
+    latestShift() {
+        return CFStore.all('shifts').reduce((m, s) => (!m || String(s.openedAt) > String(m.openedAt) ? s : m), null);
+    },
+
+    preview(shiftId) {
+        const shift = (shiftId && CFStore.byId('shifts', shiftId)) || CFStore.openShift() || this.latestShift();
+        // เขียนยอดที่นับได้ลงรอบก่อน เพื่อให้ใบพิมพ์ตรงกับที่เห็นบนจอ (รอบที่ปิดแล้วไม่ต้อง)
+        if (!shiftId && this.state.actual != null) {
             if (CFStore.mode === 'api') {
                 CFStore.cmd('patch', '/api/shifts/' + encodeURIComponent(shift.id),
                     { actualCash: this.state.actual })
@@ -305,6 +317,23 @@ const ClosingPage = {
         } finally {
             btn.disabled = false;
         }
+    },
+
+    /** หลังปิดรอบ — โชว์สรุปนำส่งของรอบที่เพิ่งปิดทันที (ไม่ต้องรอเปิดรอบใหม่ถึงจะเห็น) พิมพ์ใบปิดรอบต่อได้ */
+    async handoverDone(shift, k, actual, diff) {
+        const go = await Drawer.confirm({
+            title: 'ปิดรอบการทำงานแล้ว · สรุปนำส่ง',
+            message: shift.id,
+            lines: [
+                'เงินสดนำส่ง (นับได้จริง) ' + CFApp.baht(actual),
+                'เงินโอน / QR ' + CFApp.baht(k.qr) + ' (เข้าบัญชีร้านแล้ว)',
+                'รวมนำส่ง ' + CFApp.baht(actual + k.qr),
+                (diff === 0 ? 'เงินสดตรงพอดี' : (diff < 0 ? 'เงินสดขาด ' : 'เงินสดเกิน ') + CFApp.baht(Math.abs(diff))),
+            ],
+            confirmText: 'พิมพ์ใบปิดรอบ', cancelText: 'เสร็จสิ้น', danger: false,
+        });
+        this.loadHistory();
+        if (go) this.preview(shift.id);
     },
 
     async closeShift() {
@@ -378,6 +407,7 @@ const ClosingPage = {
                 if (el2) el2.value = '';
                 document.getElementById('closeNote').value = '';
                 this.setReopen(true);
+                this.handoverDone(shift, k, actual, diff);
                 showToast(res.nextShift ? 'ปิดรอบเรียบร้อย — เปิดรอบ ' + res.nextShift + ' ให้แล้ว'
                                         : 'ปิดรอบเรียบร้อย — พรุ่งนี้กด "เปิดรอบ" ก่อนขาย', 'success');
             } catch (err) {
@@ -411,10 +441,42 @@ const ClosingPage = {
         const el = document.getElementById('actualCash');
         if (el) el.value = '';
         showToast('ปิดรอบเรียบร้อย — เปิดรอบใหม่ให้แล้ว', 'success');
+        this.handoverDone(shift, k, actual, diff);
+    },
+
+    /** รอบที่ปิดแล้ว (ใหม่→เก่า) — ยอดคิดที่เซิร์ฟเวอร์ ไม่พึ่งออเดอร์ที่เบราว์เซอร์แคชไว้ */
+    async loadHistory() {
+        const box = document.getElementById('histList');
+        if (!box) return;
+        if (CFStore.mode !== 'api') { document.getElementById('histCard').hidden = true; return; }
+        const e = CFApp.esc;
+        try {
+            const list = await CFApi.get('/api/reports/shifts?limit=30');
+            if (!list.length) { box.innerHTML = '<div class="ds-empty-sm">ยังไม่มีรอบที่ปิดแล้ว</div>'; return; }
+            box.innerHTML = list.map((s) => {
+                const d = s.difference;
+                const diff = d == null ? '<span class="td-sub">ไม่ได้นับ</span>'
+                    : d === 0 ? '<span class="cf-cl-diff-ok">ครบพอดี</span>'
+                    : `<span class="${d < 0 ? 'cf-cl-diff-short' : 'cf-cl-diff-over'}">${d < 0 ? 'ขาด ' : 'เกิน '}${CFApp.baht(Math.abs(d))}</span>`;
+                return `<div class="cf-hist-row">
+                    <div class="cf-hist-main"><b>${e(s.id)}</b>
+                        <span class="td-sub">${CFApp.dateTime(s.openedAt)} – ${s.closedAt ? CFApp.dateTime(s.closedAt) : ''}${s.closedBy ? ' · ' + e(s.closedBy) : ''}</span></div>
+                    <div class="cf-hist-num"><span class="td-sub">ยอดขาย</span><b>${CFApp.baht(s.sales)}</b></div>
+                    <div class="cf-hist-num"><span class="td-sub">เงินสด / โอน</span><b>${s.actual == null ? '—' : CFApp.baht(s.actual)} / ${CFApp.baht(s.qr)}</b></div>
+                    <div class="cf-hist-num"><span class="td-sub">ผลต่างเงินสด</span><b>${diff}</b></div>
+                    <button class="btn btn-outline btn-sm" onclick="ClosingPage.preview('${e(s.id)}')">
+                        <i data-lucide="printer" class="icon-sm"></i> ดู / พิมพ์ใบ</button>
+                </div>`;
+            }).join('');
+            refreshIcons();
+        } catch (err) {
+            box.innerHTML = '<div class="ds-empty-sm">โหลดรายการรอบไม่สำเร็จ — ' + e(err.message || '') + '</div>';
+        }
     },
 
     boot() {
         CFApp.boot({ page: 'closing' });
+        this.loadHistory();
         this.render();
         this.setReopen(true);
         CFStore.subscribe(() => this.render());

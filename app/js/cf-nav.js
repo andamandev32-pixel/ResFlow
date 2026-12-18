@@ -65,7 +65,7 @@ const CF_MENU = [
             { section: 'ย้อนหลังและปิดรอบ' },
             { href: 'orders.html',  label: 'ประวัติออเดอร์', icon: 'receipt', roles: 'ADMIN MANAGER CASHIER KITCHEN VIEWER' },
             // ไม่ใส่เส้นคั่น — sep ของ DS ไม่รองรับ roles ครัวจะเห็นเส้นลอยท้ายเมนู
-            { href: 'closing.html', label: 'ปิดรอบ / ปิดวัน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },
+            { href: 'closing.html', label: 'ปิดรอบการทำงาน', icon: 'fileText', roles: 'ADMIN MANAGER CASHIER' },
         ],
     },
 
@@ -113,7 +113,7 @@ const CFMenuLayout = {
     LISTS: {
         nav: [['dashboard', 'ภาพรวม'], ['ops', 'หน้าร้าน'], ['reports', 'รายงาน'], ['menu', 'เมนูและสินค้า']],
         ops: [['tables', 'โต๊ะ'], ['waiter', 'รับออเดอร์'], ['pos', 'ขายหน้าร้าน'], ['cashier', 'รับเงิน'], ['kds', 'จอครัว'],
-              ['orders', 'ประวัติออเดอร์'], ['closing', 'ปิดรอบ / ปิดวัน']],
+              ['orders', 'ประวัติออเดอร์'], ['closing', 'ปิดรอบการทำงาน']],
         reports: CF_REPORTS.map(([k, , l]) => [k, l]),
     },
     DEFAULT_HIDDEN: {},

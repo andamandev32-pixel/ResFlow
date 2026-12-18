@@ -52,6 +52,12 @@ function closingSlip({ shift, branch, width = '80mm', dots, summary: k, cash: cc
     s.row('นับได้จริง', cc.actual == null ? blank : money(cc.actual), { size: base });
     s.row('ผลต่าง', cc.difference == null ? blank : money(cc.difference), { size: base + 2, bold: true });
     if (shift.close_note) s.wrap('หมายเหตุ: ' + shift.close_note, { size: 17, lh: 1.35 });
+    s.rule({ dashed: true });
+    s.line('สรุปนำส่ง', { size: base, bold: true });
+    const qrAmt = k.sales - k.cash;
+    s.row('เงินสด (นับจริง)', cc.actual == null ? blank : money(cc.actual), { size: base });
+    s.row('เงินโอน / QR', money(qrAmt), { size: base });
+    s.row('รวมนำส่ง', cc.actual == null ? blank : '฿' + money(cc.actual + qrAmt), { size: base + 4, bold: true });
     s.rule();
     s.gap(10);
     s.line('ลงชื่อผู้ปิดรอบ', { size: 18 });
@@ -121,6 +127,33 @@ function registerReportsExtra(app, deps) {
             const png = bitsToPng(r.doc.bitmap, r.doc.width, r.doc.height);
             return { image: 'data:image/png;base64,' + png.toString('base64'),
                      width: r.width, dots: r.doc.width, printer: printerInfo(r.printer) };
+        } finally { c.release(); }
+    }));
+
+    /** รายการรอบที่ปิดแล้ว (ใหม่→เก่า) พร้อมยอด — ตัวเลขคิดจากฐาน ไม่ขึ้นกับออเดอร์ที่เบราว์เซอร์แคชไว้ */
+    app.get('/api/reports/shifts', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'SHIFT_CLOSE');
+        const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 30));
+        const c = await pool.connect();
+        try {
+            const rows = (await c.query(
+                `SELECT s.*, u.name_th AS closed_by_name FROM shift s
+                   LEFT JOIN app_user u ON u.id = s.closed_by
+                  WHERE s.branch_id = $1 AND s.status = 'CLOSED'
+                  ORDER BY s.closed_at DESC NULLS LAST LIMIT $2`, [branchId(), limit])).rows;
+            const out = [];
+            for (const sh of rows) {
+                const k = await summarize(c, branchId(), { shiftId: sh.id });
+                const cc = await cashControl(c, branchId(), sh.id);
+                out.push({
+                    id: sh.id, openedAt: sh.opened_at, closedAt: sh.closed_at, closedBy: sh.closed_by_name || null,
+                    sales: k.sales, cash: k.cash, qr: k.qr, orderCount: k.orderCount,
+                    opening: cc.opening, expected: cc.expected, actual: cc.actual, difference: cc.difference,
+                    note: sh.close_note || null,
+                });
+            }
+            return out;
         } finally { c.release(); }
     }));
 

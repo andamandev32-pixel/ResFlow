@@ -365,3 +365,20 @@ body[data-page="orders"] .btn.cf-btn-danger:hover { background: var(--status-dan
 .cf-pay-col-qr { border-left: 1px solid var(--border-light, #e5e5e5); padding-left: 24px; }
 
 .tab-notif[hidden] { display: none !important; }
+
+/* รอบที่ผ่านมา (closing.html) — แถวละรอบ ยอดอยู่ซ้ายขวา จอแคบขึ้นบรรทัดใหม่ */
+.cf-cl-hist { margin-top: 16px; padding: 16px 20px; }
+.cf-hist-row { display: grid; grid-template-columns: minmax(0, 2.2fr) 1fr 1.4fr 1fr auto; gap: 12px; align-items: center;
+               padding: 12px 0; border-top: 1px solid var(--border-light, #E6EAE7); }
+.cf-hist-row:first-child { border-top: 0; }
+.cf-hist-main { display: flex; flex-direction: column; min-width: 0; }
+.cf-hist-main b { font-size: 15px; }
+.cf-hist-num { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.cf-hist-num b { font-size: 15px; }
+.cf-cl-diff-short { color: var(--status-danger-strong, #b42318); }
+.cf-cl-diff-over { color: var(--status-warning-strong, #b54708); }
+.cf-cl-diff-ok { color: var(--status-success-strong, #067647); }
+@media (max-width: 900px) {
+    .cf-hist-row { grid-template-columns: 1fr 1fr; }
+    .cf-hist-main { grid-column: 1 / -1; }
+}

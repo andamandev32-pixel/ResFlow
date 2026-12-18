@@ -1327,7 +1327,20 @@ body.cfk-noart .cfk-card-body { min-height: calc(var(--u) * 13); }
 .cfk-cartrow-name { grid-column: 2; }
 .cfk-cartrow-main b { grid-column: 3; }
 .cfk-cartrow-main small { grid-column: 2 / -1; font-size: calc(var(--u) * 2.2); color: var(--text-muted); }
-.cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.6); flex-wrap: wrap; }
+.cfk-cartrow .cfk-cartline-act { margin: 0 0 calc(var(--u) * 1.8); align-items: center; gap: calc(var(--u) * 1.2); }
+.cfk-qty { display: inline-flex; align-items: center; border: 0.8px solid var(--brand-border); border-radius: var(--r); overflow: hidden; }
+.cfk-qty button { width: calc(var(--u) * 7); height: calc(var(--u) * 7); display: inline-flex; align-items: center; justify-content: center;
+                  background: #fff; border: 0; cursor: pointer; color: #111; }
+.cfk-qty button:active { background: var(--brand-bg); }
+.cfk-qty .cfk-ic { width: calc(var(--u) * 3); height: calc(var(--u) * 3); }
+.cfk-qty span { min-width: calc(var(--u) * 6); text-align: center; font-size: calc(var(--u) * 3); font-weight: 800; color: #111;
+                font-variant-numeric: tabular-nums; }
+.cfk-cartrow .cfk-edit { min-height: calc(var(--u) * 7); font-size: calc(var(--u) * 2); padding: 0 calc(var(--u) * 1.8); }
+.cfk-cartrow .cfk-edit .cfk-ic { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+.cfk-del { margin-left: auto; width: calc(var(--u) * 7); height: calc(var(--u) * 7); display: inline-flex; align-items: center; justify-content: center;
+           background: #fff; border: 0.8px solid #FFC9CE; border-radius: var(--r); color: var(--status-danger); cursor: pointer; }
+.cfk-del:active { background: #FDECEA; }
+.cfk-del .cfk-ic { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); }
 .cfk-cartclear { margin: calc(var(--u) * 1.6) 0; }
 .cfk-cartpage-total { display: flex; align-items: baseline; justify-content: space-between;
                       padding: var(--pad); font-weight: 800; color: #111; }
@@ -3388,9 +3401,46 @@ const CFApp = {
         if (q.get('reset') === '1') {
             setTimeout(() => this.confirmReset(), 200);
         }
+        this.trapBack(opts.page);
         if (!CFStore.isPersistent()) {
             setTimeout(() => showToast('เบราว์เซอร์นี้เก็บข้อมูลถาวรไม่ได้ — ข้อมูลจะหายเมื่อปิดหน้า', 'warning', 6000), 500);
         }
+    },
+
+    /**
+     * ปุ่มย้อนกลับของเว็บ/มือถือ → กลับมาหน้าผังโต๊ะ (หรือหน้า waiter) เสมอ ไม่ย้อนตามประวัติ
+     * ใช้กับบทบาทที่รับเงินได้ · หน้าที่จัดการประวัติเอง (login/reports/waiter) ข้าม
+     */
+    /** ปิด dialog/แผ่น/ลิ้นชักที่ค้างอยู่ชั้นบนสุด 1 อัน · คืน true ถ้ามีอะไรให้ปิด (ใช้กับปุ่มย้อนกลับของเว็บ: ปิดก่อน ไม่เปลี่ยนหน้า) */
+    closeTopDialog() {
+        const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        const pop = document.querySelector('.rf-w-pop-root');
+        if (pop) { const b = pop.querySelector('[data-v="0"]'); if (b) b.click(); else pop.remove(); return true; }
+        if (document.querySelector('.mc-confirm-root:not(.hidden)')) { esc(); return true; }
+        if (document.querySelector('.rf-dlg-root')) { esc(); return true; }
+        const more = document.getElementById('wMore');
+        if (more) { more.remove(); return true; }
+        const qr = document.getElementById('wQr');
+        if (qr) { qr.remove(); return true; }
+        if (window.Drawer && Drawer.isOpen && Drawer.isOpen()) { Drawer.close(); return true; }
+        return false;
+    },
+
+    trapBack(page) {
+        if (!page || ['login', 'reports', 'waiter'].includes(page)) return;
+        let role = null, can = false;
+        try { role = CFAuth.getRole(); can = CFAuth.can('PAY_RECEIVE') === true; } catch (e) { return; }
+        if (!role || !can) return;
+        const home = role === 'WAITER' ? 'waiter.html' : 'tables.html';
+        const atHome = page === 'tables' && role !== 'WAITER';
+        history.replaceState(Object.assign({}, history.state, { rfBase: 1 }), '');
+        history.pushState(Object.assign({}, history.state, { rfBase: 0, rfPage: 1 }), '');
+        window.addEventListener('popstate', (ev) => {
+            if (!ev.state || !ev.state.rfBase) return;
+            if (this.closeTopDialog()) { history.pushState({ rfPage: 1 }, ''); return; }   // มี dialog เปิดอยู่ → ปิดก่อน ยังอยู่หน้าเดิม
+            if (atHome) history.pushState({ rfPage: 1 }, '');     // อยู่ผังอยู่แล้ว — ไม่ไปไหน
+            else location.replace(home);
+        });
     },
 
     async confirmReset() {
@@ -5662,7 +5712,6 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     screen_cart() {
         if (!this.cartCount()) return this.screen_menu();
-        const open = this.state.cart.some((l) => l.lineId === this.state.openLine);
 
         return `
         ${this.brandTopHtml({ mode: true })}
@@ -5670,12 +5719,11 @@ const CFKiosk = {
             <div class="cfk-cartpage-head">
                 <button class="cfk-dining-back" onclick="CFKiosk.go('menu')">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <h2>${this.t('ตะกร้าของคุณ')}</h2>
-                <p>${this.t('แตะรายการเพื่อแก้ไขหรือลบ')}</p>
             </div>
             <div class="cfk-cartpage-list" id="cfkCartList">
                 ${this.state.cart.map((l) => this.cartRowHtml(l)).join('')}
-                ${open ? `<button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
-                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>` : ''}
+                <button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
+                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>
             </div>
             <div class="cfk-cartpage-total"><span>${this.t('รวมทั้งหมด')}</span><strong>${this.bahtShort(this.cartTotal())}</strong></div>
             <div class="cfk-cartpage-act">
@@ -5685,27 +5733,29 @@ const CFKiosk = {
         </div>`;
     },
 
-    /** แถวในหน้าตะกร้า — แตะเพื่อเปิดปุ่มจำนวน/แก้ไข/ลบ (เปิดได้ทีละแถว) */
+    /** แถวในหน้าตะกร้า — ปุ่มจำนวน (− N +) แก้ไข และถังขยะแสดงทุกแถวเลย ไม่ต้องแตะเปิด */
     cartRowHtml(l) {
         const e = CFApp.esc;
         const p = CFStore.byId('products', l.productId);
         const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
         const sv = this.serveShort(l.serveType);
-        const on = this.state.openLine === l.lineId;
-        return `<div class="cfk-cartrow ${on ? 'is-open' : ''}">
-            <button class="cfk-cartrow-main" aria-expanded="${on}" onclick="CFKiosk.toggleLine('${l.lineId}')">
+        return `<div class="cfk-cartrow">
+            <div class="cfk-cartrow-main">
                 ${CFKioskArt.tile(p, l.serveType)}
-                <span class="cfk-cartrow-name">${l.qty}× ${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
+                <span class="cfk-cartrow-name">${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
                 <b>${this.bahtShort(this.lineTotal(l))}</b>
                 ${mods ? `<small>${mods}</small>` : ''}
-            </button>
-            ${on ? `<div class="cfk-cartline-act">
-                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
+            </div>
+            <div class="cfk-cartline-act">
+                <div class="cfk-qty">
+                    <button onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
+                    <span>${l.qty}</span>
+                    <button onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
+                </div>
+                <button class="cfk-mini cfk-edit" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
                     ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')} ${this.t('ลบ')}</button>
-            </div>` : ''}
+                <button class="cfk-del" onclick="CFKiosk.removeLine('${l.lineId}')" aria-label="${this.t('ลบ')}">${CFKioskArt.icon('trash')}</button>
+            </div>
         </div>`;
     },
 

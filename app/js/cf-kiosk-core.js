@@ -814,7 +814,6 @@ const CFKiosk = {
        ══════════════════════════════════════════════════════ */
     screen_cart() {
         if (!this.cartCount()) return this.screen_menu();
-        const open = this.state.cart.some((l) => l.lineId === this.state.openLine);
 
         return `
         ${this.brandTopHtml({ mode: true })}
@@ -822,12 +821,11 @@ const CFKiosk = {
             <div class="cfk-cartpage-head">
                 <button class="cfk-dining-back" onclick="CFKiosk.go('menu')">${CFKioskArt.icon('back')} ${this.t('กลับ')}</button>
                 <h2>${this.t('ตะกร้าของคุณ')}</h2>
-                <p>${this.t('แตะรายการเพื่อแก้ไขหรือลบ')}</p>
             </div>
             <div class="cfk-cartpage-list" id="cfkCartList">
                 ${this.state.cart.map((l) => this.cartRowHtml(l)).join('')}
-                ${open ? `<button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
-                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>` : ''}
+                <button class="cfk-mini cfk-cartclear" onclick="CFKiosk.askClear()">
+                    ${CFKioskArt.icon('trash')} ${this.t('ล้างตะกร้าทั้งหมด')}</button>
             </div>
             <div class="cfk-cartpage-total"><span>${this.t('รวมทั้งหมด')}</span><strong>${this.bahtShort(this.cartTotal())}</strong></div>
             <div class="cfk-cartpage-act">
@@ -837,27 +835,29 @@ const CFKiosk = {
         </div>`;
     },
 
-    /** แถวในหน้าตะกร้า — แตะเพื่อเปิดปุ่มจำนวน/แก้ไข/ลบ (เปิดได้ทีละแถว) */
+    /** แถวในหน้าตะกร้า — ปุ่มจำนวน (− N +) แก้ไข และถังขยะแสดงทุกแถวเลย ไม่ต้องแตะเปิด */
     cartRowHtml(l) {
         const e = CFApp.esc;
         const p = CFStore.byId('products', l.productId);
         const mods = l.mods.map((m) => e(this.modLabel(m))).join(' · ');
         const sv = this.serveShort(l.serveType);
-        const on = this.state.openLine === l.lineId;
-        return `<div class="cfk-cartrow ${on ? 'is-open' : ''}">
-            <button class="cfk-cartrow-main" aria-expanded="${on}" onclick="CFKiosk.toggleLine('${l.lineId}')">
+        return `<div class="cfk-cartrow">
+            <div class="cfk-cartrow-main">
                 ${CFKioskArt.tile(p, l.serveType)}
-                <span class="cfk-cartrow-name">${l.qty}× ${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
+                <span class="cfk-cartrow-name">${e(this.nm(p))}${sv ? ' (' + e(sv) + ')' : ''}</span>
                 <b>${this.bahtShort(this.lineTotal(l))}</b>
                 ${mods ? `<small>${mods}</small>` : ''}
-            </button>
-            ${on ? `<div class="cfk-cartline-act">
-                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
+            </div>
+            <div class="cfk-cartline-act">
+                <div class="cfk-qty">
+                    <button onclick="CFKiosk.lineQty('${l.lineId}',-1)" aria-label="${this.t('ลด')}">${CFKioskArt.icon('minus')}</button>
+                    <span>${l.qty}</span>
+                    <button onclick="CFKiosk.lineQty('${l.lineId}',1)" aria-label="${this.t('เพิ่ม')}">${CFKioskArt.icon('plus')}</button>
+                </div>
+                <button class="cfk-mini cfk-edit" onclick="CFKiosk.openItem('${l.productId}','${l.lineId}')">
                     ${CFKioskArt.icon('pencil')} ${this.t('แก้ไข')}</button>
-                <button class="cfk-mini" onclick="CFKiosk.removeLine('${l.lineId}')">${CFKioskArt.icon('trash')} ${this.t('ลบ')}</button>
-            </div>` : ''}
+                <button class="cfk-del" onclick="CFKiosk.removeLine('${l.lineId}')" aria-label="${this.t('ลบ')}">${CFKioskArt.icon('trash')}</button>
+            </div>
         </div>`;
     },
 

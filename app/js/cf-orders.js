@@ -20,7 +20,7 @@ const _api = () => window.CFStore && CFStore.mode === 'api';
 /** แสดง error ให้ผู้ใช้เห็นเป็นภาษาคน แล้วคืน false เพื่อให้ผู้เรียกเดินต่อได้ */
 function _fail(err) {
     const msg = err && err.offline
-        ? 'ติดต่อเซิร์ฟเวอร์ของร้านไม่ได้ — ยังไม่ได้บันทึก'
+        ? 'ติดต่อเซิร์ฟเวอร์ของร้านไม่ได้ — ไม่ทราบว่าบันทึกแล้วหรือยัง ตรวจบิลก่อนทำซ้ำ'
         : (err && err.message) || 'ทำรายการไม่สำเร็จ';
     if (window.showToast) showToast(msg, 'error', 4000);
     return false;

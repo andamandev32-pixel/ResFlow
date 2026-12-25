@@ -338,12 +338,20 @@ async function checkSlip(deps, orderId, buf, ctx) {
 
 function registerPayments(app, deps) {
     const { pool, tx, branchId } = deps;
-    const { context, handle, requireKioskOrUser } = deps.helpers;
+    const { context, handle, requireKioskOrUser, requirePerm, kioskOwns } = deps.helpers;
+
+    /** พนักงานต้องมีสิทธิ์รับเงิน · คีออสก์เฉพาะบิลของเครื่องตัวเอง */
+    async function mayCollect(req) {
+        const ctx = await context(req);
+        requireKioskOrUser(ctx);
+        if (ctx.user) requirePerm(ctx, 'PAY_RECEIVE');
+        else await kioskOwns({ query: deps.query }, ctx, req.params.id);
+        return ctx;
+    }
 
     /** ออก QR — คีออสก์ที่จับคู่แล้วเรียกได้โดยไม่ต้องล็อกอิน (ลูกค้าเป็นคนกด) หรือพนักงาน */
     app.post('/api/orders/:id/qr', handle(async (req) => {
-        const ctx = await context(req);
-        requireKioskOrUser(ctx);
+        const ctx = await mayCollect(req);
         const out = await tx((c) => issueQr(c, branchId(), req.params.id, ctx));
 
         // ส่ง SVG ไปเลย เบราว์เซอร์จึงไม่ต้องมีไลบรารี QR
@@ -357,7 +365,7 @@ function registerPayments(app, deps) {
 
     /** ดูใบที่ยังใช้ได้ — คีออสก์รีเฟรชแล้วต้องได้ใบเดิม ไม่ใช่ออกใบใหม่ */
     app.get('/api/orders/:id/qr', handle(async (req) => {
-        requireKioskOrUser(await context(req));
+        await mayCollect(req);
         const r = await deps.query(
             `SELECT q.* FROM payment_qr q JOIN cf_order o ON o.id = q.order_id
               WHERE q.order_id = $1 AND o.branch_id = $2
@@ -377,8 +385,8 @@ function registerPayments(app, deps) {
      * ตอบกลับหลัง OCR เสร็จ (ราว 2–6 วินาที) คีออสก์แสดง "กำลังตรวจสอบ…" ระหว่างนั้น
      */
     app.post('/api/orders/:id/slip', handle(async (req) => {
-        const ctx = await context(req);
-        requireKioskOrUser(ctx);
+        const ctx = await mayCollect(req);
+        if (!req.isMultipart()) throw new ApiError(400, 'ต้องส่งภาพสลิปแบบ multipart');
 
         const file = await req.file({ limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
         if (!file) throw new ApiError(400, 'ไม่พบภาพสลิป');

@@ -192,6 +192,7 @@ const CFDocs = {
             <table class="ds-table-grid">
                 <tr><td class="l" style="width:60%">เงินตั้งต้น</td><td class="r">${CFApp.money(cc.opening)}</td></tr>
                 <tr><td class="l">ยอดขายเงินสด</td><td class="r">${CFApp.money(cc.cashSales)}</td></tr>
+                ${cc.cashRefunds > 0 ? `<tr><td class="l">คืนเงินบิลรอบก่อน</td><td class="r">-${CFApp.money(cc.cashRefunds)}</td></tr>` : ''}
                 <tr><td class="l"><b>เงินสดที่ควรมี</b></td><td class="r"><b>${CFApp.money(cc.expected)}</b></td></tr>
                 <tr><td class="l">เงินสดนับจริง</td><td class="r">${cc.actual == null ? '.....................' : CFApp.money(cc.actual)}</td></tr>
                 <tr><td class="l"><b>ผลต่าง</b></td><td class="r"><b>${cc.difference == null ? '.....................' : CFApp.money(cc.difference)}</b></td></tr>
@@ -276,6 +277,7 @@ const CFDocs = {
         html += '<div class="cf-rc-name">การควบคุมเงินสด</div>';
         html += row('เงินตั้งต้น', CFApp.money(cc.opening));
         html += row('ขายเงินสด', CFApp.money(cc.cashSales));
+        if (cc.cashRefunds > 0) html += row('คืนเงินบิลรอบก่อน', '-' + CFApp.money(cc.cashRefunds));
         html += row('ควรมี', CFApp.money(cc.expected), true);
         html += row('นับได้จริง', cc.actual == null ? '________' : CFApp.money(cc.actual));
         html += row('ผลต่าง', cc.difference == null ? '________' : CFApp.money(cc.difference), true);

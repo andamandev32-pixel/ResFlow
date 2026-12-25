@@ -130,7 +130,7 @@ if /i "%ROLE%"=="kiosk" set "USECHROME=1"
 if /i "%ROLE%"=="cashier" set "USECHROME=1"
 if /i "%ROLE%"=="pos" set "USECHROME=1"
 if /i "%ROLE%"=="tables" set "USECHROME=1"
-if defined USECHROME if not defined CHROME echo  [!] Google Chrome not found - opening %ROLE% in Edge & set "USECHROME="
+if defined USECHROME if not defined CHROME echo  ** Google Chrome not found - opening %ROLE% in Edge & set "USECHROME="
 if not defined EDGE set "USECHROME=1"
 if defined USECHROME (
   set "BROWSER=!CHROME!"
@@ -246,6 +246,8 @@ if %NMON% LSS 2 exit /b 0
 set "MONCFG=%CFG_DIR%\monitor-%ROLE%.txt"
 set "MON="
 if exist "%MONCFG%" set /p MON=<"%MONCFG%"
+rem  older versions saved "ECHO is off." when Enter was pressed on the question - forget it
+if defined MON if /i "!MON:~0,4!"=="ECHO" set "MON=" & del "%MONCFG%"
 rem  not chosen yet: kiosk -> portrait monitor, cashier -> landscape (not saved - stays by shape)
 if not defined MON if /i "%ROLE%"=="kiosk" set "MON=portrait"
 if not defined MON if /i "%ROLE%"=="cashier" set "MON=landscape"
@@ -263,12 +265,14 @@ if not defined POS if not exist "%MONCFG%" (
   set /p MON=  Choose 1-%NMON%, P or L:
   if /i "!MON!"=="P" set "MON=portrait"
   if /i "!MON!"=="L" set "MON=landscape"
-  > "%MONCFG%" echo !MON!
-  call :find_monitor
+  if defined MON > "%MONCFG%" echo !MON!
+  if defined MON call :find_monitor
 )
 rem  Monitor unplugged / wrong number -> open on the main monitor. Not asked again here:
 rem  the Desktop icon runs minimised, a question would sit unseen. Change: "screen-edge.bat monitor"
-if not defined POS echo  [!] Monitor !MON! not found - opening on the main monitor ^(change: screen-edge.bat monitor^)
+rem  no "[!]" here: delayed expansion eats everything between two exclamation marks
+if not defined POS if defined MON echo  ** Monitor !MON! not found - opening on the main monitor ^(change: screen-edge.bat monitor^)
+if not defined POS if not defined MON echo  ** No monitor chosen - opening on the main monitor ^(change: screen-edge.bat monitor^)
 exit /b 0
 
 :find_monitor

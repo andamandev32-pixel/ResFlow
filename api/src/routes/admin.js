@@ -291,14 +291,22 @@ const PENDING_LABEL = {
     OPEN_TAB: 'โต๊ะเปิดอยู่', BILL_REQUESTED: 'ขอเช็คบิล',
 };
 
+/** เงินที่นับได้ต้องกรอกจริง — ช่องว่างไม่ใช่ 0 บาท และติดลบไม่ได้ */
+function countedCash(v) {
+    const n = Number(v);
+    if (v == null || String(v).trim() === '' || typeof v === 'boolean' || !isFinite(n) || n < 0) {
+        throw new ApiError(400, 'ต้องกรอกยอดเงินสดที่นับได้จริง (0 ขึ้นไป)');
+    }
+    return n;
+}
+
 async function closeShift(c, branchId, shiftId, body, ctx) {
     const s = (await c.query(
         'SELECT * FROM shift WHERE id = $1 AND branch_id = $2 FOR UPDATE', [shiftId, branchId])).rows[0];
     if (!s) throw new ApiError(404, 'ไม่พบรอบการขาย');
     if (s.status !== 'OPEN') throw new ApiError(409, 'รอบนี้ปิดไปแล้ว');
 
-    const actual = Number(body.actualCash);
-    if (!isFinite(actual)) throw new ApiError(400, 'ต้องกรอกยอดเงินสดที่นับได้จริง');
+    const actual = countedCash(body.actualCash);
 
     // ปิดรอบไม่ได้ถ้ายังมีออเดอร์ไม่จบ (ทุกรอบ — ของค้างจากวันก่อนก็นับ) · หน้าปิดรอบมีปุ่มเคลียร์ให้ทั้งกลุ่ม
     // รายการสถานะต้องตรงกับ ClosingPage.pendingOrders ใน app/js/page-closing.js
@@ -315,11 +323,20 @@ async function closeShift(c, branchId, shiftId, body, ctx) {
             `ยังมีออเดอร์ที่ยังไม่จบ ${total} ออเดอร์ (${parts.join(' · ')}) — จัดการให้เสร็จก่อนปิดรอบ`);
     }
 
+    // เงินเข้าแต่จับคู่บิลไม่ได้ — ไม่บล็อกการปิดรอบ แต่คนปิดต้องรับทราบทุกรายการที่ค้างอยู่ ณ ตอนปิด
+    const held = await require('../payments').unmatched(c, branchId);
+    const ack = new Set(Array.isArray(body.ackUnmatched) ? body.ackUnmatched.map(String) : []);
+    if (held.some((x) => !ack.has(String(x.chargeId)))) {
+        const sumHeld = held.reduce((a, x) => a + x.amount, 0);
+        throw new ApiError(409,
+            `มีเงินเข้าที่ยังไม่ได้จัดการ ${held.length} รายการ (รวม ${sumHeld.toFixed(2)} บาท) — กดรับทราบที่หน้าปิดรอบก่อนปิด`);
+    }
+
     // เงินสดที่ควรมีคิดจากฐาน ไม่เชื่อตัวเลขที่หน้าจอส่งมา
     // ใช้สูตรเดียวกับหน้าปิดรอบ (summarize → cashControl) — บิลที่ยกเลิก/คืนเงินจึงไม่ทำให้เงินขาดปลอม
     const { summarize } = require('./reports');
-    const cash = (await summarize(c, branchId, { shiftId })).cash;
-    const expected = Number(s.opening_cash) + cash;
+    const sum = await summarize(c, branchId, { shiftId });
+    const expected = Number(s.opening_cash) + sum.cash - sum.cashRefunds;
 
     // หมายเหตุ (ไม่บังคับ) — อธิบายเงินขาด/เกิน ผู้จัดการดูย้อนหลังได้ (migration 012)
     const note = String(body.note || '').trim().slice(0, 500) || null;
@@ -335,7 +352,8 @@ async function closeShift(c, branchId, shiftId, body, ctx) {
         eventType: 'SHIFT_CLOSE', actorKind: ctx.actorKind, actorUserId: ctx.actorUserId,
         deviceId: ctx.deviceId, ip: ctx.ip,
         reason: `ปิดรอบ ${shiftId} · ผลต่าง ${(actual - expected).toFixed(2)}${note ? ' · ' + note : ''}`,
-        payload: { shiftId, expected, actual, cashSales: cash, nextShift: newId },
+        payload: { shiftId, expected, actual, cashSales: sum.cash, cashRefunds: sum.cashRefunds, nextShift: newId,
+                   unmatchedAcknowledged: held.map((x) => ({ chargeId: x.chargeId, orderNo: x.orderNo, amount: x.amount })) },
     });
     await touch(c, branchId, 'shifts', shiftId, 'update');
     if (newId) await touch(c, branchId, 'shifts', newId, 'insert');
@@ -460,8 +478,7 @@ function registerAdmin(app, deps) {
     app.patch('/api/shifts/:id', handle(async (req) => {
         const ctx = await context(req);
         requirePerm(ctx, 'SHIFT_CLOSE');
-        const v = Number((req.body || {}).actualCash);
-        if (!isFinite(v)) throw new ApiError(400, 'ยอดเงินสดไม่ถูกต้อง');
+        const v = countedCash((req.body || {}).actualCash);
         await tx(async (c) => {
             const r = await c.query(
                 `UPDATE shift SET actual_cash = $3 WHERE id = $1 AND branch_id = $2

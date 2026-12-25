@@ -32,9 +32,24 @@ function log(msg) {
     try { fs.appendFileSync(path.join(LOGS, 'start.log'), `${ts}  ${msg}\n`, 'utf8'); } catch { /* log ไม่ได้ไม่เป็นไร */ }
 }
 
+/** โปรแกรมอื่นที่แย่งพอร์ต 8080 อยู่ (PID) · null = ว่าง หรือเป็น ResFlow เอง */
+function foreignOwner() {
+    const { listeners, isResflow } = require('./kill-port');
+    const pids = listeners(8080);
+    return pids.length && !pids.some((pid) => isResflow(8080, pid)) ? pids[0] : null;
+}
+
 /** คืน true ถ้าสั่งเปิดใหม่ · false ถ้าพอร์ตมีคนฟังอยู่แล้ว */
 function startApi() {
-    if (portBusy(8080)) return false;
+    if (portBusy(8080)) {
+        const pid = foreignOwner();
+        if (pid) {
+            const msg = `พอร์ต 8080 ถูกโปรแกรมอื่นใช้อยู่ (PID ${pid}) — ResFlow เปิดไม่ได้ ปิดโปรแกรมนั้นก่อน`;
+            console.log(msg);
+            log('API: ' + msg);
+        }
+        return false;
+    }
     fs.mkdirSync(LOGS, { recursive: true });
     const fds = ['api.log', 'api.err.log'].map((name) => {
         const f = path.join(LOGS, name);
@@ -54,7 +69,9 @@ function startApi() {
 }
 
 if (require.main === module) {
-    console.log(startApi() ? 'Starting ResFlow API...' : 'ResFlow API is already running (port 8080).');
+    if (startApi()) console.log('Starting ResFlow API...');
+    else if (foreignOwner()) process.exitCode = 1;
+    else console.log('ResFlow API is already running (port 8080).');
 }
 
 module.exports = { startApi, portBusy };

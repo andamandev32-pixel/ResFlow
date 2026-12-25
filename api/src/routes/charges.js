@@ -5,11 +5,14 @@
  *   POST /api/orders/:id/charges                   เริ่มเก็บเงิน {channel: QR|TERMINAL, boltDeviceId?}
  *   GET  /api/orders/:id/charges/:chargeId         สถานะ (ถาม Beam ให้ด้วยถ้าไม่ได้ถามมา 2 วินาที)
  *   POST /api/orders/:id/charges/:chargeId/cancel  ลูกค้ายกเลิก / เปลี่ยนวิธีจ่าย
+ *   GET  /api/payments/reviews                     เงินเข้าแล้วแต่ปิดบิลเองไม่ได้ (พนักงานรับเงิน)
+ *   POST /api/payments/reviews/:id/resolve         ผู้จัดการบันทึกว่าจัดการแล้ว {note}
  *   POST/DELETE /api/devices/:id/bolt-pair         ผูก/เลิกผูกเครื่อง Beam Bolt (ผู้จัดการ)
  *   POST /api/t/:token/pay  ·  GET /api/t/:token/pay/:chargeId   ลูกค้าจ่ายบิลเปิดโต๊ะผ่าน QR ของ Beam บนมือถือ
  */
 'use strict';
 const P = require('../payments');
+const { CF_PERMS } = require('../../../shared/cf-perms.js');
 const { ApiError } = require('./orders');
 const { publish } = require('./stream');
 
@@ -23,6 +26,17 @@ function registerCharges(app, deps) {
         if (ctx.user) { requirePerm(ctx, 'PAY_RECEIVE'); return; }
         if (ctx.device && ['KIOSK', 'TABLE'].includes(ctx.device.kind)) return;
         throw new ApiError(401, 'ต้องเข้าสู่ระบบ หรือใช้เครื่องที่จับคู่แล้ว');
+    }
+    /** คีออสก์แตะได้เฉพาะบิลของเครื่องตัวเอง · แท็บเล็ตโต๊ะเฉพาะบิลของโต๊ะตัวเอง */
+    async function ownOrder(ctx, orderId) {
+        if (ctx.user || !ctx.device) return;
+        const sql = ctx.device.kind === 'TABLE'
+            ? `SELECT 1 FROM table_session s JOIN dining_table t ON t.id = s.table_id
+                WHERE s.order_id = $1 AND s.status <> 'CLOSED' AND t.device_id = $2 AND t.branch_id = $3`
+            : 'SELECT 1 FROM cf_order WHERE id = $1 AND kiosk_id = $2 AND branch_id = $3';
+        if (!(await query(sql, [orderId, ctx.device.id, branchId()])).rows.length) {
+            throw new ApiError(403, 'ออเดอร์นี้ไม่ได้สั่งจากเครื่องนี้');
+        }
     }
     async function chargeOf(orderId, chargeId) {
         const r = (await query('SELECT * FROM payment_charge WHERE id = $1 AND order_id = $2 AND branch_id = $3',
@@ -51,6 +65,7 @@ function registerCharges(app, deps) {
     app.post('/api/orders/:id/charges', handle(async (req) => {
         const ctx = await context(req);
         payer(ctx);
+        await ownOrder(ctx, req.params.id);
         const b = req.body || {};
         const out = await P.startCharge(branchId(), {
             tx, ctx, orderId: req.params.id, channel: b.channel === 'TERMINAL' ? 'TERMINAL' : 'QR',
@@ -62,14 +77,35 @@ function registerCharges(app, deps) {
     }));
 
     app.get('/api/orders/:id/charges/:chargeId', handle(async (req) => {
-        payer(await context(req));
+        const ctx = await context(req);
+        payer(ctx);
+        await ownOrder(ctx, req.params.id);
         return P.toCharge(await fresh(await chargeOf(req.params.id, req.params.chargeId)));
     }));
 
     app.post('/api/orders/:id/charges/:chargeId/cancel', handle(async (req) => {
-        payer(await context(req));
+        const ctx = await context(req);
+        payer(ctx);
+        await ownOrder(ctx, req.params.id);
         await chargeOf(req.params.id, req.params.chargeId);
         const out = await P.cancelCharge(branchId(), req.params.chargeId, pdeps);
+        publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
+        return out;
+    }));
+
+    /* ── เงินเข้าแล้วแต่จับคู่กับบิลไม่ได้ ── */
+    app.get('/api/payments/reviews', handle(async (req) => {
+        requirePerm(await context(req), 'PAY_RECEIVE');
+        return { items: await P.unmatched({ query }, branchId()) };
+    }));
+
+    app.post('/api/payments/reviews/:id/resolve', handle(async (req) => {
+        const ctx = await context(req);
+        requirePerm(ctx, 'PAY_RECEIVE');
+        if (CF_PERMS[ctx.user.role].PAY_OVERRIDE !== true) {   // 'LIMITED' (แคชเชียร์) ไม่พอ
+            throw new ApiError(403, 'ให้ผู้จัดการเป็นคนกดว่าจัดการแล้ว');
+        }
+        const out = await tx((c) => P.resolveUnmatched(c, branchId(), req.params.id, (req.body || {}).note, ctx));
         publish(branchId(), { entity: 'orders', op: 'update', id: req.params.id });
         return out;
     }));

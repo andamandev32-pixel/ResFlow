@@ -54,10 +54,15 @@ function clientIp(req) {
 }
 
 /** นับครั้งที่กรอกรหัสผิดต่อ IP — กันการไล่เดารหัส 6 หลัก */
-const fails = new Map();
+const fails = new Map();               // ip → { n, at } · ครบ 10 นาทีหลังผิดครั้งล่าสุดแล้วนับใหม่
+const FAIL_TTL_MS = 10 * 60 * 1000;
+function failsOf(ip) {
+    const f = fails.get(ip);
+    if (f && Date.now() - f.at > FAIL_TTL_MS) { fails.delete(ip); return 0; }
+    return f ? f.n : 0;
+}
 function tooManyFails(ip) {
-    const n = fails.get(ip) || 0;
-    return n >= 10;
+    return failsOf(ip) >= 10;
 }
 
 function registerDevices(app, deps) {
@@ -104,7 +109,7 @@ function registerDevices(app, deps) {
             [branchId(), sha(code)]);
 
         if (!r.rows.length) {
-            fails.set(ip, (fails.get(ip) || 0) + 1);
+            fails.set(ip, { n: failsOf(ip) + 1, at: Date.now() });
             throw new ApiError(401, 'รหัสไม่ถูกต้องหรือหมดอายุแล้ว');
         }
         fails.delete(ip);

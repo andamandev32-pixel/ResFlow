@@ -154,6 +154,46 @@ const ClosingPage = {
         try { await fn(); } finally { this.state.busy = false; this.render(); }
     },
 
+    /** เงินเข้าแต่จับคู่บิลไม่ได้ — ดึงใหม่ทุกครั้งที่ข้อมูลร้านเปลี่ยน วาดซ้ำเฉพาะเมื่อรายการเปลี่ยน */
+    async loadHeld() {
+        if (CFStore.mode !== 'api') return;
+        try {
+            const items = (await CFApi.get('/api/payments/reviews')).items || [];
+            const key = (l) => l.map((x) => x.chargeId).join();
+            if (key(items) === key(this.state.held || [])) return;
+            this.state.held = items;
+            this.render();
+        } catch (err) { console.warn('[Closing] โหลดเงินที่ค้างจัดการไม่สำเร็จ', err); }
+    },
+
+    /** รายการที่ยังไม่ได้กดรับทราบ — เงินก้อนใหม่ที่เข้ามาหลังกดต้องรับทราบอีกครั้ง */
+    heldUnacked() {
+        const ack = this.state.ackHeld || [];
+        return (this.state.held || []).filter((x) => !ack.includes(x.chargeId));
+    },
+
+    ackHeld(on) {
+        this.state.ackHeld = on ? (this.state.held || []).map((x) => x.chargeId) : [];
+        this.render();
+    },
+
+    renderHeld() {
+        const box = document.getElementById('heldBox');
+        const held = this.state.held || [];
+        const e = CFApp.esc;
+        box.innerHTML = !held.length ? '' : `
+            <div class="cf-cl-group warn">
+                <span class="cf-cl-group-ico"><i data-lucide="triangle-alert" class="icon-sm"></i></span>
+                <div class="cf-cl-group-body">
+                    <div class="cf-cl-group-title">เงินเข้าแต่ปิดบิลไม่ได้ <b>${held.length} รายการ</b> · ${CFApp.baht(held.reduce((a, x) => a + x.amount, 0))}</div>
+                    <div class="cf-cl-group-sub">${held.map((x) => e(x.orderNo) + ' ' + CFApp.baht(x.amount)).join(' · ')}</div>
+                    <div class="cf-cl-group-sub">ยังไม่ได้คืนหรือจัดการ — แจ้งผู้จัดการ · ปิดรอบได้เมื่อรับทราบ</div>
+                    <label class="cf-cl-group-sub"><input type="checkbox" ${this.heldUnacked().length ? '' : 'checked'}
+                        onchange="ClosingPage.ackHeld(this.checked)"> รับทราบแล้ว</label>
+                </div>
+            </div>`;
+    },
+
     render() {
         const e = CFApp.esc;
         const open = CFStore.openShift();
@@ -188,7 +228,7 @@ const ClosingPage = {
         document.getElementById('cashExpect').innerHTML = `
             <div class="cf-cl-expect-label">เงินสดที่ควรมีในลิ้นชัก</div>
             <div class="cf-cl-expect-value">${CFApp.baht(cc.expected)}</div>
-            <div class="td-sub">เงินตั้งต้น ${CFApp.baht(cc.opening)} + ขายเงินสด ${CFApp.baht(cc.cashSales)}</div>`;
+            <div class="td-sub">เงินตั้งต้น ${CFApp.baht(cc.opening)} + ขายเงินสด ${CFApp.baht(cc.cashSales)}${cc.cashRefunds > 0 ? ' − คืนเงินบิลรอบก่อน ' + CFApp.baht(cc.cashRefunds) : ''}</div>`;
         document.getElementById('diffBox').innerHTML = diff == null
             ? '<div class="cf-cl-diff is-none"><span>ผลต่างเงินสด</span><b>—</b><small>กรอกยอดที่นับได้ ระบบคิดผลต่างให้ทันที</small></div>'
             : diff === 0
@@ -205,9 +245,11 @@ const ClosingPage = {
             ? '<span class="sip-chip sip-chip-success">นับแล้ว</span>' : '';
 
         /* ── ขั้น 3: สิ่งที่ยังขาด ── */
+        this.renderHeld();
         const missing = [
             pending ? 'มีออเดอร์ค้าง ' + pending + ' ใบ (ขั้นที่ 1)' : '',
             actual == null ? 'กรอกเงินที่นับได้ (ขั้นที่ 2)' : '',
+            this.heldUnacked().length ? 'รับทราบเงินที่ยังไม่ได้จัดการ (ขั้นที่ 3)' : '',
         ].filter(Boolean);
         document.getElementById('readyHint').innerHTML = missing.length
             ? '<i data-lucide="info" class="icon-sm"></i> ยังต้อง: ' + missing.map(e).join(' · ')
@@ -372,6 +414,13 @@ const ClosingPage = {
             return;
         }
 
+        await this.loadHeld();
+        if (this.heldUnacked().length) {
+            showToast('กดรับทราบเงินที่ยังไม่ได้จัดการก่อนปิดรอบ', 'error');
+            document.getElementById('heldBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
         const diff = actual - cc.expected;
         const note = (document.getElementById('closeNote').value || '').trim();
         const reopen = !!this.state.reopen;
@@ -401,7 +450,8 @@ const ClosingPage = {
             // ถ้าปิดสำเร็จแต่เปิดใหม่ล้ม ร้านจะขายต่อไม่ได้จนกว่าจะมีคนเข้าไปแก้ฐาน
             try {
                 const res = await CFStore.cmd('post',
-                    '/api/shifts/' + encodeURIComponent(shift.id) + '/close', { actualCash: actual, reopen, note });
+                    '/api/shifts/' + encodeURIComponent(shift.id) + '/close',
+                    { actualCash: actual, reopen, note, ackUnmatched: this.state.ackHeld || [] });
                 this.state.actual = null;
                 const el2 = document.getElementById('actualCash');
                 if (el2) el2.value = '';
@@ -412,6 +462,7 @@ const ClosingPage = {
                                         : 'ปิดรอบเรียบร้อย — พรุ่งนี้กด "เปิดรอบ" ก่อนขาย', 'success');
             } catch (err) {
                 showToast(err.message || 'ปิดรอบไม่สำเร็จ', 'error', 5000);
+                this.loadHeld();        // เงินอาจเพิ่งเข้าระหว่างกดยืนยัน
             }
             return;
         }
@@ -479,7 +530,8 @@ const ClosingPage = {
         this.loadHistory();
         this.render();
         this.setReopen(true);
-        CFStore.subscribe(() => this.render());
+        this.loadHeld();
+        CFStore.subscribe(() => { this.render(); this.loadHeld(); });
     },
 };
 

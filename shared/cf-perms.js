@@ -55,7 +55,7 @@
     /** สิทธิ์ดิบ: true | 'LIMITED' | false */
     function permission(role, key) {
         const row = CF_PERMS[role];
-        return row ? !!row[key] || row[key] : false;
+        return row && row[key] !== undefined ? row[key] : false;
     }
 
     /** ทำได้ไหม — 'LIMITED' นับว่าทำได้ ส่วนขอบเขตไปวัดที่ overrideLimitFor() */

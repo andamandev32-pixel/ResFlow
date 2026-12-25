@@ -11,6 +11,7 @@ const { loadEnv } = require('../../src/env');
 loadEnv();
 const { pool } = require('../../src/db/pool');
 const { closeShift } = require('../../src/routes/admin');
+const { unmatched } = require('../../src/payments');
 const { saveTable, openTable } = require('../../src/routes/tables');
 
 const STAFF = { actorKind: 'USER', actorUserId: 'U-3', deviceId: null, ip: null,
@@ -56,8 +57,22 @@ test('ปิดรอบทั้งที่มีโต๊ะเปิดอ�
             `UPDATE cf_order SET status = 'CANCELLED' WHERE branch_id = $1 AND status IN
              ('DRAFT','ORDER_CONFIRMED','WAITING_CASH','WAITING_PAYMENT','PAYMENT_TIMEOUT','PAYMENT_REVIEW','PAYMENT_FAILED',
               'PAID','SENT_TO_KITCHEN','PREPARING','READY','SERVED','OPEN_TAB','BILL_REQUESTED')`, [br]);
-        const out = await closeShift(c, br, shiftId, { actualCash: 0, reopen: false }, STAFF);
+        // เงินเข้าแต่จับคู่บิลไม่ได้ — ไม่รับทราบปิดไม่ได้ · รับทราบครบแล้วปิดได้ (รายการยังค้างให้ผู้จัดการจัดการ)
+        const chargeId = 'CG-TEST-' + crypto.randomBytes(4).toString('hex');
+        await c.query(
+            `INSERT INTO payment_charge (id, branch_id, order_id, provider, channel, amount, status, idempotency_key, expires_at, settled_at, review_at, review_reason)
+             SELECT $1, $2, id, 'BEAM', 'QR', 59, 'SUCCEEDED', $1, now(), now(), now(), 'ORDER_CANCELLED' FROM cf_order WHERE branch_id = $2 LIMIT 1`,
+            [chargeId, br]);
+        const held = await unmatched(c, br);
+        for (const ackUnmatched of [undefined, held.map((x) => x.chargeId).filter((x) => x !== chargeId)]) {
+            await assert.rejects(
+                closeShift(c, br, shiftId, { actualCash: 0, reopen: false, ackUnmatched }, STAFF),
+                (e) => e.status === 409 && /เงินเข้าที่ยังไม่ได้จัดการ/.test(e.message));
+        }
+        const out = await closeShift(c, br, shiftId,
+            { actualCash: 0, reopen: false, ackUnmatched: held.map((x) => x.chargeId) }, STAFF);
         assert.equal(out.ok, true);
+        assert.equal((await unmatched(c, br)).length, held.length);
         assert.equal((await c.query('SELECT status FROM shift WHERE id = $1', [shiftId])).rows[0].status, 'CLOSED');
     });
 });

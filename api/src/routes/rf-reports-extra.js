@@ -11,7 +11,7 @@
  */
 'use strict';
 const { ApiError } = require('./orders');
-const { SOLD, summarize, cashControl } = require('./reports');
+const { SOLD, summarize, cashControl, REFUND_DAY, MOVED_DAY, itemSold } = require('./reports');
 
 const n = (v) => (v == null ? 0 : Number(v));
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,6 +48,7 @@ function closingSlip({ shift, branch, width = '80mm', dots, summary: k, cash: cc
     s.line('การควบคุมเงินสด', { size: base, bold: true });
     s.row('เงินตั้งต้น', money(cc.opening), { size: base });
     s.row('ขายเงินสด', money(cc.cashSales), { size: base });
+    if (cc.cashRefunds > 0) s.row('คืนเงินบิลรอบก่อน', '-' + money(cc.cashRefunds), { size: base });
     s.row('ควรมี', money(cc.expected), { size: base + 2, bold: true });
     s.row('นับได้จริง', cc.actual == null ? blank : money(cc.actual), { size: base });
     s.row('ผลต่าง', cc.difference == null ? blank : money(cc.difference), { size: base + 2, bold: true });
@@ -149,7 +150,7 @@ function registerReportsExtra(app, deps) {
                 out.push({
                     id: sh.id, openedAt: sh.opened_at, closedAt: sh.closed_at, closedBy: sh.closed_by_name || null,
                     sales: k.sales, cash: k.cash, qr: k.qr, orderCount: k.orderCount,
-                    opening: cc.opening, expected: cc.expected, actual: cc.actual, difference: cc.difference,
+                    opening: cc.opening, cashRefunds: cc.cashRefunds, expected: cc.expected, actual: cc.actual, difference: cc.difference,
                     note: sh.close_note || null,
                 });
             }
@@ -179,7 +180,8 @@ function registerReportsExtra(app, deps) {
     /**
      * รายงานตามช่วงวันทำการ (หน้ารายงาน)
      *   summary / byHour / byDay / daily / products / categories / payments / serviceModes / tax / staff
-     * นับตาม business_date ของบิล — บิลหนึ่งใบอยู่วันเดียว (คืนเงินก็นับเข้าวันของบิลเดิม)
+     * ยอดขายนับตาม business_date ของบิล · คืนเงินหักในวันที่คืน (บิลวันก่อนที่คืนวันนี้ = ยอดติดลบของวันนี้)
+     * byHour / products / categories / modifiers = ของที่ขายในช่วง ไม่หักการคืนข้ามวัน
      * ไม่มีต้นทุน/กำไร: ResFlow ยังไม่เก็บ unit_cost
      */
     app.get('/api/reports/days', handle(async (req) => {
@@ -192,21 +194,27 @@ function registerReportsExtra(app, deps) {
             const args = [branchId(), from, to, SOLD];
             const inRange = 'o.branch_id = $1 AND o.business_date BETWEEN $2::date AND $3::date';
             const PAID_EVER = [...SOLD, 'REFUNDED'];
+            const sold = `(o.status = ANY($4) OR ${MOVED_DAY})`;
+            // บิลที่ขายวันก่อนหน้าแต่คืนเงินในช่วงนี้ — หักในวันที่คืน
+            const back = `o.branch_id = $1 AND ${MOVED_DAY} AND ${REFUND_DAY} BETWEEN $2::date AND $3::date`;
 
             const hours = (await c.query(
                 `SELECT EXTRACT(HOUR FROM o.created_at AT TIME ZONE 'Asia/Bangkok')::int AS h,
                         count(*)::int AS orders, SUM(o.total) AS sales
-                   FROM cf_order o WHERE ${inRange} AND o.status = ANY($4) GROUP BY 1`, args)).rows;
+                   FROM cf_order o WHERE ${inRange} AND ${sold} GROUP BY 1`, args)).rows;
             const byHour = Array.from({ length: 24 }, (_, h) => {
                 const r = hours.find((x) => x.h === h);
                 return { hour: h, orders: r ? r.orders : 0, sales: r ? n(r.sales) : 0 };
             });
 
             const byDay = (await c.query(
-                `SELECT to_char(o.business_date, 'YYYY-MM-DD') AS day,
-                        count(*) FILTER (WHERE o.status = ANY($4))::int AS orders,
-                        COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($4)), 0) AS sales
-                   FROM cf_order o WHERE ${inRange} GROUP BY 1 ORDER BY 1`, args))
+                `SELECT to_char(d, 'YYYY-MM-DD') AS day, SUM(orders)::int AS orders, SUM(sales) AS sales
+                   FROM (SELECT o.business_date AS d, CASE WHEN ${sold} THEN 1 ELSE 0 END AS orders,
+                                CASE WHEN ${sold} THEN o.total ELSE 0 END AS sales
+                           FROM cf_order o WHERE ${inRange}
+                         UNION ALL
+                         SELECT ${REFUND_DAY}, 0, -o.total FROM cf_order o WHERE ${back}) x
+                  GROUP BY d ORDER BY d`, args))
                 .rows.map((r) => ({ day: r.day, orders: r.orders, sales: n(r.sales) }));
 
             /* ต่อพนักงาน — รับเงิน (cashier_id) · ยืนยันแทน · ยกเลิก/ยกเลิกบิล/คืนเงิน (จาก audit) */
@@ -214,7 +222,7 @@ function registerReportsExtra(app, deps) {
                 `SELECT o.cashier_id AS id, count(*)::int AS orders, SUM(o.total) AS sales,
                         COALESCE(SUM(o.total) FILTER (WHERE o.payment_method = 'CASH'), 0) AS cash,
                         COALESCE(SUM(o.total) FILTER (WHERE o.payment_method <> 'CASH'), 0) AS qr
-                   FROM cf_order o WHERE ${inRange} AND o.status = ANY($4) GROUP BY 1`, args)).rows;
+                   FROM cf_order o WHERE ${inRange} AND ${sold} GROUP BY 1`, args)).rows;
             const overrides = (await c.query(
                 `SELECT p.override_by AS id, count(*)::int AS n
                    FROM payment p JOIN cf_order o ON o.id = p.order_id
@@ -222,7 +230,9 @@ function registerReportsExtra(app, deps) {
             const voids = (await c.query(
                 `SELECT a.actor_user_id AS id, a.new_status AS st, count(*)::int AS n
                    FROM audit_log a JOIN cf_order o ON o.id = a.order_id
-                  WHERE ${inRange} AND a.event_type = 'STATUS_CHANGE'
+                  WHERE o.branch_id = $1
+                    AND ((a.ts AT TIME ZONE 'Asia/Bangkok') - interval '4 hours')::date BETWEEN $2::date AND $3::date
+                    AND a.event_type = 'STATUS_CHANGE'
                     AND a.new_status IN ('CANCELLED','VOIDED','REFUNDED') AND a.actor_user_id IS NOT NULL
                   GROUP BY 1, 2`, args.slice(0, 3))).rows;
             const users = new Map((await c.query(
@@ -246,14 +256,16 @@ function registerReportsExtra(app, deps) {
 
             /* สรุปรายวัน — รวม = ก่อนหักคืนเงิน/ส่วนลด · สุทธิ = รวม − คืนเงิน − ส่วนลด (ตรงกับ summary.sales) */
             const daily = (await c.query(
-                `SELECT to_char(o.business_date, 'YYYY-MM-DD') AS day,
-                        COALESCE(SUM(o.total + o.discount), 0) AS gross,
-                        COALESCE(SUM(o.total) FILTER (WHERE o.status = 'REFUNDED'), 0) AS refunds,
-                        COALESCE(SUM(o.discount), 0) AS discounts,
-                        count(*) FILTER (WHERE o.status = ANY($4))::int AS orders,
-                        count(*) FILTER (WHERE o.discount > 0)::int AS discount_orders
-                   FROM cf_order o WHERE ${inRange} AND o.status = ANY($5)
-                  GROUP BY 1 ORDER BY 1`, [...args, PAID_EVER])).rows.map((r) => ({
+                `SELECT to_char(d, 'YYYY-MM-DD') AS day, SUM(gross) AS gross, SUM(refunds) AS refunds,
+                        SUM(discounts) AS discounts, SUM(orders)::int AS orders, SUM(discounted)::int AS discount_orders
+                   FROM (SELECT o.business_date AS d, o.total + o.discount AS gross,
+                                CASE WHEN o.status = 'REFUNDED' AND NOT ${MOVED_DAY} THEN o.total ELSE 0 END AS refunds,
+                                o.discount AS discounts, CASE WHEN ${sold} THEN 1 ELSE 0 END AS orders,
+                                CASE WHEN o.discount > 0 THEN 1 ELSE 0 END AS discounted
+                           FROM cf_order o WHERE ${inRange} AND (o.status = ANY($5) OR ${MOVED_DAY})
+                         UNION ALL
+                         SELECT ${REFUND_DAY}, 0, o.total, 0, 0, 0 FROM cf_order o WHERE ${back}) x
+                  GROUP BY d ORDER BY d`, [...args, PAID_EVER])).rows.map((r) => ({
                 day: r.day, orders: r.orders, gross: n(r.gross), refunds: n(r.refunds),
                 discounts: n(r.discounts), discountOrders: r.discount_orders,
                 net: n(r.gross) - n(r.refunds) - n(r.discounts),
@@ -266,7 +278,7 @@ function registerReportsExtra(app, deps) {
                    FROM order_item i JOIN cf_order o ON o.id = i.order_id
                    LEFT JOIN product p ON p.id = i.product_id
                    LEFT JOIN category cat ON cat.id = p.category_id
-                  WHERE ${inRange} AND o.status = ANY($4) AND i.item_status <> 'VOID'
+                  WHERE ${inRange} AND ${itemSold('$4', MOVED_DAY)}
                   GROUP BY 1, 2, 3 ORDER BY qty DESC, amount DESC`, args)).rows.map((r) => ({
                 productId: r.product_id, name: r.name, category: r.cat_name,
                 qty: r.qty, amount: n(r.amount), cost: null,
@@ -281,21 +293,27 @@ function registerReportsExtra(app, deps) {
 
             /* ต่อวิธีชำระ (CASH · QR · CARD · EWALLET) */
             const payments = (await c.query(
-                `SELECT o.payment_method AS method,
-                        count(*) FILTER (WHERE o.status = ANY($4))::int AS orders,
-                        COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($4)), 0) AS amount,
-                        count(*) FILTER (WHERE o.status = 'REFUNDED')::int AS refund_orders,
-                        COALESCE(SUM(o.total) FILTER (WHERE o.status = 'REFUNDED'), 0) AS refunds
-                   FROM cf_order o WHERE ${inRange} AND o.status = ANY($5)
-                  GROUP BY 1 ORDER BY amount DESC`, [...args, PAID_EVER])).rows.map((r) => ({
+                `SELECT method, SUM(orders)::int AS orders, SUM(gross) AS gross,
+                        SUM(refund_orders)::int AS refund_orders, SUM(refunds) AS refunds
+                   FROM (SELECT o.payment_method AS method, CASE WHEN ${sold} THEN 1 ELSE 0 END AS orders, o.total AS gross,
+                                CASE WHEN o.status = 'REFUNDED' AND NOT ${MOVED_DAY} THEN 1 ELSE 0 END AS refund_orders,
+                                CASE WHEN o.status = 'REFUNDED' AND NOT ${MOVED_DAY} THEN o.total ELSE 0 END AS refunds
+                           FROM cf_order o WHERE ${inRange} AND (o.status = ANY($5) OR ${MOVED_DAY})
+                         UNION ALL
+                         SELECT o.payment_method, 0, 0, 1, o.total FROM cf_order o WHERE ${back}) x
+                  GROUP BY method ORDER BY SUM(gross) - SUM(refunds) DESC`, [...args, PAID_EVER])).rows.map((r) => ({
                 method: r.method, orders: r.orders, refundOrders: r.refund_orders,
-                gross: n(r.amount) + n(r.refunds), refunds: n(r.refunds), net: n(r.amount),
+                gross: n(r.gross), refunds: n(r.refunds), net: n(r.gross) - n(r.refunds),
             }));
 
             /* ต่อรูปแบบบริการ — จ่ายก่อน / เปิดโต๊ะ */
             const serviceModes = (await c.query(
-                `SELECT o.service_mode AS mode, count(*)::int AS orders, COALESCE(SUM(o.total), 0) AS sales
-                   FROM cf_order o WHERE ${inRange} AND o.status = ANY($4) GROUP BY 1 ORDER BY sales DESC`, args))
+                `SELECT mode, SUM(orders)::int AS orders, SUM(sales) AS sales
+                   FROM (SELECT o.service_mode AS mode, 1 AS orders, o.total AS sales
+                           FROM cf_order o WHERE ${inRange} AND ${sold}
+                         UNION ALL
+                         SELECT o.service_mode, 0, -o.total FROM cf_order o WHERE ${back}) x
+                  GROUP BY mode ORDER BY SUM(sales) DESC`, args))
                 .rows.map((r) => ({ mode: r.mode, label: MODE_LABEL[r.mode] || r.mode,
                                     orders: r.orders, sales: n(r.sales) }));
 
@@ -306,7 +324,7 @@ function registerReportsExtra(app, deps) {
                    JOIN order_item i ON i.id = m.order_item_id
                    JOIN cf_order o ON o.id = i.order_id
                    LEFT JOIN modifier_group g ON g.id = m.group_id
-                  WHERE ${inRange} AND o.status = ANY($4) AND i.item_status <> 'VOID'
+                  WHERE ${inRange} AND ${itemSold('$4', MOVED_DAY)}
                   GROUP BY 1, 2, 3 ORDER BY group_name, qty DESC`, args)).rows.map((r) => ({
                 group: r.group_name, label: r.label, qty: r.qty, amount: n(r.amount),
             }));
@@ -340,14 +358,14 @@ function registerReportsExtra(app, deps) {
         const limit = all ? 20000 : Math.min(parseInt(req.query.limit || '100', 10) || 100, 500);
         const offset = all ? 0 : Math.max(0, parseInt(req.query.offset || '0', 10) || 0);
         const args = [branchId(), from, to, [...SOLD, 'REFUNDED']];
-        const where = 'o.branch_id = $1 AND o.business_date BETWEEN $2::date AND $3::date AND o.status = ANY($4)';
+        const where = `o.branch_id = $1 AND o.business_date BETWEEN $2::date AND $3::date AND (o.status = ANY($4) OR ${MOVED_DAY})`;
 
         const rows = (await query(
             `SELECT o.id, o.order_no, o.status, o.total, o.discount, o.payment_method, o.dining_option,
                     o.service_mode, o.created_at, o.paid_at, o.refunded_at, o.cashier_id,
                     u.name_th AS cashier_name,
                     (SELECT COALESCE(SUM(i.qty), 0)::int FROM order_item i
-                      WHERE i.order_id = o.id AND i.item_status <> 'VOID') AS item_qty
+                      WHERE i.order_id = o.id AND (i.item_status <> 'VOID' OR i.void_with_bill)) AS item_qty
                FROM cf_order o LEFT JOIN app_user u ON u.id = o.cashier_id
               WHERE ${where}
               ORDER BY COALESCE(o.paid_at, o.created_at) DESC

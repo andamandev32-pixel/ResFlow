@@ -229,7 +229,14 @@ test('HQ กรอกข้อมูลร้านรายสาขา → ล
 });
 
 test('ลบสินค้าออกจากเมนูกลาง → สาขาซ่อน แต่บิลเก่าที่อ้างสินค้ายังอยู่', async () => {
-    const used = (await A.query(`SELECT product_id FROM order_item GROUP BY product_id ORDER BY count(*) DESC LIMIT 1`)).rows[0].product_id;
+    const top = `SELECT product_id FROM order_item GROUP BY product_id ORDER BY count(*) DESC LIMIT 1`;
+    if (!(await A.query(top)).rows.length) {
+        // ฐานที่เพิ่ง seed ยังไม่มีบิล — สร้างหนึ่งใบ เทสจึงไม่ขึ้นกับลำดับไฟล์ที่รันก่อน
+        await A.tx((c) => require('../../src/routes/orders').createOrder(c, brA, { clientUuid: require('crypto').randomUUID(),
+            cart: [{ productId: 'P-SK1', serveType: 'STD', qty: 1,
+                mods: [{ optionId: 'MO-ST-SOUP' }, { optionId: 'MO-ND-GLASS' }, { optionId: 'MO-SC-MILD' }] }] }, STAFF));
+    }
+    const used = (await A.query(top)).rows[0].product_id;
     assert.equal((await call('DELETE', '/api/hq/products/' + encodeURIComponent(used))).status, 200);
     const r = await pullOnce(A);
     assert.ok(r.counts.hidden >= 1);

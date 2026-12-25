@@ -102,9 +102,32 @@ const PosPage = {
         catch (err) { /* พื้นที่เต็ม — จอลูกค้าไม่อัปเดต แต่การขายต้องไม่สะดุด */ }
     },
 
+    /* ── รหัสของการรับเงินครั้งนี้ ──
+       ตะกร้าเดิม = uuid เดิม แม้ปิดหน้าต่างหรือรีเฟรช — คำตอบหายกลางทางแล้วกดซ้ำจึงไม่เกิดบิลใบที่สอง
+       ล้างเมื่อขายสำเร็จ หรือตะกร้าถูกล้าง */
+    ATTEMPT_KEY: 'rf-pos-attempt',
+    loadAttempt() {
+        try { return JSON.parse(sessionStorage.getItem(this.ATTEMPT_KEY)) || this._attempt || null; }
+        catch (e) { return this._attempt || null; }
+    },
+    saveAttempt(a) {
+        this._attempt = a;
+        try {
+            if (a) sessionStorage.setItem(this.ATTEMPT_KEY, JSON.stringify(a));
+            else sessionStorage.removeItem(this.ATTEMPT_KEY);
+        } catch (e) { /* โหมดส่วนตัว — เก็บในหน่วยความจำ */ }
+    },
+    keepAttempt(p) { this.saveAttempt({ sig: p.sig, uuid: p.uuid, discount: p.discount || null, billed: !!p.billed }); },
+
     /** กด "รับเงิน" ที่แผง → เปิดหน้าต่างเลือกวิธีรับเงิน (ยังไม่สร้างบิล) */
     onSubmit(cart, total) {
-        this.pending = { cart, total, uuid: crypto.randomUUID() };
+        const sig = JSON.stringify([this.dining, this.tableLabel.trim(), total,
+            cart.map((l) => [l.productId, l.serveType, l.qty, l.mods.map((m) => m.optionId)])]);
+        const old = this.loadAttempt();
+        const same = old && old.sig === sig;
+        this.pending = { cart, total, sig, uuid: same ? old.uuid : crypto.randomUUID(),
+            discount: same ? old.discount : null, billed: same && old.billed };
+        this.keepAttempt(this.pending);
         Drawer.open({
             title: 'รับเงิน · ฿' + CFApp.money(total),
             width: '460px',
@@ -144,6 +167,7 @@ const PosPage = {
         const d = await RFBill.draft(p.total, p.discount ? p.discount.amount : 0);
         if (!d || this.pending !== p) return;
         p.discount = d.value > 0 ? d : null;
+        this.keepAttempt(p);
         this.repaintPay();
     },
     repaintPay() {
@@ -188,6 +212,7 @@ const PosPage = {
         const p = this.pending;
         try {
             const bill = await this.createBill('WAITING_PAYMENT');
+            if (!bill) return;
             const sel = document.getElementById('posBolt');
             const boltDeviceId = channel === 'TERMINAL' ? (sel ? sel.value : (RFPay.boltDevices()[0] || {}).id) : null;
             await RFPay.run(bill.orderId, channel, {
@@ -210,7 +235,7 @@ const PosPage = {
     /** สร้างบิลจ่ายก่อน (ช่องทาง POS) ส่งไปรอชำระในคำขอเดียว — กดซ้ำด้วย uuid เดิมได้บิลเดิม */
     async createBill(submitAs) {
         const p = this.pending;
-        const bill = await CFStore.cmd('post', '/api/orders', {
+        const send = () => CFStore.cmd('post', '/api/orders', {
             clientUuid: p.uuid, channel: 'POS', submitAs, expectTotal: p.total,
             paymentMethod: submitAs === 'WAITING_CASH' ? 'CASH' : 'QR',
             diningOption: this.dining,
@@ -219,9 +244,33 @@ const PosPage = {
                 mods: l.mods.map((m) => ({ optionId: m.optionId })) })),
             discount: p.discount ? { type: p.discount.type, value: p.discount.value, reason: p.discount.reason } : undefined,
         });
+        let bill = await send();
+        if (bill.duplicate && ['CANCELLED', 'VOIDED', 'REFUNDED'].includes(bill.status)) {
+            p.uuid = crypto.randomUUID();                 // บิลเก่าถูกยกเลิกไปแล้ว — ออกบิลใหม่
+            this.keepAttempt(p);
+            bill = await send();
+        }
+        if (bill.duplicate && this.PAID_STATES.includes(bill.status)) {
+            // บิลของตะกร้านี้รับเงินไปแล้ว (คำตอบครั้งก่อนหาย) — ไม่เก็บซ้ำ และไม่ล้างตะกร้า
+            // ถ้าเป็นลูกค้าคนใหม่ที่สั่งเหมือนกัน กดรับเงินอีกครั้งจะได้บิลใหม่
+            this.saveAttempt(null);
+            this.pending = null;
+            Drawer.close();
+            showToast(`บิล ${bill.orderNo} ชำระแล้วตั้งแต่ครั้งก่อน — ไม่ต้องเก็บเงินซ้ำ (ลูกค้าคนใหม่ให้กดรับเงินอีกครั้ง)`, 'warning', 9000);
+            return null;
+        }
         p.billed = true;
+        this.keepAttempt(p);
+        if (bill.duplicate && Math.abs(bill.total - this.due()) > 0.005) {
+            p.discount = bill.total < p.total ? { amount: Math.round((p.total - bill.total) * 100) / 100 } : null;
+            this.keepAttempt(p);
+            this.repaintPay();
+            showToast(`บิล ${bill.orderNo} ออกไว้แล้วที่ยอด ฿${CFApp.money(bill.total)} — ตรวจยอดก่อนรับเงิน`, 'warning', 7000);
+            return null;
+        }
         return bill;
     },
+    PAID_STATES: ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'],
 
     async payCash() {
         const p = this.pending;
@@ -230,10 +279,19 @@ const PosPage = {
         if (!(recv >= due)) { showToast('รับเงินน้อยกว่ายอดที่ต้องชำระ', 'error'); return; }
         try {
             const bill = await this.createBill('WAITING_CASH');
+            if (!bill) return;
             const ok = await CFOrders.transition(bill.orderId, 'PAID', { received: recv, method: 'CASH' });
-            if (ok === false) return;        // บิลยังอยู่ที่คิวรอชำระของแคชเชียร์ — ไม่หาย
+            // คำตอบหายกลางทางได้ — ถามสถานะจริงก่อนบอกว่าไม่สำเร็จ
+            if (ok === false && !(await this.isPaid(bill.orderId))) return;   // บิลยังอยู่ที่คิวรอชำระ — ไม่หาย
             this.done(`บิล ${bill.orderNo} ส่งเข้าครัวแล้ว · ทอน ฿${CFApp.money(recv - due)}`);
         } catch (err) { showToast(err.message || 'บันทึกไม่สำเร็จ', 'error', 5000); }
+    },
+
+    async isPaid(orderId) {
+        try {
+            const r = await CFApi.get('/api/orders/' + encodeURIComponent(orderId));
+            return this.PAID_STATES.includes(r.orders[0].status);
+        } catch (err) { return false; }
     },
 
     /** เสียงบอกขั้นตอนสแกนสลิป — ชุดเดียวกับคีออสก์ (shared/rf-voice-cues.js) · หน้านี้เป็นไทยเสมอ · id เป็นอาร์เรย์ = เล่นต่อกัน */
@@ -255,10 +313,12 @@ const PosPage = {
     async payQr() {
         try {
             const bill = await this.createBill('WAITING_PAYMENT');
+            if (!bill) return;
             const qr = await CFApi.post('/api/orders/' + encodeURIComponent(bill.orderId) + '/qr', {});
             this.cue('01_scan_qr');                 // ให้ลูกค้าสแกน QR จ่าย
             const cart = this.pending.cart;
             this.pending = null;
+            this.saveAttempt(null);
             this.panel.reset();
             this.publish({ qr: qr.svg, total: qr.amount });
             Drawer.setTitle('ให้ลูกค้าสแกนจ่าย · บิล ' + CFApp.esc(bill.orderNo));
@@ -308,6 +368,7 @@ const PosPage = {
     },
 
     done(msg) {
+        this.saveAttempt(null);
         this.pending = null;
         this.tableLabel = '';
         Drawer.close();
@@ -340,7 +401,13 @@ const PosPage = {
             persistKey: 'pos',
             headHtml: () => this.headHtml(),
             onSubmit: (cart, total) => this.onSubmit(cart, total),
-            onRender: () => this.publish(),
+            onRender: () => {
+                // ล้างตะกร้าเอง = เลิกการขายนั้น (ไม่นับตอนเพิ่งเปิดหน้า ที่ตะกร้ายังไม่ถูกคืน)
+                const n = this.panel ? this.panel.cart.length : 0;
+                if (n) this._hadCart = true;
+                else if (this._hadCart) { this._hadCart = false; this.saveAttempt(null); }
+                this.publish();
+            },
         });
         this.panel.restoreSaved() || this.panel.render();
         // เมนูเปลี่ยน (ของหมด) จากเครื่องอื่น — วาดใหม่ ตะกร้ายังอยู่

@@ -12,6 +12,10 @@ const { requireUser } = require('./auth');
 const SOLD = ['PAID', 'SENT_TO_KITCHEN', 'PREPARING', 'READY', 'SERVED', 'COMPLETED'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/* คืนเงิน: ยอดขายอยู่วันที่ขาย ส่วนเงินที่คืนหักในวันที่คืน — กติกาเดียวกับ MOVED_DAY ของสาขา (ตัดรอบตี 4 เวลาไทย) */
+const refundDay = (p) => `to_char((COALESCE(${p} ->> 'refunded_at', ${p} ->> 'voided_at')::timestamptz AT TIME ZONE 'Asia/Bangkok') - interval '4 hours', 'YYYY-MM-DD')`;
+const movedDay = (p) => `COALESCE(${p} ->> 'status' IN ('REFUNDED', 'VOIDED') AND ${p} ->> 'paid_at' IS NOT NULL AND ${refundDay(p)} > ${p} ->> 'business_date', false)`;
+
 function range(q) {
     const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);    // วันที่ไทย
     const to = DATE.test(q.to || '') ? q.to : today;
@@ -37,15 +41,22 @@ function registerReports(app, { db }) {
             only = b.branch_id;
         }
         const args = [from, to, SOLD, only];
+        const sold = `(payload ->> 'status' = ANY($3) OR ${movedDay('payload')})`;
+        // บิลที่ขายวันก่อนหน้าแต่คืนในช่วงนี้
+        const back = `entity = 'cf_order' AND NOT deleted AND ${movedDay('payload')}
+                AND ${refundDay('payload')} BETWEEN $1 AND $2 AND ($4::uuid IS NULL OR branch_id = $4)`;
         const daily = (await db.query(
-            `SELECT branch_id, payload ->> 'business_date' AS day,
-                    COALESCE(sum((payload ->> 'total')::numeric) FILTER (WHERE payload ->> 'status' = ANY($3)), 0) AS sales,
-                    count(*) FILTER (WHERE payload ->> 'status' = ANY($3))::int AS bills,
-                    count(*) FILTER (WHERE payload ->> 'status' IN ('CANCELLED', 'VOIDED'))::int AS cancelled
-               FROM mirror
-              WHERE entity = 'cf_order' AND NOT deleted
-                AND payload ->> 'business_date' BETWEEN $1 AND $2
-                AND ($4::uuid IS NULL OR branch_id = $4)
+            `SELECT branch_id, day, sum(sales) AS sales, sum(bills)::int AS bills, sum(cancelled)::int AS cancelled
+               FROM (SELECT branch_id, payload ->> 'business_date' AS day,
+                            CASE WHEN ${sold} THEN (payload ->> 'total')::numeric ELSE 0 END AS sales,
+                            CASE WHEN ${sold} THEN 1 ELSE 0 END AS bills,
+                            CASE WHEN payload ->> 'status' IN ('CANCELLED', 'VOIDED') AND NOT ${movedDay('payload')} THEN 1 ELSE 0 END AS cancelled
+                       FROM mirror
+                      WHERE entity = 'cf_order' AND NOT deleted
+                        AND payload ->> 'business_date' BETWEEN $1 AND $2
+                        AND ($4::uuid IS NULL OR branch_id = $4)
+                     UNION ALL
+                     SELECT branch_id, ${refundDay('payload')}, -(payload ->> 'total')::numeric, 0, 0 FROM mirror WHERE ${back}) x
               GROUP BY 1, 2 ORDER BY 2, 1`, args)).rows;
         const top = (await db.query(
             `SELECT i.payload ->> 'product_id' AS product_id, max(i.payload ->> 'name_snapshot') AS name,
@@ -54,18 +65,21 @@ function registerReports(app, { db }) {
                FROM mirror o
                JOIN mirror i ON i.entity = 'order_item' AND i.branch_id = o.branch_id
                             AND i.payload ->> 'order_id' = o.entity_id AND NOT i.deleted
-                            AND COALESCE(i.payload ->> 'item_status', '') <> 'VOID'
-              WHERE o.entity = 'cf_order' AND NOT o.deleted AND o.payload ->> 'status' = ANY($3)
+              WHERE o.entity = 'cf_order' AND NOT o.deleted
+                AND ((o.payload ->> 'status' = ANY($3) AND COALESCE(i.payload ->> 'item_status', '') <> 'VOID')
+                     OR (${movedDay('o.payload')} AND i.payload ->> 'void_with_bill' = 'true'))
                 AND o.payload ->> 'business_date' BETWEEN $1 AND $2
                 AND ($4::uuid IS NULL OR o.branch_id = $4)
               GROUP BY 1 ORDER BY revenue DESC NULLS LAST LIMIT 15`, args)).rows;
         const methods = (await db.query(
-            `SELECT COALESCE(payload ->> 'payment_method', '—') AS method,
-                    count(*)::int AS bills, sum((payload ->> 'total')::numeric) AS amount
-               FROM mirror
-              WHERE entity = 'cf_order' AND NOT deleted AND payload ->> 'status' = ANY($3)
-                AND payload ->> 'business_date' BETWEEN $1 AND $2
-                AND ($4::uuid IS NULL OR branch_id = $4)
+            `SELECT method, sum(bills)::int AS bills, sum(amount) AS amount
+               FROM (SELECT COALESCE(payload ->> 'payment_method', '—') AS method, 1 AS bills, (payload ->> 'total')::numeric AS amount
+                       FROM mirror
+                      WHERE entity = 'cf_order' AND NOT deleted AND ${sold}
+                        AND payload ->> 'business_date' BETWEEN $1 AND $2
+                        AND ($4::uuid IS NULL OR branch_id = $4)
+                     UNION ALL
+                     SELECT COALESCE(payload ->> 'payment_method', '—'), 0, -(payload ->> 'total')::numeric FROM mirror WHERE ${back}) x
               GROUP BY 1 ORDER BY amount DESC`, args)).rows;
 
         const perBranch = {};

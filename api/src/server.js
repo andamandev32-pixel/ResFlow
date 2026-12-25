@@ -225,6 +225,13 @@ async function start() {
     const host = process.env.HOST || '0.0.0.0';
     await app.listen({ port, host });
 
+    // ให้สคริปต์ ops รู้ว่าโปรเซสไหนคือ API ของเรา ก่อนจะสั่งปิดพอร์ต
+    try {
+        const fs = require('fs');
+        fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
+        fs.writeFileSync(path.join(ROOT, 'logs', `api-${port}.pid`), String(process.pid));
+    } catch (err) { app.log.warn(`เขียนไฟล์ pid ไม่สำเร็จ: ${err.message}`); }
+
     // ถามสถานะการจ่ายจาก Beam (เครื่องสาขาเป็นฝ่ายถาม — ไม่รอ webhook)
     const { startPaymentPoller } = require('./payments/poller');
     startPaymentPoller({ pool, tx }, () => BRANCH_ID, {

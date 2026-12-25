@@ -183,6 +183,10 @@ async function voidItem(c, branchId, orderId, itemId, input, ctx) {
     }
 
     const subtotal = Math.max(0, round2(Number(o.subtotal) - line));
+    // ส่วนลดที่ให้ไว้ตอนยอดสูงกว่านี้ห้ามกลายเป็นบิล 0 บาทเงียบ ๆ (กติกาเดียวกับ setDiscount)
+    if (Number(o.discount) > 0 && subtotal > 0 && Number(o.discount) >= subtotal) {
+        throw new ApiError(409, 'ส่วนลดจะเท่ากับหรือเกินยอดที่เหลือ — เอาส่วนลดออกก่อน แล้วค่อยยกเลิกรายการ');
+    }
     const discount = Math.min(Number(o.discount), subtotal);
     const total = round2(subtotal - discount);
     await c.query(

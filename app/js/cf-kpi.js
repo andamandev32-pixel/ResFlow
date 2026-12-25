@@ -189,10 +189,10 @@ const CFKpi = {
 
         const s = this.summary(shift.id);
         const opening  = shift.openingCash || 0;
-        const expected = opening + s.cash;
+        const expected = opening + s.cash - (s.cashRefunds || 0);
         const actual   = shift.actualCash;
         return {
-            shift, opening, cashSales: s.cash, expected,
+            shift, opening, cashSales: s.cash, cashRefunds: s.cashRefunds || 0, expected,
             actual, difference: actual == null ? null : actual - expected,
         };
     },

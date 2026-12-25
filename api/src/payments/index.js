@@ -176,9 +176,15 @@ async function cancelCharge(branchId, chargeId, p) {
  * สำเร็จ → settlePaid (เข้าครัว / ปิดบิล) · หมดเวลา → จ่ายก่อนไป PAYMENT_TIMEOUT (แคชเชียร์ตรวจต่อ)
  * @returns {string} สถานะใหม่ของ charge
  */
+/** บิลที่เงินจากผู้ให้บริการปิดให้เองได้ — นอกจากนี้ (ยกเลิกแล้ว / จ่ายทางอื่นแล้ว) ต้องให้คนตัดสิน */
+const PAYABLE = ['ORDER_CONFIRMED', 'WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYMENT_REVIEW',
+    'PAYMENT_FAILED', 'OPEN_TAB', 'BILL_REQUESTED'];
+
 async function pollCharge(branchId, chargeId, p) {
     const ch = (await p.pool.query('SELECT * FROM payment_charge WHERE id = $1 AND branch_id = $2', [chargeId, branchId])).rows[0];
-    if (!ch || ch.status !== 'PENDING' || !ch.provider_ref) return ch ? ch.status : null;
+    // CANCELED/EXPIRED = เลิกรอในฝั่งเราเท่านั้น ลูกค้ายังอาจจ่ายสำเร็จได้ — poller ยังถามต่อ
+    const dead = !!ch && ['CANCELED', 'EXPIRED'].includes(ch.status);
+    if (!ch || (ch.status !== 'PENDING' && !dead) || !ch.provider_ref) return ch ? ch.status : null;
 
     let st;
     try {
@@ -187,8 +193,23 @@ async function pollCharge(branchId, chargeId, p) {
         markOk();
     } catch (err) {
         markErr(err);
+        if (dead) return ch.status;
         await p.pool.query('UPDATE payment_charge SET last_polled_at = now() WHERE id = $1', [ch.id]);
         return 'PENDING';
+    }
+
+    if (dead && st.status !== 'SUCCEEDED') {
+        if (st.status === 'PENDING') {
+            // สั่งยกเลิกที่เครื่อง Bolt ครั้งก่อนอาจไม่ถึง — สั่งซ้ำ หน้าจอเครื่องจะได้ไม่ค้างรับเงิน
+            if (ch.channel === 'TERMINAL') await cancelAtProvider(ch).catch(() => {});
+            await p.pool.query('UPDATE payment_charge SET last_polled_at = now() WHERE id = $1', [ch.id]);
+        } else {
+            // ผู้ให้บริการยืนยันแล้วว่าไม่มีเงินเข้า — เลิกถาม
+            await p.pool.query(
+                "UPDATE payment_charge SET status = 'FAILED', failure_code = $2, last_polled_at = now() WHERE id = $1 AND status = $3",
+                [ch.id, 'PROVIDER_' + st.status, ch.status]);
+        }
+        return ch.status;
     }
 
     // ยังไม่จ่ายและเลยเวลา (+30 วินาทีเผื่อ Beam ช้า) → หมดอายุ · Bolt สั่งยกเลิกที่เครื่องด้วย
@@ -204,20 +225,34 @@ async function pollCharge(branchId, chargeId, p) {
 
     const sys = { actorKind: 'SYSTEM', actorUserId: null, deviceId: ch.device_id, ip: null, user: null };
     await p.tx(async (c) => {
+        // ล็อกบิลก่อน charge เสมอ (ลำดับเดียวกับ startCharge — กัน deadlock)
+        const o = (await c.query('SELECT status, service_mode, total FROM cf_order WHERE id = $1 FOR UPDATE',
+            [ch.order_id])).rows[0];
         // ล็อกแถว charge — poll สองรอบพร้อมกันต้องมีรอบเดียวที่บันทึกผล
         const cur = (await c.query("SELECT status FROM payment_charge WHERE id = $1 FOR UPDATE", [ch.id])).rows[0];
-        if (cur.status !== 'PENDING') return;
+        // เงินเข้าแล้วบันทึกเสมอ แม้ระหว่างนี้ charge ถูกยกเลิก/หมดอายุไป
+        if (cur.status === 'SUCCEEDED' || (cur.status !== 'PENDING' && st.status !== 'SUCCEEDED')) return;
         await c.query(
             `UPDATE payment_charge SET status = $2, method = $3, failure_code = $4, last_polled_at = now(),
                     settled_at = CASE WHEN $2 = 'SUCCEEDED' THEN now() ELSE NULL END WHERE id = $1`,
             [ch.id, st.status, st.status === 'SUCCEEDED' ? (st.method || 'QR') : null, st.failureCode || null]);
         if (st.status === 'SUCCEEDED') {
-            // Bolt สำเร็จแล้วได้ chargeId ของ Beam — ใช้ตอนคืนเงิน
-            await settlePaid(c, branchId, ch.order_id, {
-                method: st.method || 'QR', provider: 'BEAM', ref: st.chargeId || ch.provider_ref, verifyMethod: 'GATEWAY',
-            }, sys);
+            const amountOk = Math.abs(Number(o.total) - Number(ch.amount)) < 0.005;
+            if (PAYABLE.includes(o.status) && amountOk) {
+                // Bolt สำเร็จแล้วได้ chargeId ของ Beam — ใช้ตอนคืนเงิน
+                await settlePaid(c, branchId, ch.order_id, {
+                    method: st.method || 'QR', provider: 'BEAM', ref: st.chargeId || ch.provider_ref, verifyMethod: 'GATEWAY',
+                }, sys);
+            } else {
+                const why = PAYABLE.includes(o.status) ? 'AMOUNT_MISMATCH' : 'ORDER_' + o.status;
+                await c.query('UPDATE payment_charge SET review_at = now(), review_reason = $2 WHERE id = $1', [ch.id, why]);
+                await audit(c, branchId, {
+                    eventType: 'PAYMENT_UNMATCHED', orderId: ch.order_id, actorKind: 'SYSTEM', actorUserId: null,
+                    deviceId: ch.device_id, ip: null, reason: 'เงินเข้าแต่ปิดบิลเองไม่ได้ — ต้องตรวจและคืนเงิน',
+                    payload: { chargeId: ch.id, amount: Number(ch.amount), total: Number(o.total), why },
+                });
+            }
         } else if (st.status === 'EXPIRED') {
-            const o = (await c.query('SELECT status, service_mode FROM cf_order WHERE id = $1', [ch.order_id])).rows[0];
             if (o.status === 'WAITING_PAYMENT') {
                 await transition(c, branchId, ch.order_id, 'PAYMENT_TIMEOUT', { reason: 'QR/เครื่องรับบัตรหมดเวลา' }, sys);
             }
@@ -270,7 +305,38 @@ function toCharge(r) {
              method: r.method, failureCode: r.failure_code, expiresAt: r.expires_at };
 }
 
+/** เงินที่เข้าแล้วแต่ยังไม่มีคนจัดการ */
+async function unmatched(c, branchId) {
+    const r = await c.query(
+        `SELECT ch.id, ch.order_id, ch.amount, ch.channel, ch.provider_ref, ch.review_at, ch.review_reason,
+                o.order_no, o.status AS order_status
+           FROM payment_charge ch JOIN cf_order o ON o.id = ch.order_id
+          WHERE ch.branch_id = $1 AND ch.review_at IS NOT NULL AND ch.review_resolved_at IS NULL
+          ORDER BY ch.review_at`, [branchId]);
+    return r.rows.map((x) => ({ chargeId: x.id, orderId: x.order_id, orderNo: x.order_no, orderStatus: x.order_status,
+        amount: Number(x.amount), channel: x.channel, providerRef: x.provider_ref, at: x.review_at, reason: x.review_reason }));
+}
+
+/** ผู้จัดการบันทึกว่าจัดการเงินก้อนนั้นแล้ว (คืนที่ Beam Lighthouse ฯลฯ) — ระบบไม่คืนให้เอง */
+async function resolveUnmatched(c, branchId, chargeId, note, ctx) {
+    const text = String(note || '').trim().slice(0, 300);
+    if (!text) throw new ApiError(400, 'ต้องระบุว่าจัดการเงินก้อนนี้อย่างไร');
+    const r = (await c.query(
+        `UPDATE payment_charge SET review_resolved_at = now(), review_resolved_by = $3, review_note = $4
+          WHERE id = $1 AND branch_id = $2 AND review_at IS NOT NULL AND review_resolved_at IS NULL
+          RETURNING order_id, amount`, [chargeId, branchId, ctx.actorUserId, text])).rows[0];
+    if (!r) throw new ApiError(404, 'ไม่พบรายการที่รอจัดการ');
+    await audit(c, branchId, {
+        eventType: 'PAYMENT_UNMATCHED_RESOLVED', orderId: r.order_id, actorKind: ctx.actorKind,
+        actorUserId: ctx.actorUserId, deviceId: ctx.deviceId, ip: ctx.ip, reason: text,
+        payload: { chargeId, amount: Number(r.amount) },
+    });
+    await touch(c, branchId, 'orders', r.order_id, 'update');
+    return { ok: true };
+}
+
 module.exports = {
+    unmatched, resolveUnmatched,
     beamOnline, health, availableMethods, startCharge, cancelCharge, pollCharge, refundIfBeam,
     pairBolt, unpairBolt, toCharge, markOk, markErr,
 };

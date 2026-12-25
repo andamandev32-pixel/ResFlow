@@ -19,34 +19,77 @@ const WAITING_PAY = ['WAITING_CASH', 'WAITING_PAYMENT', 'PAYMENT_TIMEOUT', 'PAYM
 
 const n = (v) => (v == null ? 0 : Number(v));
 
+/* ── คืนเงิน: ยอดขายอยู่วัน/รอบที่ขาย ส่วนเงินที่คืนหักในวัน/รอบที่คืน ──
+   วันทำการของการคืน ตัดรอบตี 4 เวลาไทย เหมือน businessDate() ใน orders.js */
+const REFUND_AT = 'COALESCE(o.refunded_at, o.voided_at)';
+const REFUND_DAY = `((${REFUND_AT} AT TIME ZONE 'Asia/Bangkok') - interval '4 hours')::date`;
+/** บิลที่รับเงินแล้วและคืน/ยกเลิกในวันหลังจากวันที่ขาย */
+const MOVED_DAY = `COALESCE(o.status IN ('REFUNDED','VOIDED') AND o.paid_at IS NOT NULL AND ${REFUND_DAY} > o.business_date, false)`;
+/** บิลที่รับเงินแล้วและคืน/ยกเลิกนอกรอบที่ขาย (คืนแบบ QR ตอนไม่มีรอบเปิด = รอบเดิมปิดไปแล้ว) */
+const MOVED_SHIFT = `COALESCE(o.status IN ('REFUNDED','VOIDED') AND o.paid_at IS NOT NULL AND (o.refund_shift_id <> o.shift_id
+    OR (o.refund_shift_id IS NULL AND EXISTS (SELECT 1 FROM shift sx WHERE sx.id = o.shift_id AND sx.closed_at < ${REFUND_AT}))), false)`;
+
+/** เงื่อนไขรายการที่นับว่าขาย — sold = พารามิเตอร์สถานะ SOLD */
+const itemSold = (sold, moved) => `((o.status = ANY(${sold}) AND i.item_status <> 'VOID') OR (${moved} AND i.void_with_bill))`;
+
 /**
  * สรุปตัวเลขของขอบเขตหนึ่ง (รอบขาย หรือช่วงเวลา)
  * รูปทรงต้องตรงกับ CFKpi.summary() ฝั่งเบราว์เซอร์เป๊ะ — หน้าเว็บอ่านคีย์เดิม
+ *
+ * รอบขาย: sales = ยอดที่ขายในรอบ (ไม่ลดตามการคืนทีหลัง) · เงินที่คืนบิลรอบอื่นอยู่ที่ cashRefunds
+ * ช่วงวัน/เวลา: sales = สุทธิ = ยอดขายในช่วง − เงินที่คืนในช่วงของบิลที่ขายวันก่อนหน้า
  */
 async function summarize(c, branchId, { shiftId, from, to, dayFrom, dayTo }) {
-    const where = [];
     const args = [branchId];
-    if (shiftId) { args.push(shiftId); where.push(`o.shift_id = $${args.length}`); }
-    if (from) { args.push(from); where.push(`o.created_at >= $${args.length}`); }
-    if (to) { args.push(to); where.push(`o.created_at < $${args.length}`); }
-    // ช่วงวันทำการ (YYYY-MM-DD ปิดหัวท้าย) — รายงานรายวันนับตามวันทำการของบิล ไม่ใช่เวลาสร้าง
-    if (dayFrom) { args.push(dayFrom); where.push(`o.business_date >= $${args.length}::date`); }
-    if (dayTo) { args.push(dayTo); where.push(`o.business_date <= $${args.length}::date`); }
-    const scope = where.length ? 'AND ' + where.join(' AND ') : '';
+    let scope = '', mine = 'true', here = 'true', movedOut = MOVED_DAY;
+    if (shiftId) {
+        args.push(shiftId);
+        const ref = '$' + args.length;
+        scope = `AND (o.shift_id = ${ref} OR o.refund_shift_id = ${ref})`;
+        mine = `o.shift_id = ${ref}`;
+        here = `COALESCE(o.refund_shift_id, o.shift_id) = ${ref}`;
+        movedOut = MOVED_SHIFT;
+    } else {
+        const sale = [], refund = [];
+        const bound = (value, cast, saleCol, refundCol, op) => {
+            if (!value) return;
+            args.push(value);
+            sale.push(`${saleCol} ${op} $${args.length}${cast}`);
+            refund.push(`${refundCol} ${op} $${args.length}${cast}`);
+        };
+        bound(from, '', 'o.created_at', REFUND_AT, '>=');
+        bound(to, '', 'o.created_at', REFUND_AT, '<');
+        // ช่วงวันทำการ (YYYY-MM-DD ปิดหัวท้าย) — รายงานรายวันนับตามวันทำการของบิล ไม่ใช่เวลาสร้าง
+        bound(dayFrom, '::date', 'o.business_date', REFUND_DAY, '>=');
+        bound(dayTo, '::date', 'o.business_date', REFUND_DAY, '<=');
+        if (sale.length) {
+            mine = sale.join(' AND ');
+            const inRefund = refund.join(' AND ');
+            scope = `AND ((${mine}) OR (${MOVED_DAY} AND ${inRefund}))`;
+            here = `(CASE WHEN ${MOVED_DAY} THEN ${inRefund} ELSE ${mine} END)`;
+        }
+    }
+    const sold = `${mine} AND (o.status = ANY($${args.length + 1}) OR ${movedOut})`;
+    // เงินคืนที่เกิดในขอบเขตนี้ของบิลที่ขายไว้ก่อนหน้า
+    const back = `${movedOut} AND ${here}`;
+    const refunded = shiftId ? `o.status = 'REFUNDED' AND ${here}` : `(o.status = 'REFUNDED' OR ${movedOut}) AND ${here}`;
+    const cancelled = shiftId ? `o.status IN ('CANCELLED','VOIDED') AND ${here}`
+        : `o.status IN ('CANCELLED','VOIDED') AND NOT ${movedOut} AND ${here}`;
 
     const sql = (extra) => `SELECT ${extra} FROM cf_order o WHERE o.branch_id = $1 ${scope}`;
 
     const r = (await c.query(sql(`
-        COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($${args.length + 1})), 0) AS sales,
-        COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($${args.length + 1})
-                                        AND o.payment_method = 'CASH'), 0) AS cash,
-        COALESCE(SUM(o.total) FILTER (WHERE o.status = ANY($${args.length + 1})
-                                        AND o.payment_method = 'QR'), 0) AS qr,
-        count(*) FILTER (WHERE o.status = ANY($${args.length + 1}))::int AS order_count,
-        count(*) FILTER (WHERE o.status IN ('CANCELLED','VOIDED'))::int AS cancelled_count,
-        COALESCE(SUM(o.total) FILTER (WHERE o.status IN ('CANCELLED','VOIDED')), 0) AS cancelled_amount,
-        count(*) FILTER (WHERE o.status = 'REFUNDED')::int AS refunded_count,
-        COALESCE(SUM(o.total) FILTER (WHERE o.status = 'REFUNDED'), 0) AS refunded_amount,
+        COALESCE(SUM(o.total) FILTER (WHERE ${sold}), 0) AS sales,
+        COALESCE(SUM(o.total) FILTER (WHERE ${sold} AND o.payment_method = 'CASH'), 0) AS cash,
+        COALESCE(SUM(o.total) FILTER (WHERE ${sold} AND o.payment_method = 'QR'), 0) AS qr,
+        COALESCE(SUM(o.total) FILTER (WHERE ${back} AND o.payment_method = 'CASH'), 0) AS cash_refunds,
+        COALESCE(SUM(o.total) FILTER (WHERE ${back} AND o.payment_method = 'QR'), 0) AS qr_refunds,
+        COALESCE(SUM(o.total) FILTER (WHERE ${back}), 0) AS all_refunds,
+        count(*) FILTER (WHERE ${sold})::int AS order_count,
+        count(*) FILTER (WHERE ${cancelled})::int AS cancelled_count,
+        COALESCE(SUM(o.total) FILTER (WHERE ${cancelled}), 0) AS cancelled_amount,
+        count(*) FILTER (WHERE ${refunded})::int AS refunded_count,
+        COALESCE(SUM(o.total) FILTER (WHERE ${refunded}), 0) AS refunded_amount,
         count(*) FILTER (WHERE o.status = ANY($${args.length + 2}))::int AS waiting_pay,
         count(*) FILTER (WHERE o.status = 'WAITING_CASH')::int AS waiting_cash,
         count(*) FILTER (WHERE o.status IN ('PAYMENT_REVIEW','PAYMENT_TIMEOUT'))::int AS payment_review,
@@ -54,14 +97,15 @@ async function summarize(c, branchId, { shiftId, from, to, dayFrom, dayTo }) {
         count(*) FILTER (WHERE o.status = 'READY')::int AS ready,
         -- เวลารอชำระ: สร้างออเดอร์ → จ่ายเสร็จ · เวลาจัดเตรียม: เข้าครัว → พร้อมรับ
         COALESCE(AVG(EXTRACT(EPOCH FROM (o.paid_at - o.created_at)))
-                 FILTER (WHERE o.paid_at IS NOT NULL), 0) AS avg_wait_sec,
+                 FILTER (WHERE ${mine} AND o.paid_at IS NOT NULL), 0) AS avg_wait_sec,
         COALESCE(AVG(EXTRACT(EPOCH FROM (o.ready_at - o.sent_at)))
-                 FILTER (WHERE o.ready_at IS NOT NULL AND o.sent_at IS NOT NULL), 0) AS avg_prep_sec,
-        MIN(o.created_at) FILTER (WHERE o.status = ANY($${args.length + 1})) AS first_at,
-        MAX(o.created_at) FILTER (WHERE o.status = ANY($${args.length + 1})) AS last_at
+                 FILTER (WHERE ${mine} AND o.ready_at IS NOT NULL AND o.sent_at IS NOT NULL), 0) AS avg_prep_sec,
+        MIN(o.created_at) FILTER (WHERE ${sold}) AS first_at,
+        MAX(o.created_at) FILTER (WHERE ${sold}) AS last_at
     `), [...args, SOLD, WAITING_PAY, IN_PROGRESS])).rows[0];
 
-    const sales = n(r.sales);
+    const gross = n(r.sales);
+    const net = (value, back) => (shiftId ? n(value) : n(value) - n(back));
     const count = n(r.order_count);
 
     // ออเดอร์ต่อชั่วโมง คิดจากช่วงที่มีการขายจริง ไม่ใช่ความยาวของกะ
@@ -73,9 +117,10 @@ async function summarize(c, branchId, { shiftId, from, to, dayFrom, dayTo }) {
     }
 
     return {
-        sales, cash: n(r.cash), qr: n(r.qr),
+        sales: net(r.sales, r.all_refunds), cash: net(r.cash, r.cash_refunds), qr: net(r.qr, r.qr_refunds),
+        cashRefunds: n(r.cash_refunds),
         orderCount: count,
-        avgOrder: count ? sales / count : 0,
+        avgOrder: count ? gross / count : 0,
         cancelledCount: r.cancelled_count, cancelledAmount: n(r.cancelled_amount),
         refundedCount: r.refunded_count, refundedAmount: n(r.refunded_amount),
         waitingPay: r.waiting_pay, waitingCash: r.waiting_cash,
@@ -87,7 +132,7 @@ async function summarize(c, branchId, { shiftId, from, to, dayFrom, dayTo }) {
 
 /** สินค้าขายดี — ใช้ในใบปิดรอบ */
 async function topProducts(c, branchId, { shiftId, from, to }, limit = 8) {
-    const where = ['o.branch_id = $1', 'o.status = ANY($2)'];
+    const where = ['o.branch_id = $1', itemSold('$2', shiftId ? MOVED_SHIFT : MOVED_DAY)];
     const args = [branchId, SOLD];
     if (shiftId) { args.push(shiftId); where.push(`o.shift_id = $${args.length}`); }
     if (from) { args.push(from); where.push(`o.created_at >= $${args.length}`); }
@@ -99,7 +144,7 @@ async function topProducts(c, branchId, { shiftId, from, to }, limit = 8) {
                 SUM(i.qty)::int AS qty,
                 SUM(i.qty * i.unit_price) AS amount
            FROM order_item i JOIN cf_order o ON o.id = i.order_id
-          WHERE ${where.join(' AND ')} AND i.item_status <> 'VOID'
+          WHERE ${where.join(' AND ')}
           GROUP BY i.product_id, i.name_snapshot
           ORDER BY qty DESC LIMIT $${args.length}`, args);
 
@@ -136,9 +181,9 @@ async function cashControl(c, branchId, shiftId) {
     // รอบที่ปิดแล้วใช้ค่าที่ snapshot ไว้ตอนปิด ไม่คำนวณใหม่
     // ไม่งั้นแก้ออเดอร์ย้อนหลังแล้วส่วนต่างของรอบเก่าขยับตาม
     const expected = sh.status === 'CLOSED' && sh.expected_cash != null
-        ? n(sh.expected_cash) : opening + s.cash;
+        ? n(sh.expected_cash) : opening + s.cash - s.cashRefunds;
     const actual = sh.actual_cash == null ? null : n(sh.actual_cash);
-    return { shiftId, opening, cashSales: s.cash, expected, actual,
+    return { shiftId, opening, cashSales: s.cash, cashRefunds: s.cashRefunds, expected, actual,
              difference: actual == null ? null : actual - expected };
 }
 
@@ -336,4 +381,4 @@ function registerReports(app, deps) {
 }
 
 module.exports = { registerReports, summarize, topProducts, stationLoad,
-                   cashControl, snapshotReports, SOLD, IN_PROGRESS, WAITING_PAY };
+                   cashControl, snapshotReports, SOLD, IN_PROGRESS, WAITING_PAY, REFUND_DAY, MOVED_DAY, itemSold };

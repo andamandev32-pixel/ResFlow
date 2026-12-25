@@ -132,6 +132,7 @@ const RFAlerts = {
         if (['cashier', 'tables', 'pos', 'orders'].includes(page)) { this.watchCashier(page); this.watchQrOrders(); }
         if (['cashier', 'tables'].includes(page)) this.watchServe();
         this.watchHelp();
+        this.watchUnmatched();
         this.watchShift();
         this.watchNoShift(page);
     },
@@ -289,6 +290,55 @@ const RFAlerts = {
         run();
         CFStore.subscribe(run);
         setInterval(() => { if (this.qrRounds().some((x) => x.r.status === 'PENDING')) this.play('urgent'); }, 45000);
+    },
+
+    /* ── เงินเข้าแล้วแต่ปิดบิลเองไม่ได้ (บิลยกเลิก/จ่ายไปแล้ว) — ค้างจนผู้จัดการกดว่าจัดการแล้ว ── */
+    watchUnmatched() {
+        let seen = new Set();
+        const run = () => CFApi.get('/api/payments/reviews').then((r) => {
+            const items = r.items || [];
+            items.filter((x) => !seen.has(x.chargeId)).forEach((x) => {
+                this.notify('urgent', 'เงินเข้าแต่ปิดบิลไม่ได้ · ' + x.orderNo + ' ' + CFApp.baht(x.amount));
+            });
+            seen = new Set(items.map((x) => x.chargeId));
+            this.renderUnmatched(items);
+        }).catch(() => {});
+        run();
+        setInterval(run, 30000);
+        this.refreshUnmatched = run;
+    },
+    renderUnmatched(items) {
+        let box = document.getElementById('rfMoneyCards');
+        if (!items.length) { if (box) box.remove(); return; }
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'rfMoneyCards';
+            box.className = 'cf-help-cards';
+            box.style.cssText = 'left:16px;right:auto';
+            box.setAttribute('role', 'alert');
+            document.body.appendChild(box);
+        }
+        const e = CFApp.esc;
+        box.innerHTML = items.map((x) => `<div class="cf-help-card">
+            <div class="cf-help-head"><i data-lucide="triangle-alert" class="icon-sm"></i><strong>เงินเข้าแต่ปิดบิลไม่ได้</strong></div>
+            <div class="cf-help-order">${e(x.orderNo)} · ${CFApp.baht(x.amount)}</div>
+            <div class="cf-help-why">${x.reason === 'AMOUNT_MISMATCH' ? 'ยอดบิลเปลี่ยนไปแล้ว' : 'บิลยกเลิกหรือจ่ายไปแล้ว'} — ตรวจแล้วคืนเงินลูกค้า</div>
+            ${CFAuth.permission('PAY_OVERRIDE') === true ? `<div class="cf-help-btns">
+                <button class="btn btn-primary btn-sm" onclick="RFAlerts.resolveUnmatched('${e(x.chargeId)}')">จัดการแล้ว</button></div>` : ''}
+        </div>`).join('');
+        if (window.refreshIcons) refreshIcons();
+    },
+    async resolveUnmatched(chargeId) {
+        if (!window.RFDialog) { location.href = 'cashier.html'; return; }
+        const note = await RFDialog.reason({ title: 'จัดการเงินก้อนนี้แล้ว', label: 'ทำอย่างไรไปแล้ว (ต้องระบุ)',
+            chips: ['คืนเงินที่ Beam Lighthouse แล้ว', 'คืนเงินสดให้ลูกค้าแล้ว'], confirmText: 'บันทึก', cancelText: 'ยังก่อน' });
+        if (!note) return;
+        try {
+            await CFApi.post('/api/payments/reviews/' + encodeURIComponent(chargeId) + '/resolve', { note });
+            this.refreshUnmatched();
+        } catch (err) {
+            if (window.showToast) showToast(err.message || 'บันทึกไม่สำเร็จ', 'error');
+        }
     },
 
     /* ── ลูกค้าเรียกพนักงาน ────────────────────────────── */

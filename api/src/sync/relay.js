@@ -33,7 +33,8 @@ async function handleHttp(node, job, { app }) {
 async function handleBeam(node, job, { query, payDeps, publish }) {
     const ch = (await query(
         `SELECT id, order_id FROM payment_charge
-          WHERE branch_id = $1 AND status = 'PENDING' AND provider = 'BEAM' AND (id = $2 OR provider_ref = $3)`,
+          WHERE branch_id = $1 AND status IN ('PENDING','CANCELED','EXPIRED') AND provider = 'BEAM'
+            AND (id = $2 OR provider_ref = $3)`,
         [node.branch_id, job.referenceId || '', job.chargeId || ''])).rows[0];
     if (!ch) return;                                   // จบไปแล้ว (poller ทำก่อน) หรือไม่ใช่ของสาขานี้
     const { pollCharge } = require('../payments');

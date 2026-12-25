@@ -174,7 +174,8 @@ async function priceCart(c, branchId, cart) {
         const problems = CFRulesCore.validate(l.serveType, row.category_id, modRows, rules);
         if (problems.length) throw new ApiError(400, problems[0]);
 
-        const qty = Math.max(1, parseInt(l.qty, 10) || 1);
+        const qty = l.qty == null || l.qty === '' ? 1 : Number(l.qty);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 999) throw new ApiError(400, 'จำนวนต้องเป็น 1–999');
         const unitPrice = unitBase + modRows.reduce((s, m) => s + m.priceDelta, 0);
         subtotal += unitPrice * qty;
 
@@ -270,8 +271,10 @@ function cleanTableLabel(v) {
    ส่งซ้ำด้วย clientUuid เดิมได้ผลเดิม ไม่ 409 (เดิมต้องยิงสองครั้ง ครั้งที่สองพังเมื่อ retry)
    ══════════════════════════════════════════════════════════════════ */
 async function requireOpenShift(c, branchId) {
-    const shift = (await c.query(
-        "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN'", [branchId])).rows[0];
+    // FOR SHARE: ปิดรอบ (FOR UPDATE) กับการรับออเดอร์ต้องต่อคิวกัน — ไม่งั้นบิลหลุดไปอยู่ในรอบที่ปิดแล้ว
+    // รอการปิดรอบเสร็จแล้วคำสั่งแรกจะยังมองไม่เห็นรอบใหม่ จึงถามซ้ำอีกครั้ง
+    const sql = "SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN' FOR SHARE";
+    const shift = (await c.query(sql, [branchId])).rows[0] || (await c.query(sql, [branchId])).rows[0];
     if (!shift) throw new ApiError(409, 'ร้านยังไม่เปิดรอบการขาย — แจ้งพนักงาน');
     return shift;
 }
@@ -286,13 +289,16 @@ async function createOrder(c, branchId, input, ctx) {
     }
 
     // กดซ้ำ / retry เพราะ Wi-Fi สะดุด ต้องได้ออเดอร์ใบเดิม ไม่ใช่ใบใหม่
+    // คำขอ uuid เดียวกันที่มาพร้อมกันต้องต่อคิว — ตัวหลังจะเห็นบิลของตัวแรกแทนที่จะชน unique
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [branchId + ':' + clientUuid]);
     const dup = await c.query(
         'SELECT id, order_no FROM cf_order WHERE branch_id = $1 AND client_uuid = $2',
         [branchId, clientUuid]);
     if (dup.rows.length) {
         const d = dup.rows[0];
         await submitIfAsked(c, branchId, d.id, input.submitAs, ctx);
-        return { orderId: d.id, orderNo: d.order_no, duplicate: true };
+        const now = (await c.query('SELECT status, total FROM cf_order WHERE id = $1', [d.id])).rows[0];
+        return { orderId: d.id, orderNo: d.order_no, duplicate: true, status: now.status, total: Number(now.total) };
     }
     // ยังไม่เปิดรอบ = ยังไม่รับออเดอร์ ไม่ว่าช่องทางไหน (บิลที่ไม่มีรอบจะหลุดจากยอดปิดรอบ)
     // ต้องอยู่หลังตรวจกดซ้ำ — บิลที่รับไว้แล้วต้องส่งซ้ำได้แม้รอบปิดไปแล้ว
@@ -317,7 +323,9 @@ async function createOrder(c, branchId, input, ctx) {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ORDER_CONFIRMED',$9,$10,0,$10,nextval('global_rev'),
                  $11,'PAY_FIRST',$12)`,
         [orderId, branchId, orderNo, bdate, clientUuid, shift.id,
-         input.kioskId || null, input.diningOption === 'TAKE_AWAY' ? 'TAKE_AWAY' : 'DINE_IN',
+         // เครื่องที่จับคู่แล้วเป็นเจ้าของบิลตามที่พิสูจน์ได้ ไม่ใช่ตามที่ body บอก
+         !ctx.user && ctx.device ? ctx.device.id : (input.kioskId || null),
+         input.diningOption === 'TAKE_AWAY' ? 'TAKE_AWAY' : 'DINE_IN',
          input.paymentMethod === 'QR' ? 'QR' : 'CASH', subtotal,
          channelOf(ctx, input.channel), tableLabel]);
 
@@ -394,6 +402,19 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
             "SELECT count(*)::int AS n FROM order_item WHERE order_id = $1 AND item_status <> 'VOID'",
             [orderId])).rows[0].n);
         if (n > 0) throw new ApiError(409, 'บิลนี้มีรายการแล้ว — ใช้ "ยกเลิกบิล" พร้อมเหตุผลแทน');
+    }
+
+    // พนักงานเสิร์ฟยกเลิกได้เฉพาะบิลเปิดโต๊ะที่ยังไม่เก็บเงิน — บิลที่จ่ายแล้วคือการคืนเงิน
+    if (newStatus === 'VOIDED' && ctx.user && ctx.user.role === 'WAITER' && (!openTable || o.paid_at)) {
+        throw new ApiError(403, 'บิลนี้เก็บเงินแล้วหรือเป็นบิลเคาน์เตอร์ — ให้แคชเชียร์/ผู้จัดการยกเลิก');
+    }
+    // เงินที่คืนออกจากลิ้นชักของรอบที่เปิดอยู่ตอนนี้ ไม่ใช่รอบที่ขาย
+    const givesBack = ['VOIDED', 'REFUNDED'].includes(newStatus) && !!o.paid_at;
+    let refundShiftId = null;
+    if (givesBack) {
+        if (o.payment_method === 'CASH') refundShiftId = (await requireOpenShift(c, branchId)).id;
+        else refundShiftId = ((await c.query("SELECT id FROM shift WHERE branch_id = $1 AND status = 'OPEN' FOR SHARE",
+            [branchId])).rows[0] || {}).id || null;
     }
 
     // เสิร์ฟยกเลิกทั้งบิลได้ต่อเมื่อครัวยังไม่เริ่มทำสักรายการ (ผู้จัดการ/แอดมินยกเลิกได้เสมอ)
@@ -476,11 +497,20 @@ async function transition(c, branchId, orderId, newStatus, opts, ctx) {
 
     // ยกเลิก / คืนเงิน → เอารายการออกจากบอร์ดครัว
     if (['CANCELLED', 'VOIDED', 'REFUNDED'].includes(newStatus)) {
-        await c.query("UPDATE order_item SET item_status = 'VOID' WHERE order_id = $1", [orderId]);
+        // void_with_bill = ยังขายอยู่ตอนคืนเงินทั้งบิล (รายงานต้องนับไว้ในวันที่ขาย) ไม่รวมรายการที่ยกเลิกไปก่อนแล้ว
+        await c.query("UPDATE order_item SET item_status = 'VOID', void_with_bill = true WHERE order_id = $1 AND item_status <> 'VOID'", [orderId]);
         if (newStatus === 'REFUNDED') {
             await c.query(
                 "UPDATE payment SET status = 'REFUNDED', updated_at = now() WHERE order_id = $1",
                 [orderId]);
+        } else if (givesBack) {
+            // ยกเลิกบิลที่จ่ายแล้ว = ต้องคืนเงินเหมือนกัน
+            await c.query(
+                "UPDATE payment SET status = 'REFUNDED', updated_at = now() WHERE order_id = $1 AND status = 'PAID'",
+                [orderId]);
+        }
+        if (refundShiftId) {
+            await c.query('UPDATE cf_order SET refund_shift_id = $2 WHERE id = $1', [orderId, refundShiftId]);
         }
     }
 
@@ -561,6 +591,9 @@ async function settlePayment(c, branchId, order, opts, ctx) {
         [order.id])).rows[0];
 
     const received = opts.received != null ? Number(opts.received) : null;
+    if (method === 'CASH' && received != null && !(received >= amount)) {
+        throw new ApiError(400, `รับเงินน้อยกว่ายอดที่ต้องชำระ (฿${amount.toFixed(2)})`);
+    }
     const change = received != null ? Math.max(0, received - amount) : null;
     const paymentId = existing ? existing.id : 'PM-' + crypto.randomBytes(6).toString('hex');
 
@@ -886,6 +919,10 @@ function registerOrders(app, { pool, tx, query, branchId }) {
                 req.log.warn({ err: err.detail }, 'unique violation');
                 return reply.code(409).send({ error: 'รายการนี้ถูกบันทึกไปแล้ว' });
             }
+            // รหัสใน URL ที่ไม่ใช่ตัวเลข/เกินช่วง — คำขอผิด ไม่ใช่เซิร์ฟเวอร์พัง
+            if (err.code === '22P02' || err.code === '22003') {
+                return reply.code(400).send({ error: 'รูปแบบข้อมูลไม่ถูกต้อง' });
+            }
             req.log.error(err);
             return reply.code(500).send({ error: 'เกิดข้อผิดพลาดที่เซิร์ฟเวอร์' });
         }
@@ -901,6 +938,14 @@ function registerOrders(app, { pool, tx, query, branchId }) {
         throw new ApiError(401, ctx.claimedDeviceId
             ? 'เครื่องนี้ยังไม่ได้จับคู่กับร้าน — ขอรหัสจับคู่จากผู้จัดการ'
             : 'ต้องเข้าสู่ระบบก่อน');
+    }
+
+    /** คีออสก์แตะได้เฉพาะบิลที่ตัวเองสร้าง */
+    async function kioskOwns(c, ctx, orderId) {
+        const o = (await c.query('SELECT kiosk_id FROM cf_order WHERE id = $1 AND branch_id = $2',
+            [orderId, branchId()])).rows[0];
+        if (!o) throw new ApiError(404, 'ไม่พบออเดอร์');
+        if (o.kiosk_id !== ctx.device.id) throw new ApiError(403, 'ออเดอร์นี้ไม่ได้สั่งจากเครื่องนี้');
     }
 
     /* ── สร้างออเดอร์ — คีออสก์ที่จับคู่แล้วเรียกได้โดยไม่ต้องล็อกอิน ── */
@@ -932,16 +977,21 @@ function registerOrders(app, { pool, tx, query, branchId }) {
             // เปลี่ยนสถานะก่อน (ตรวจผังและเหตุผล) แล้วค่อยคืนเงินที่ Beam ในทรานแซกชันเดียวกัน
             // Beam คืนไม่สำเร็จ → ทั้งก้อนย้อนกลับ บิลไม่เป็น REFUNDED ทั้งที่เงินยังไม่ได้คืน
             // key ของการคืนผูกกับ payment — กดซ้ำหลังพังกลางทางไม่คืนเงินสองรอบ
-            let body = req.body || {};
-            // พนักงานกดว่า "จ่ายแล้ว" กับบิลที่รอเงินโอน = ยืนยันแทนระบบเสมอ (ต้องมีเหตุผล · ไม่เกินเพดาน)
-            // ไม่เชื่อว่าหน้าเว็บจะส่ง override มาเอง · รับเงินสดแทน (method CASH) ไปนับในลิ้นชักตอนปิดรอบอยู่แล้ว
+            // provider/providerRef/verifyMethod ตั้งได้จากเซิร์ฟเวอร์เท่านั้น (settlePaid) — ไม่รับจากหน้าเว็บ
+            let body = { ...(req.body || {}), provider: undefined, providerRef: undefined };
+            if (!ctx.user) await kioskOwns(c, ctx, req.params.id);
+            // พนักงานกดว่า "จ่ายแล้ว" กับบิลที่รอเงินโอน หรือปิดด้วยวิธีที่ไม่ใช่เงินสด = ยืนยันแทนระบบเสมอ
+            // (ต้องมีเหตุผล · ไม่เกินเพดาน) ไม่เชื่อว่าหน้าเว็บจะส่ง override มาเอง
+            // รับเงินสด (method CASH) ไปนับในลิ้นชักตอนปิดรอบอยู่แล้ว
             if (to === 'PAID' && body.method !== 'CASH') {
-                const cur = (await c.query('SELECT status FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
+                const cur = (await c.query(
+                    'SELECT status, payment_method FROM cf_order WHERE id = $1 AND branch_id = $2 FOR UPDATE',
                     [req.params.id, branchId()])).rows[0];
-                if (cur && AWAITING_TRANSFER.includes(cur.status)) body = { ...body, override: true };
+                const method = body.method || (cur && cur.payment_method) || 'CASH';
+                if (cur && (AWAITING_TRANSFER.includes(cur.status) || method !== 'CASH')) body = { ...body, override: true };
             }
             const r = await transition(c, branchId(), req.params.id, to, body, ctx);
-            if (to === 'REFUNDED') {
+            if (to === 'REFUNDED' || to === 'VOIDED') {
                 const refundId = await require('../payments').refundIfBeam(c, branchId(), req.params.id, (req.body || {}).reason);
                 if (refundId) {
                     await audit(c, branchId(), { eventType: 'REFUND_PROVIDER', orderId: req.params.id,
@@ -968,6 +1018,8 @@ function registerOrders(app, { pool, tx, query, branchId }) {
     /* ── บันทึกการพิมพ์ (§19 reprint ต้องตรวจสอบย้อนหลังได้) ── */
     app.post('/api/orders/:id/print', handle(async (req) => {
         const ctx = await context(req);
+        requireKioskOrUser(ctx);
+        if (!ctx.user) await kioskOwns({ query }, ctx, req.params.id);
         const docType = (req.body || {}).docType || 'receipt';
         await tx(async (c) => {
             if (docType === 'receipt') {
@@ -1067,7 +1119,7 @@ function registerOrders(app, { pool, tx, query, branchId }) {
         return { ok: true, jobId: String(r.rows[0].id) };
     }));
 
-    return { context, requirePerm, requireKioskOrUser, handle,
+    return { context, requirePerm, requireKioskOrUser, kioskOwns, handle,
              audit, touch, ApiError, businessDate, settingsOf, branchCode,
              priceCart, nextOrderNo, sendToKitchen, closeSession, channelOf, settlePaid };
 }

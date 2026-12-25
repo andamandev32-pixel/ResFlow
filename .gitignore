@@ -34,3 +34,4 @@ hq/node_modules/
 __pycache__/
 # ฉบับเผยแพร่บนเว็บ (node presentation/build.mjs --public) — สร้างใหม่ได้เสมอ
 dist/*-public.html
+logs/*.pid
